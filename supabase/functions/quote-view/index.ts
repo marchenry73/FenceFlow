@@ -998,12 +998,27 @@ async function emailTheContract(
   lang: unknown,
   acceptLanguage: string | null,
   approvedAt: string,
+  // A change order she signed from the link: the sender sends her copy of THAT
+  // order instead of the contract (approvedAt is then the order's signed_at).
+  // Everything else below is the same, its words named for what it is.
+  changeOrderId?: string,
 ): Promise<ContractEmail> {
+  const what = changeOrderId ? "change order email" : "contract email";
+  const seed = changeOrderId ? `co:${changeOrderId}:` : "";
+  const alarm = (mayHaveGone: boolean) => {
+    if (!changeOrderId) return alarmOffice(admin, job, mayHaveGone);
+    const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+    return alarmOffice(admin, job, mayHaveGone, mayHaveGone
+      ? { title: "Change order email: could not confirm",
+        body: `${who} signed a change order. FenceFlowApp could not confirm their copy by email went out: the email service did not answer. Check Sent in company email before sending it again.` }
+      : { title: "Change order email NOT sent",
+        body: `${who} signed a change order, but their copy by email was not sent: the email service could not be reached. Send it yourself, or ask them to download a copy from their quote link.` });
+  };
   // The sender was never called, so nothing was sent: write that down, where the office reads it.
   const recordNotCalled = async (code: string, reason: string) => {
     try {
       const digest = new Uint8Array(await crypto.subtle.digest(
-        "SHA-256", new TextEncoder().encode(`unreached:${job.sync_id}:${approvedAt}`)));
+        "SHA-256", new TextEncoder().encode(`unreached:${seed}${job.sync_id}:${approvedAt}`)));
       const key = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
       // THE ERROR IS A RETURN VALUE, NOT AN EXCEPTION. PostgREST hands back
       // { error } and throws nothing, so the catch below cannot fire on a
@@ -1035,12 +1050,12 @@ async function emailTheContract(
       });
       if (error) {
         console.error(
-          "quote-view: could not record that the contract email was not sent --",
+          `quote-view: could not record that the ${what} was not sent --`,
           error.code ?? "", error.message ?? String(error),
         );
       }
     } catch (e) {
-      console.error("quote-view: could not record that the contract email was not sent", String((e as Error)?.message ?? e));
+      console.error(`quote-view: could not record that the ${what} was not sent`, String((e as Error)?.message ?? e));
     }
   };
 
@@ -1053,7 +1068,7 @@ async function emailTheContract(
   const recordPending = async () => {
     try {
       const digest = new Uint8Array(await crypto.subtle.digest(
-        "SHA-256", new TextEncoder().encode(`pending:${job.sync_id}:${approvedAt}`)));
+        "SHA-256", new TextEncoder().encode(`pending:${seed}${job.sync_id}:${approvedAt}`)));
       const key = Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
       // 'unconfirmed', NOT 'sending'. This row can never be settled by anyone:
       // the sender claims the ledger under contractKey(facts) -- a hash of the
@@ -1076,23 +1091,24 @@ async function emailTheContract(
         settled_at: new Date().toISOString(),
       });
       if (error && error.code !== "23505") {
-        console.error("quote-view: could not record the pending contract email --",
+        console.error(`quote-view: could not record the pending ${what} --`,
           error.code ?? "", error.message ?? String(error));
       }
     } catch (e) {
-      console.error("quote-view: could not record the pending contract email", String((e as Error)?.message ?? e));
+      console.error(`quote-view: could not record the pending ${what}`, String((e as Error)?.message ?? e));
     }
   };
   try {
     const secret = Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "";
     const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
     if (!secret || !base) {
-      console.error("quote-view: the contract email was NOT sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set on this function");
-      await recordNotCalled("sender_not_configured", "Contract emails are not switched on for this server (the trigger secret is not set), so nothing was sent.");
+      console.error(`quote-view: the ${what} was NOT sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set on this function`);
+      await recordNotCalled("sender_not_configured", `${changeOrderId ? "Change order" : "Contract"} emails are not switched on for this server (the trigger secret is not set), so nothing was sent.`);
       return { state: "not_sent" };
     }
     const payload = JSON.stringify({
       job_id: job.id,
+      ...(changeOrderId ? { change_order_id: changeOrderId } : {}),
       lang: typeof lang === "string" ? lang.slice(0, 8) : undefined,
       accept_language: (acceptLanguage ?? "").slice(0, 200),
     });
@@ -1133,19 +1149,19 @@ async function emailTheContract(
     // no address...) it has already recorded it and told the office. When it could not be asked, or its
     // answer is not one, nobody else will -- so this function does, on the record and by push.
     if (!r) {
-      console.error("quote-view: could not reach quote-approval-email; the contract email may not have been sent");
-      await alarmOffice(admin, job, true);
+      console.error(`quote-view: could not reach quote-approval-email; the ${what} may not have been sent`);
+      await alarm(true);
       return { state: "not_sent" };
     }
     if (r.status !== 200) {
-      console.error(`quote-view: quote-approval-email answered ${r.status}; the contract email may not have been sent`);
+      console.error(`quote-view: quote-approval-email answered ${r.status}; the ${what} may not have been sent`);
       // A refusal (the secret does not match, no such function, not configured) means it never ran, so
       // nothing was sent. A server error is unknown -- it may have run -- so no verdict is written for it.
       const neverRan = (r.status >= 400 && r.status < 500) || r.status === 503;
       if (neverRan) {
-        await recordNotCalled("sender_unavailable", "The contract email function could not be called (not deployed, or its secret does not match), so nothing was sent.");
+        await recordNotCalled("sender_unavailable", `The ${what} function could not be called (not deployed, or its secret does not match), so nothing was sent.`);
       }
-      await alarmOffice(admin, job, !neverRan);
+      await alarm(!neverRan);
       return { state: "not_sent" };
     }
     const state = String(r.answer?.state ?? "");
@@ -1155,10 +1171,10 @@ async function emailTheContract(
     if (["failed", "not_priced", "skipped"].includes(state)) return { state: "not_sent" };
     // 200 with no verdict at all: nothing was recorded and nothing is known.
     console.error("quote-view: quote-approval-email answered 200 with no usable verdict");
-    await alarmOffice(admin, job, true);
+    await alarm(true);
     return { state: "not_sent" };
   } catch (e) {
-    console.error("quote-view: contract email", String((e as Error)?.message ?? e));
+    console.error(`quote-view: ${what}`, String((e as Error)?.message ?? e));
     return { state: "not_sent" };
   }
 }
@@ -1547,6 +1563,7 @@ async function signChangeOrder(
   // deno-lint-ignore no-explicit-any
   job: any,
   body: Record<string, unknown>,
+  acceptLanguage: string | null = null,
 ): Promise<Response> {
   const tryAgain = () =>
     json({ error: "We could not save your signature just now. Please try again in a moment." }, 500);
@@ -1648,7 +1665,11 @@ async function signChangeOrder(
     body: `${who} signed${what ? ` "${what}"` : " a change order"} ($${cost}) from their quote page. ` +
       "It is now part of what they owe.",
   });
-  return json({ ok: true, signedAt: landedAt });
+  // Her copy by email, from the sender (its own door, ledger and office push;
+  // one copy per signature). Only on the press that landed the signature: a
+  // repeat answers above and sends nothing. Never throws, never unwrites it.
+  const copyEmail = await emailTheContract(admin, job, body?.lang, acceptLanguage, landedAt, orderId);
+  return json({ ok: true, signedAt: landedAt, copyEmail });
 }
 
 Deno.serve(async (req) => {
@@ -1739,7 +1760,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     if (body?.action === "ask_to_cancel") return await askToCancel(admin, job, body, token);
     if (body?.action === "decline") return await declineQuote(admin, job, body, token);
-    if (body?.action === "sign_change_order") return await signChangeOrder(admin, job, body);
+    if (body?.action === "sign_change_order") return await signChangeOrder(admin, job, body, req.headers.get("accept-language"));
     if (body?.action !== "approve") return json({ error: "Unknown action." }, 400);
     const name = String(body?.name ?? "").trim().slice(0, 120);
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);

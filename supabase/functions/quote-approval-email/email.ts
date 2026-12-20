@@ -617,6 +617,171 @@ export function buildApprovalEmail(facts: ContractFacts, lang: Lang): ApprovalEm
 }
 
 // ---------------------------------------------------------------------------
+// The customer's copy of a change order they signed from their quote link.
+//
+// The same rules as the contract: plain text only (composeBody escapes), the
+// order's charge only (never its material cost, which is the contractor's
+// working), and no deposit at all, so the deposit rule above cannot leak from
+// here either. The total and "left to pay" are depositFigures()'s, the figures
+// the quote page shows once the order is signed.
+// ---------------------------------------------------------------------------
+
+export interface ChangeOrderFacts {
+  companyName: string;
+  companyPhone: string;
+  customerName: string;
+  address: string;
+  /** change_orders.description: the company's words, line breaks kept. */
+  description: string;
+  /** change_orders.additional_feet. */
+  feet: number;
+  /** change_orders.additional_cost: the charge she signed. */
+  cost: number;
+  /** change_orders.signed_at, ISO. */
+  signedAt: string;
+  timeZone: string;
+  /** The price now, with every signed order (depositFigures().total). */
+  total: number;
+  /** depositFigures().balance. */
+  balance?: number;
+  quoteUrl: string;
+}
+
+interface OrderWords {
+  sep: string;
+  subject: (company: string) => string;
+  hello: (first: string) => string;
+  intro: (company: string) => string;
+  change: string;
+  customer: string;
+  property: string;
+  work: string;
+  extraLength: (ft: number) => string;
+  charge: string;
+  signedOn: (date: string) => string;
+  priceNow: string;
+  total: string;
+  balance: string;
+  asOf: (date: string) => string;
+  quoteLink: (url: string) => string;
+  questions: (company: string, phone: string) => string;
+}
+
+const ORDER_WORDS: Record<Lang, OrderWords> = {
+  en: {
+    sep: ": ",
+    subject: (c) => `Your signed change order from ${c}`,
+    hello: (n) => (n ? `Hi ${n},` : "Hello,"),
+    intro: (c) => `You signed a change to your fence job with ${c}. This email is your copy - please keep it.`,
+    change: "The change",
+    customer: "Customer",
+    property: "Property address",
+    work: "Work",
+    extraLength: (ft) => `Extra length: about ${ft} ft`,
+    charge: "Charge for this change",
+    signedOn: (d) => `Signed${d ? ` on ${d}` : ""}.`,
+    priceNow: "Your price now",
+    total: "Total price, with the changes you signed",
+    balance: "Left to pay",
+    asOf: (d) => `The amounts above are as of ${d}. If you have paid since, ask us what is still due.`,
+    quoteLink: (u) => `Your quote, any time: ${u}`,
+    questions: (c, p) => `Questions? Just reply to this email${p ? `, or call ${c} at ${p}` : ""}.`,
+  },
+  es: {
+    sep: ": ",
+    subject: (c) => `Su orden de cambio firmada con ${c}`,
+    hello: (n) => (n ? `Hola ${n},` : "Hola,"),
+    intro: (c) => `Usted firmó un cambio en su trabajo de cerca con ${c}. Este correo es su copia; por favor, consérvelo.`,
+    change: "El cambio",
+    customer: "Cliente",
+    property: "Dirección de la propiedad",
+    work: "Trabajo",
+    extraLength: (ft) => `Longitud adicional: unos ${ft} pies`,
+    charge: "Cargo por este cambio",
+    signedOn: (d) => `Firmado${d ? ` el ${d}` : ""}.`,
+    priceNow: "Su precio ahora",
+    total: "Precio total, con los cambios que firmó",
+    balance: "Queda por pagar",
+    asOf: (d) => `Los importes de arriba son los del ${d}. Si ya pagó desde entonces, pregúntenos cuánto queda por pagar.`,
+    quoteLink: (u) => `Su presupuesto, cuando quiera: ${u}`,
+    questions: (c, p) => `¿Preguntas? Responda a este correo${p ? `, o llame a ${c} al ${p}` : ""}.`,
+  },
+  fr: {
+    sep: " : ",
+    subject: (c) => `Votre avenant signé avec ${c}`,
+    hello: (n) => (n ? `Bonjour ${n},` : "Bonjour,"),
+    intro: (c) => `Vous avez signé une modification de vos travaux de clôture avec ${c}. Ce courriel est votre copie ; veuillez le conserver.`,
+    change: "La modification",
+    customer: "Client",
+    property: "Adresse du chantier",
+    work: "Travaux",
+    extraLength: (ft) => `Longueur en plus : environ ${ft} pi`,
+    charge: "Prix de cette modification",
+    signedOn: (d) => `Signé${d ? ` le ${d}` : ""}.`,
+    priceNow: "Votre prix maintenant",
+    total: "Prix total, avec les modifications signées",
+    balance: "Reste à payer",
+    asOf: (d) => `Les montants ci-dessus sont ceux du ${d}. Si vous avez déjà payé depuis, demandez-nous ce qu’il reste à payer.`,
+    quoteLink: (u) => `Votre devis, à tout moment : ${u}`,
+    questions: (c, p) => `Des questions ? Répondez simplement à ce courriel${p ? `, ou appelez ${c} au ${p}` : ""}.`,
+  },
+};
+
+/** Every sentence of the change-order copy, for the wording test. Not used at runtime. */
+export const ALL_ORDER_WORDS: Readonly<Record<Lang, OrderWords>> = ORDER_WORDS;
+
+export function buildChangeOrderEmail(facts: ChangeOrderFacts, lang: Lang): ApprovalEmail {
+  const l: Lang = isLang(lang) ? lang : "en";
+  const w = ORDER_WORDS[l];
+  const company = oneLine(facts.companyName, 70) || (l === "es" ? "su contratista" : l === "fr" ? "votre entreprise" : "your contractor");
+  const phone = oneLine(facts.companyPhone, 40);
+  const customer = oneLine(facts.customerName, 80);
+  const first = customer.split(" ")[0] ?? "";
+  const address = oneLine(facts.address, 160);
+  const date = longDate(facts.signedAt, l, facts.timeZone);
+  const out: string[] = [w.hello(first), "", w.intro(company), ""];
+  const heading = (s: string) => {
+    if (out[out.length - 1] !== "") out.push("");
+    out.push(s.toLocaleUpperCase(LOCALE[l]));
+  };
+
+  heading(w.change);
+  if (customer) out.push(`${w.customer}${w.sep}${customer}`);
+  if (address) out.push(`${w.property}${w.sep}${address}`);
+  const work = lines(facts.description, 20, 200);
+  if (work.length === 1) out.push(`${w.work}${w.sep}${work[0]}`);
+  else if (work.length) out.push(`${w.work}${w.sep.trimEnd()}`, ...work.map((x) => `  ${x}`));
+  const feet = Math.round(Number(facts.feet) || 0);
+  if (feet > 0) out.push(w.extraLength(feet));
+  out.push(`${w.charge}${w.sep}${money(Number(facts.cost) || 0)}`, w.signedOn(date));
+
+  heading(w.priceNow);
+  out.push(`${w.total}${w.sep}${money(Number(facts.total) || 0)}`);
+  const balance = Number(facts.balance);
+  if (Number.isFinite(balance) && balance > 0.005) out.push(`${w.balance}${w.sep}${money(balance)}`);
+  if (date) out.push("", w.asOf(date));
+
+  out.push("");
+  const link = safeUrl(facts.quoteUrl);
+  if (link) out.push(w.quoteLink(link), "");
+  out.push(w.questions(company, phone), "", company);
+
+  return {
+    subject: w.subject(company).replace(/\s+/g, " ").trim().slice(0, 200),
+    text: out.join("\n"),
+  };
+}
+
+/**
+ * One copy per signature: the order and the moment it was signed. A re-signed
+ * order (new terms, new signed_at) is a new copy; a repeat call is not. The
+ * prefix keeps it apart from every contractKey, which hashes a JSON object.
+ */
+export async function changeOrderKey(orderId: string, signedAt: string): Promise<string> {
+  return await sha256Hex(`change-order:v1:${String(orderId).toLowerCase()}:${String(signedAt)}`);
+}
+
+// ---------------------------------------------------------------------------
 // Which contract this is.
 // ---------------------------------------------------------------------------
 

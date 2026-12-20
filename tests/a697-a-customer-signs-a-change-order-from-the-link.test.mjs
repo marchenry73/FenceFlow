@@ -88,6 +88,8 @@ function world(job = {}, orders = [order({ id: CO1 })], { onUpload, updateFails 
     eq(k, v) { this.filters.push((r) => String(r[k]) === String(v)); return this; }
     is(k, v) { this.filters.push((r) => (v === null ? r[k] == null : r[k] === v)); return this; }
     update(p) { this.op = "update"; this.payload = p; return this; }
+    // The email ledger: with no trigger secret here, quote-view writes "not set up" on it.
+    insert(p) { this.op = "insert"; this.payload = p; return this; }
     maybeSingle() { this.one = true; return this.run(); }
     single() { return this.maybeSingle(); }
     then(a, b) { return this.run().then(a, b); }
@@ -99,6 +101,7 @@ function world(job = {}, orders = [order({ id: CO1 })], { onUpload, updateFails 
         if (updateFails === "landed") hit.forEach((r) => Object.assign(r, this.payload));
         return { data: null, error: { message: "connection reset" } };
       }
+      if (this.op === "insert") { rows.push(structuredClone(this.payload)); return { data: null, error: null }; }
       if (this.op === "update") hit.forEach((r) => Object.assign(r, this.payload));
       return { data: this.one ? structuredClone(hit[0] ?? null) : structuredClone(hit), error: null };
     }
@@ -349,7 +352,7 @@ test("signing from the page sends the terms shown, the digits and the drawing, t
   p.els.coPhone.value = "4321";
   await p.api.signChangeOrder();
   assert.deepEqual(p.posted[0].body, { action: "sign_change_order", orderId: CO1, description: "Extra <gate>",
-    cost: 450, feet: 12, phone4: "4321", signatureDataUrl: PNG });
+    cost: 450, feet: 12, phone4: "4321", signatureDataUrl: PNG, lang: "en" });
   assert.equal(p.reloads(), 1);
   assert.equal(p.store.ff_co_signed, TOKEN, "the thank-you waits for the reload");
 

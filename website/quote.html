@@ -2846,7 +2846,7 @@ async function signChangeOrder(){
     const r=await fetch(API+'/quote-view?t='+encodeURIComponent(token),{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action:'sign_change_order',orderId:o.id,description:o.description,
-        cost:o.cost,feet:o.feet,phone4,signatureDataUrl:coPad.dataUrl()})});
+        cost:o.cost,feet:o.feet,phone4,signatureDataUrl:coPad.dataUrl(),lang:LANG})});
     const j=await r.json().catch(()=>({}));
     if(r.ok && j.signedAt){
       try{ sessionStorage.setItem(CO_DONE_KEY, token); }catch(e){}

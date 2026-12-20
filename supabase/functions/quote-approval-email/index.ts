@@ -15,8 +15,15 @@
  *   200 { ...the state of the earlier attempt, duplicate: true }
  *   401 / 503 / 400 / 404 / 409 / 500                     the door, the body, the job, a bug
  *
+ *   With change_order_id: uuid in the body, the customer's copy of THAT signed
+ *   change order instead (buildChangeOrderEmail): the same door, ledger, send
+ *   and office push, keyed on the order and its signed_at (changeOrderKey), so
+ *   one copy per signature. 409 { state: "not_signed" } for an order that is
+ *   not signed, removed, inside the accepted price, or on another job.
+ *
  * WHO CALLS IT: quote-view, once, after the customer's approval has landed
- * (jobs.quote_approved_at written). Nothing else. A database trigger on
+ * (jobs.quote_approved_at written), and once after a change order she signed
+ * from the link has landed (change_order_id). Nothing else. A database trigger on
  * quote_approved_at was considered and rejected: it would also fire for an
  * office-recorded approval, a backfill or an import, and there are real
  * customers' real addresses in that table.
@@ -110,8 +117,16 @@ import {
   depositFigures,
   missingAcceptanceFlag,
 } from "../_shared/quote-deposit.ts";
-import { buildApprovalEmail, contractKey, maskEmail, pickLang, sha256Hex } from "./email.ts";
-import type { ContractFacts, Lang, RunFact } from "./email.ts";
+import {
+  buildApprovalEmail,
+  buildChangeOrderEmail,
+  changeOrderKey,
+  contractKey,
+  maskEmail,
+  pickLang,
+  sha256Hex,
+} from "./email.ts";
+import type { ApprovalEmail, ContractFacts, Lang, RunFact } from "./email.ts";
 import { pushToOffice } from "./office-push.ts";
 import { publicOtherMethods, publicPaymentMethods } from "./payment-methods.ts";
 
@@ -270,6 +285,23 @@ function outcomeFromMailError(e: MailError): Outcome {
   };
 }
 
+/** The letter an outcome is about. */
+type Kind = "contract" | "change_order";
+
+/** An outcome's sentences about a change order's copy rather than the contract: the same facts, its own name. */
+function forKind(o: Outcome, kind: Kind): Outcome {
+  if (kind === "contract") return o;
+  const swap = (s: string) => s.replace(/(c)ontract email/gi, (_m, c: string) => (c === "C" ? "Change order email" : "change order email"));
+  return { ...o, reason: swap(o.reason), short: swap(o.short) };
+}
+
+const ORDER_NOT_PRICED: Outcome = {
+  state: "not_priced",
+  code: "not_priced",
+  reason: "The change order has no charge, so no change order email was sent.",
+  short: "the change order has no charge",
+};
+
 /** Thrown when Resend may have accepted the message. */
 class DeliveryUnknown extends MailError {
   constructor(code: MailErrorCode, detail = "") {
@@ -344,6 +376,8 @@ interface Loaded {
   brandColor: string | null;
   /** companies.logo_path, or "" -- signed below for the letterhead. */
   companyLogoPath: string;
+  /** Another letter than the contract (a signed change order's copy); absent means the contract. */
+  letter?: (lang: Lang) => ApprovalEmail;
 }
 
 async function loadFacts(db: Db, deps: Deps, job: Row): Promise<Loaded> {
@@ -593,7 +627,7 @@ async function sendViaFenceflow(
 
   await spendSend(db, String(job.company_id));
 
-  const email = buildApprovalEmail(loaded.facts, lang);
+  const email = loaded.letter ? loaded.letter(lang) : buildApprovalEmail(loaded.facts, lang);
   // The company's letterhead on the contract copy, the same as every other
   // letter this product sends -- signed for a year, because this one is kept.
   // mail-send's logoUrlFor carries the full account of the expiry choice; this
@@ -733,8 +767,21 @@ async function sendViaFenceflow(
 // ---------------------------------------------------------------------------
 
 /** What the office is told when it is told. No amount, no address. */
-function failureNotice(customerName: string, outcome: Outcome): { title: string; body: string } {
+function failureNotice(customerName: string, outcome: Outcome, kind: Kind = "contract"): { title: string; body: string } {
   const who = String(customerName ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+  if (kind === "change_order") {
+    if (outcome.state === "unconfirmed") {
+      return {
+        title: "Change order email: could not confirm",
+        body: `${who} signed a change order. Their copy by email may or may not have gone out: ${outcome.short}.`,
+      };
+    }
+    return {
+      title: "Change order email NOT sent",
+      body: `${who} signed a change order, but their copy by email was not sent: ${outcome.short}. ` +
+        `Send it yourself, or ask them to download a copy from their quote link.`,
+    };
+  }
   if (outcome.state === "unconfirmed") {
     return {
       title: "Contract email: could not confirm",
@@ -770,6 +817,11 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
     }
     if (!isUuid(body.job_id)) return json({ error: "bad request" }, 400);
     const jobId = String(body.job_id).toLowerCase();
+    // A change order the customer signed from their link: her copy of it, not
+    // the contract. Same door, same ledger, same send; its own letter and key.
+    if (body.change_order_id != null && !isUuid(body.change_order_id)) return json({ error: "bad request" }, 400);
+    const orderId = body.change_order_id == null ? null : String(body.change_order_id).toLowerCase();
+    const kind: Kind = orderId ? "change_order" : "contract";
     const lang = pickLang(body.lang, body.accept_language);
 
     const url = envOf(deps, "SUPABASE_URL");
@@ -792,19 +844,47 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
     // Never email a fixture, and never email for a test company: both hold addresses that may be real
     // ones a person reused. send-follow-ups and send-welcome-email draw the same lines.
     if (job.is_test_fixture === true) return json({ state: "skipped", reason: "test fixture" });
-    if (!job.quote_approved_at) return json({ state: "not_approved" }, 409);
+    // A change order counts only on top of a price she accepted (approved on
+    // the link, or signed on a phone): the rule quote-view offers it under.
+    if (orderId ? !(job.quote_approved_at || job.signed_at) : !job.quote_approved_at) {
+      return json({ state: "not_approved" }, 409);
+    }
 
     // ----- everything the email will state -----------------------------------
     let loaded: Loaded | null = null;
     let key: string;
     let outcome: Outcome | null = null;
+    let order: Row | null = null;
     try {
+      if (orderId) {
+        order = must(await db.from("change_orders")
+          .select("id, description, additional_feet, additional_cost, signed_at, in_accepted_total, deleted_at")
+          .eq("id", orderId).eq("company_id", job.company_id).eq("job_sync_id", job.sync_id).maybeSingle(), "change order");
+        // Only a real signature on extra work, on this job, gets a copy.
+        if (!order || !order.signed_at || order.deleted_at || order.in_accepted_total) {
+          return json({ state: "not_signed" }, 409);
+        }
+      }
       loaded = await loadFacts(db, deps, job);
-      key = await contractKey(loaded.facts);
+      if (order) {
+        const o = order;
+        const f = loaded.facts;
+        loaded.letter = (lang) => buildChangeOrderEmail({
+          companyName: f.companyName, companyPhone: f.companyPhone, customerName: f.customerName, address: f.address,
+          description: String(o.description ?? ""), feet: Number(o.additional_feet) || 0,
+          cost: Number(o.additional_cost) || 0, signedAt: String(o.signed_at), timeZone: f.timeZone,
+          total: f.total, balance: f.balance, quoteUrl: f.quoteUrl,
+        }, lang);
+        key = await changeOrderKey(String(o.id), String(o.signed_at));
+      } else {
+        key = await contractKey(loaded.facts);
+      }
     } catch (e) {
       console.error(`${FN}: ${String((e as Error)?.message ?? e).slice(0, 120)}`);
-      key = await sha256Hex(`unread:${job.sync_id}:${job.quote_approved_at}`);
-      outcome = COULD_NOT_READ;
+      key = await sha256Hex(orderId
+        ? `unread:change-order:${orderId}:${order?.signed_at ?? ""}`
+        : `unread:${job.sync_id}:${job.quote_approved_at}`);
+      outcome = forKind(COULD_NOT_READ, kind);
     }
     if (loaded && /^\s*zz test/i.test(loaded.companyName)) return json({ state: "skipped", reason: "test company" });
     // A company that has been switched off sends nothing. (quote-view has already judged the company's whole
@@ -814,11 +894,12 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
     // ----- is there anything to send, and anywhere to send it ----------------
     let to = "";
     if (!outcome && loaded) {
-      if (!loaded.recipient) outcome = NO_ADDRESS;
-      else if (!isValidAddress(loaded.recipient)) outcome = BAD_ADDRESS;
+      if (!loaded.recipient) outcome = forKind(NO_ADDRESS, kind);
+      else if (!isValidAddress(loaded.recipient)) outcome = forKind(BAD_ADDRESS, kind);
       else to = normalizeAddress(loaded.recipient);
     }
-    if (!outcome && loaded && !(loaded.facts.total > 0.005)) outcome = NOT_PRICED;
+    if (!outcome && loaded && order && !((Number(order.additional_cost) || 0) > 0.005)) outcome = ORDER_NOT_PRICED;
+    if (!outcome && loaded && !(loaded.facts.total > 0.005)) outcome = forKind(NOT_PRICED, kind);
 
     // ----- claim: the email goes only to the call that gets this row ---------
     const claim = await claimLedger(db, {
@@ -834,7 +915,7 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
     });
     if (claim.unavailable) {
       // Nothing can be recorded, so nothing may be sent: "sent twice" has no guard. Say so, loudly.
-      await tell(db, deps, job, LEDGER_UNAVAILABLE);
+      await tell(db, deps, job, forKind(LEDGER_UNAVAILABLE, kind), kind);
       return json({ state: "failed", reason_code: LEDGER_UNAVAILABLE.code });
     }
     if (!claim.mine) {
@@ -842,7 +923,7 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
     }
     const ledgerId = claim.id as string;
     if (outcome) {
-      await tell(db, deps, job, outcome);
+      await tell(db, deps, job, outcome, kind);
       return json({ state: outcome.state, reason_code: outcome.code });
     }
 
@@ -861,7 +942,7 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
     try {
       result = await sendViaFenceflow(db, deps, job, loaded as Loaded, lang, ledgerId, to, recorded);
     } catch (e) {
-      failure = e instanceof DeliveryUnknown ? UNCONFIRMED : e instanceof MailError ? outcomeFromMailError(e) : UNEXPECTED;
+      failure = forKind(e instanceof DeliveryUnknown ? UNCONFIRMED : e instanceof MailError ? outcomeFromMailError(e) : UNEXPECTED, kind);
       if (!(e instanceof MailError)) console.error(`${FN}: unexpected ${(e as { name?: string })?.name ?? typeof e}`);
     }
     if (result) {
@@ -882,7 +963,7 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
       // truth; only an attempt that never got as far as a row links to nothing.
       ...(recorded.mailMessageId ? { mail_message_id: recorded.mailMessageId } : {}),
     });
-    await tell(db, deps, job, f);
+    await tell(db, deps, job, f, kind);
     return json({
       state: f.state,
       reason_code: f.code,
@@ -895,10 +976,10 @@ export async function handleRequest(req: Request, deps: Deps = productionDeps())
 }
 
 /** Push the office about an outcome that is not "sent". After the answer where the runtime allows. */
-async function tell(db: Db, deps: Deps, job: Row, outcome: Outcome): Promise<void> {
-  const notice = failureNotice(String(job.customer_name ?? ""), outcome);
+async function tell(db: Db, deps: Deps, job: Row, outcome: Outcome, kind: Kind = "contract"): Promise<void> {
+  const notice = failureNotice(String(job.customer_name ?? ""), outcome, kind);
   const work = pushToOffice(db, deps, String(job.company_id), notice.title, notice.body).then((told) => {
-    if (told === 0) console.error(`${FN}: nobody was pushed about a contract email that was not sent (${outcome.code})`);
+    if (told === 0) console.error(`${FN}: nobody was pushed about a ${kind === "contract" ? "contract" : "change order"} email that was not sent (${outcome.code})`);
   });
   const pending = deps.background(work);
   if (pending) await pending;

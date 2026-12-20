@@ -285,7 +285,15 @@ function rpc(key, name, args = {}) {
 
 globalThis.__a55CreateClient = (url, key) => {
   world.created.push({ url, key });
-  return { rpc: async (name, args) => rpc(key, name, args), from: (table) => new Query(table) };
+  return {
+    rpc: async (name, args) => rpc(key, name, args), from: (table) => new Query(table),
+    // quote-view keeps a change order's drawing here (section 10). Recorded, never sent anywhere.
+    storage: { from: (bucket) => ({
+      upload: async (path) => { (world.uploads ??= []).push({ bucket, path }); return { error: null }; },
+      remove: async () => ({ error: null }),
+      createSignedUrl: async () => ({ data: null }),
+    }) },
+  };
 };
 
 // ------------------------------------------------- the network: models, and a wall
@@ -1310,5 +1318,156 @@ test("APPROVE: the customer's approval is unchanged by all of this -- the same e
   assert.deepEqual([stale.status, stale.body.code], [409, "quote_changed"]);
   assert.equal(world.senderCalls.length, 0);
   assert.equal(world.resend.length, 0);
+  wall();
+});
+
+// ============================= 10. a change order she signed from the link (a700) =====
+// Her copy by email: the same door, ledger and send as the contract, its own
+// letter (a700 reads the words), one copy per signature.
+
+const CO = "55550000-0000-4000-8000-0000000000c1";
+const changeOrder = (over = {}) => ({
+  id: CO, company_id: COMPANY, job_sync_id: JOB_SYNC, description: "Extra gate by the shed", additional_feet: 0,
+  additional_cost: 450, material_cost: 120, signed_at: "2026-10-01T23:00:00.000Z", in_accepted_total: false,
+  deleted_at: null, signature_storage_path: null, created_at: "2026-10-01T22:30:00.000Z", ...over,
+});
+const orderNotices = () => world.fcm.filter((m) => /^Change order email/.test(m.title));
+
+test("CHANGE ORDER: the sender emails her copy of the signed order, once per signature, and the contract email is not sent again", async () => {
+  resetWorld();
+  world.db.change_orders = [changeOrder()];
+  const r = await send({ job_id: JOB_ID, change_order_id: CO, lang: "fr" });
+  assert.deepEqual(r.body, { state: "sent", to: "p***@customer.example.test" });
+  assert.equal(world.resend.length, 1);
+  const mail = world.resend[0].body;
+  assert.equal(mail.subject, "Votre avenant signé avec Test Fence Co");
+  assert.deepEqual(sentTo(world.resend[0]), [CUSTOMER_EMAIL]);
+  assert.ok(mail.text.includes("Travaux : Extra gate by the shed") && mail.text.includes("$450.00"), mail.text);
+  assert.ok(mail.text.includes("$10,160.00"), "the price now, with the order: 9,710 + 450");
+  assert.ok(!mail.text.includes("$120") && !mail.text.includes("$1,800.00"), "no material cost and no deposit");
+  assert.equal(ledger().length, 1);
+  assert.equal(ledger()[0].state, "sent");
+  assert.equal(ledger()[0].lang, "fr");
+  assert.equal(world.db.mail_messages.length, 1, "in the office's Sent view, on the job");
+  assert.equal(world.db.mail_messages[0].job_sync_id, JOB_SYNC);
+
+  const again = await send({ job_id: JOB_ID, change_order_id: CO });
+  assert.equal(again.body.duplicate, true);
+  assert.equal(world.resend.length, 1, "never twice for one signature");
+  // Signed again (new terms, new moment): a new copy.
+  world.db.change_orders[0] = changeOrder({ additional_cost: 650, signed_at: "2026-10-02T01:00:00.000Z" });
+  assert.equal((await send({ job_id: JOB_ID, change_order_id: CO })).body.state, "sent");
+  assert.equal(world.resend.length, 2);
+  assert.ok(world.resend[1].body.text.includes("$650.00"));
+  // The contract's own email is a separate key, untouched by the orders.
+  assert.equal((await send({ job_id: JOB_ID })).body.state, "sent");
+  assert.match(world.resend[2].body.subject, /approved fence quote/);
+  assert.equal(orderNotices().length, 0, "nothing to tell the office");
+  wall();
+});
+
+test("CHANGE ORDER: an order not signed, removed, inside the price, or on another job gets no copy and no ledger row", async () => {
+  for (const [name, over] of [
+    ["unsigned", { signed_at: null }], ["removed", { deleted_at: "2026-10-02T00:00:00Z" }],
+    ["inside the price", { in_accepted_total: true }], ["another job", { job_sync_id: "55550000-0000-4000-8000-0000000000ff" }],
+    ["another company", { company_id: OTHER_COMPANY }],
+  ]) {
+    resetWorld();
+    world.db.change_orders = [changeOrder(over)];
+    const r = await send({ job_id: JOB_ID, change_order_id: CO });
+    assert.deepEqual([r.status, r.body.state], [409, "not_signed"], name);
+    assert.equal(world.resend.length + ledger().length + world.fcm.length, 0, name);
+    wall();
+  }
+  resetWorld();
+  assert.equal((await send({ job_id: JOB_ID, change_order_id: "not-a-uuid" })).status, 400);
+  // A price never accepted: nothing to sign on top of.
+  resetWorld();
+  world.db.jobs[0] = unapprovedJob();
+  world.db.change_orders = [changeOrder()];
+  assert.equal((await send({ job_id: JOB_ID, change_order_id: CO })).status, 409);
+  assert.equal(world.resend.length, 0);
+  wall();
+});
+
+test("CHANGE ORDER: no address, an unpriced order, or a refused send is recorded and told to the office in the change order's own words", async () => {
+  resetWorld();
+  world.db.jobs[0] = approvedJob({ email: "" });
+  world.db.change_orders = [changeOrder()];
+  const r = await send({ job_id: JOB_ID, change_order_id: CO });
+  assert.equal(r.body.state, "no_address");
+  assert.match(ledger()[0].reason, /no change order email could be sent/);
+  assert.deepEqual([...new Set(orderNotices().map((m) => m.title))], ["Change order email NOT sent"]);
+  assert.match(orderNotices()[0].body, /^Pat Buyer signed a change order, but their copy by email was not sent: there is no email address on the job\./);
+  assert.ok(!world.fcm.some((m) => /Contract email/.test(m.title)), "not the contract's words");
+  wall();
+
+  resetWorld();
+  world.db.change_orders = [changeOrder({ additional_cost: 0 })];
+  assert.equal((await send({ job_id: JOB_ID, change_order_id: CO })).body.state, "not_priced");
+  assert.match(ledger()[0].reason, /change order has no charge/);
+  assert.equal(world.resend.length, 0);
+  wall();
+
+  resetWorld();
+  world.db.change_orders = [changeOrder()];
+  world.resendMode = "500";
+  const unsure = await send({ job_id: JOB_ID, change_order_id: CO });
+  assert.equal(unsure.body.state, "unconfirmed");
+  assert.deepEqual(orderNotices().map((m) => m.title).filter((t, i, a) => a.indexOf(t) === i), ["Change order email: could not confirm"]);
+  wall();
+});
+
+test("CHANGE ORDER: signing from the link emails her copy in the page's language, and the page is told where it went", async () => {
+  resetWorld();
+  world.db.change_orders = [changeOrder({ signed_at: null })];
+  routeToSender();
+  const qv = loadQuoteView();
+  const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString("base64");
+  const sign = async () => {
+    const res = await qv(new Request(`https://fn.test/quote-view?t=${TOKEN}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "sign_change_order", orderId: CO, description: "Extra gate by the shed", cost: 450, feet: 0,
+        signatureDataUrl: PNG, lang: "es" }),
+    }));
+    return { status: res.status, body: await res.json() };
+  };
+  const r = await sign();
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.copyEmail, { state: "sent", to: "p***@customer.example.test" });
+  assert.equal(world.db.change_orders[0].signed_at, r.body.signedAt);
+  assert.equal(world.senderCalls.length, 1);
+  assert.deepEqual(Object.keys(world.senderCalls[0].body).sort(), ["accept_language", "change_order_id", "job_id", "lang"]);
+  assert.equal(world.senderCalls[0].body.change_order_id, CO);
+  assert.ok(!JSON.stringify(world.senderCalls[0].body).match(/\$|450|@/), "no figure and no address in what quote-view sends");
+  assert.equal(world.resend.length, 1);
+  assert.equal(world.resend[0].body.subject, "Su orden de cambio firmada con Test Fence Co");
+  // A second press answers with the first signature and sends nothing.
+  const again = await sign();
+  assert.equal(again.body.signedAt, r.body.signedAt);
+  assert.equal(world.senderCalls.length, 1);
+  assert.equal(world.resend.length, 1);
+  wall();
+});
+
+test("CHANGE ORDER: the sender cannot be reached -- the signature stands, the page is told not_sent, the office in the order's words", async () => {
+  resetWorld();
+  world.db.change_orders = [changeOrder({ signed_at: null })];
+  routeToSender({ respond: async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 }) });
+  const qv = loadQuoteView();
+  const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]).toString("base64");
+  const res = await qv(new Request(`https://fn.test/quote-view?t=${TOKEN}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "sign_change_order", orderId: CO, description: "Extra gate by the shed", cost: 450, feet: 0, signatureDataUrl: PNG }),
+  }));
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.ok(body.signedAt && world.db.change_orders[0].signed_at === body.signedAt, "the signature landed");
+  assert.deepEqual(body.copyEmail, { state: "not_sent" });
+  assert.equal(ledger().length, 1);
+  assert.equal(ledger()[0].reason_code, "sender_unavailable");
+  assert.match(ledger()[0].reason, /change order email function could not be called/);
+  const told = world.fcm.filter((m) => m.title === "Change order email NOT sent");
+  assert.ok(told.length > 0 && told.every((m) => /^Pat Buyer signed a change order/.test(m.body)), JSON.stringify(world.fcm));
   wall();
 });
