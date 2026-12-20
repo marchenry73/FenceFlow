@@ -4584,6 +4584,12 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Strongest argument against:** it compares the phone's clock with the server's, and r83 stamps a no-change save of a sent job as a send, so a genuine resend could be dropped. Both fail towards not sending, and the drop is announced.
 - **Tests:** QuoteOutboxTest +2 (rule; read before mail-send and the fallback), would not compile without the change. Full Android `testDebugUnitTest` exit 0. Not run: a phone, a real server read.
 
+## 2026-12-19 night: review 4, a waiting letter and a hand press never both go (QuoteOutboxTest)
+- **What:** reviewed 1ccdbe9f, ce5afbcd, c428b6d4, 6c39983a. New `SendTurns` in QuoteOutbox.kt: the outbox sends inside its turn and records how each letter settled; Send and "Send it later" call `quoteOutbox.handOver(waitingAtPress)` first, which waits for that turn, takes the letter back, and reports whether that letter went or may have.
+- **Why:** priority 1 (customer emailed twice). SendAttempts gives a letter a new `client_send_id` once mail-send answers, so mail-send's own guard could not catch it, and the cloud's quote_last_sent_at is only stamped after the outbox's send.
+- **Strongest argument against:** a deliberate resend right after the outbox sent it is stopped once. Answer: it is said in a toast, and the second press sends.
+- **Tests:** QuoteOutboxTest +3 (the turn under a real coroutine race; settle matching; both buttons hand over before sending), 17/17. Full Android `testDebugUnitTest` BUILD SUCCESSFUL, 0 failures. Website suite under the sandbox: 5587 tests, 0 fail, 130 skipped. Not run: lint, a phone, a real send.
+
 ## 2026-12-19 late 2: the concrete window proposes nothing from a red box (ConcreteFromHoleTest)
 - **What:** `DraftNumberField(onReadable = ...)` (optional, null elsewhere); `ConcreteFromHole.proposal` turns any unreadable box into BadSize; the dialog tracks its three boxes.
 - **Why:** the review's open small item: "Use" could put a figure the screen no longer showed into the side's concrete.

@@ -3,6 +3,8 @@ package com.fenceestimator.app.cloud
 import com.fenceestimator.app.cloud.QuoteOutboxRules.Step
 import com.fenceestimator.app.cloud.QuoteOutboxRules.Why
 import com.fenceestimator.app.data.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -88,6 +90,58 @@ class QuoteOutboxTest {
     }
 
     @Test
+    fun `a press while the outbox is sending waits for it, and is told the letter went`() = kotlinx.coroutines.runBlocking {
+        val turns = SendTurns()
+        val inSend = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val outbox = launch(kotlinx.coroutines.Dispatchers.Default) {
+            turns.outbox {
+                inSend.complete(Unit)
+                release.await()
+                order += "outbox sent"
+                turns.settled(q, Step.Done)
+            }
+        }
+        inSend.await()
+        val hand = async(kotlinx.coroutines.Dispatchers.Default) { turns.byHand(q) { order += "taken back" } }
+        kotlinx.coroutines.delay(50)
+        assertTrue("the press must wait for the send in flight", order.isEmpty())
+        release.complete(Unit)
+        assertTrue(hand.await())
+        outbox.join()
+        assertEquals(listOf("outbox sent", "taken back"), order)
+    }
+
+    @Test
+    fun `a press finds the letter still waiting, takes it back and sends, and a may-have-gone stops it too`() = kotlinx.coroutines.runBlocking {
+        val turns = SendTurns()
+        var taken = false
+        assertFalse(turns.byHand(q) { taken = true })
+        assertTrue(taken)
+        // An older letter for the same job went: this one did not.
+        turns.settled(q.copy(queuedAt = q.queuedAt - 1), Step.Done)
+        assertFalse(turns.byHand(q) {})
+        // Dropped for a reason that sent nothing: the press goes ahead.
+        turns.settled(q, Step.Drop(Why.EMAIL_CHANGED))
+        assertFalse(turns.byHand(q) {})
+        turns.settled(q, Step.Drop(Why.MAY_HAVE_GONE))
+        assertTrue(turns.byHand(q) {})
+    }
+
+    @Test
+    fun `send and send-it-later hand over a waiting letter before anything goes`() {
+        val screen = source("app/src/main/java/com/fenceestimator/app/ui/jobs/JobDetailScreen.kt").replace("\r", "")
+        val takes = Regex("""waitingAtPress != null && app\.quoteOutbox\.handOver\(waitingAtPress\)""").findAll(screen).toList()
+        assertEquals(2, takes.size)
+        assertTrue(takes[0].range.first < screen.indexOf("QuoteEmailApi.send("))
+        assertTrue(takes[1].range.first < screen.indexOf("ScheduledMailApi.scheduleQuote("))
+        val outbox = source("app/src/main/java/com/fenceestimator/app/cloud/QuoteOutbox.kt")
+        assertTrue(outbox.contains("suspend fun sendWaiting() = turns.outbox {"))
+        assertTrue(outbox.contains("turns.settled(q, step)"))
+    }
+
+    @Test
     fun `two days is the longest it waits, and a clock set back is not fresh`() {
         val queued = q.queuedAt
         assertEquals(Step.Send, before(at = queued + QuoteOutboxRules.KEEP_FOR_MS))
@@ -150,7 +204,7 @@ class QuoteOutboxTest {
         fun read(dir: String) = names.findAll(source("app/src/main/res/$dir/strings.xml"))
             .associate { it.groupValues[1] to Regex("%\\d\\\$s").findAll(it.groupValues[2]).map { m -> m.value }.toSet() }
         val en = read("values")
-        assertEquals(16, en.size)
+        assertEquals(17, en.size)
         for (lang in listOf("values-es", "values-fr")) assertEquals(lang, en, read(lang))
     }
 }

@@ -133,6 +133,40 @@ internal object QuoteOutboxRules {
     fun quoteUrl(token: String): String = "https://fenceflowapp.com/quote.html?t=$token"
 }
 
+/**
+ * The outbox and the person's own Send (or "Send it later"), one at a time.
+ *
+ * Signal comes back, the sync wakes the outbox, and he presses Send with the
+ * "waiting" line still on screen. Without this both went: mail-send's
+ * duplicate guard keys on one id per letter, and the outbox's answer clears
+ * that id, so the hand press got a new one. Now the hand press waits for a
+ * send already going, takes the letter back, and learns whether it went.
+ */
+internal class SendTurns {
+    private val mutex = Mutex()
+    /** jobId to (queuedAt of the letter, how the outbox settled it). */
+    private val settled = java.util.concurrent.ConcurrentHashMap<Long, Pair<Long, QuoteOutboxRules.Step>>()
+
+    suspend fun <T> outbox(block: suspend () -> T): T = mutex.withLock { block() }
+
+    fun settled(q: QueuedQuote, step: QuoteOutboxRules.Step) {
+        settled[q.jobId] = q.queuedAt to step
+    }
+
+    /**
+     * [waiting] is the letter that was on screen when he pressed. Runs
+     * [takeBack] inside the turn, so the outbox cannot start it afterwards.
+     * True when the outbox sent that very letter (or may have): the press
+     * should stop and say so. Pressing again finds nothing waiting and sends.
+     */
+    suspend fun byHand(waiting: QueuedQuote, takeBack: () -> Unit): Boolean = mutex.withLock {
+        takeBack()
+        val (at, step) = settled[waiting.jobId] ?: return@withLock false
+        at == waiting.queuedAt &&
+            (step == QuoteOutboxRules.Step.Done || step == QuoteOutboxRules.Step.Drop(QuoteOutboxRules.Why.MAY_HAVE_GONE))
+    }
+}
+
 class QuoteOutbox(
     private val scope: CoroutineScope,
     private val repository: Repository,
@@ -149,8 +183,8 @@ class QuoteOutbox(
     /** Every letter waiting for signal, for the job screen to show and take back. */
     val waiting: StateFlow<List<QueuedQuote>> = _waiting
 
-    /** The sync loop and the background job may arrive together; one letter goes once. */
-    private val sending = Mutex()
+    /** The sync loop, the background job and the buttons may arrive together; one letter goes once. */
+    private val turns = SendTurns()
 
     fun start() {
         _waiting.value = read()
@@ -172,6 +206,13 @@ class QuoteOutbox(
         write(_waiting.value.filter { it.jobId != jobId })
     }
 
+    /**
+     * Sending by hand, or scheduling on the server, while [waiting] was on
+     * screen. Waits out a send already going and takes the letter back; true
+     * when the outbox sent it (or may have) meanwhile, see [SendTurns.byHand].
+     */
+    suspend fun handOver(waiting: QueuedQuote): Boolean = turns.byHand(waiting) { remove(waiting.jobId) }
+
     /** From [com.fenceestimator.app.notify.AlertCheckService], with the app closed. */
     suspend fun checkOnce() {
         if (_waiting.value.isEmpty()) _waiting.value = read()
@@ -184,7 +225,7 @@ class QuoteOutbox(
         sendWaiting()
     }
 
-    suspend fun sendWaiting() = sending.withLock {
+    suspend fun sendWaiting() = turns.outbox {
         for (q in _waiting.value) {
             // Taken back while an earlier one was going.
             if (_waiting.value.none { it === q }) continue
@@ -255,6 +296,7 @@ class QuoteOutbox(
     /** Out of the queue, and said: sent, or not sent and why. */
     private suspend fun settle(q: QueuedQuote, job: Job?, step: QuoteOutboxRules.Step) {
         synchronized(this) { write(_waiting.value.filter { it !== q }) }
+        turns.settled(q, step)
         val words = context.wordsIn(language())
         val customer = job?.customerName.orEmpty().ifBlank { q.to }
         val (title, body) = when (step) {

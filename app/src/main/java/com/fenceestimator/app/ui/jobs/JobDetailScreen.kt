@@ -1162,8 +1162,11 @@ fun JobDetailScreen(
                     val mayQueue = session.signedIn && session.companyId != null &&
                         !session.email.isNullOrBlank() && j.email.isNotBlank()
                     val online by app.connectivity.online.collectAsState()
+                    val justWentMsg = stringResource(R.string.quote_outbox_just_went)
                     OutlinedButton(
                         onClick = {
+                            // What was on screen when he pressed, not later.
+                            val waitingAtPress = queuedHere
                             scope.launch {
                                 if (!mayGoWithoutMaterials(j)) return@launch
                                 if (!mayGoWithoutAPhone(j.phone)) return@launch
@@ -1171,6 +1174,14 @@ fun JobDetailScreen(
                                 // for the link to fail before offering.
                                 if (!online && mayQueue) {
                                     offerQueue = true
+                                    return@launch
+                                }
+                                // A letter waiting for signal: take it back
+                                // first, so it and this press never both go.
+                                if (waitingAtPress != null && app.quoteOutbox.handOver(waitingAtPress)) {
+                                    android.widget.Toast.makeText(
+                                        context, justWentMsg.format(waitingAtPress.to), android.widget.Toast.LENGTH_LONG
+                                    ).show()
                                     return@launch
                                 }
                                 // The same three-way answer the share button
@@ -1374,9 +1385,18 @@ fun JobDetailScreen(
                        Hoisted rather than copied: a second copy is a second
                        place for that link check to rot. */
                     val scheduleAt: (Long) -> Unit = { millis ->
+                        val waitingAtPress = queuedHere
                         scope.launch {
                             if (!mayGoWithoutMaterials(j)) return@launch
                             if (!mayGoWithoutAPhone(j.phone)) return@launch
+                            // As Send: the waiting letter is taken back first,
+                            // and one that has just gone is not queued again.
+                            if (waitingAtPress != null && app.quoteOutbox.handOver(waitingAtPress)) {
+                                android.widget.Toast.makeText(
+                                    context, justWentMsg.format(waitingAtPress.to), android.widget.Toast.LENGTH_LONG
+                                ).show()
+                                return@launch
+                            }
                             val link = quoteLinkFor(context, app, session.signedIn, j.syncId)
                             val url = (link as? QuoteLink.Ready)?.url
                             if (url == null) {

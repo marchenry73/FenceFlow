@@ -1216,6 +1216,7 @@
     <string name="quote_outbox_offer_yes">Envoyer avec le réseau</string>
     <string name="quote_outbox_waiting">En attente de réseau : part tout seul à %1$s (depuis %2$s).</string>
     <string name="quote_outbox_dont_send">Ne pas envoyer</string>
+    <string name="quote_outbox_just_went">Le devis en attente vient de partir tout seul à %1$s. Appuyez de nouveau seulement pour l\'envoyer une autre fois.</string>
     <string name="quote_outbox_sent_title">Devis envoyé</string>
     <string name="quote_outbox_sent_body">%1$s : le devis est parti à %2$s quand le téléphone a retrouvé le réseau.</string>
     <string name="quote_outbox_not_sent_title">Devis non envoyé</string>

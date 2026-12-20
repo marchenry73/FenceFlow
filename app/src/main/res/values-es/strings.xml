@@ -1216,6 +1216,7 @@
     <string name="quote_outbox_offer_yes">Enviar con conexión</string>
     <string name="quote_outbox_waiting">Esperando señal: va a %1$s por sí solo (en cola desde %2$s).</string>
     <string name="quote_outbox_dont_send">No enviar</string>
+    <string name="quote_outbox_just_went">El presupuesto en espera acaba de salir por sí solo a %1$s. Pulse otra vez solo si quiere enviarlo de nuevo.</string>
     <string name="quote_outbox_sent_title">Presupuesto enviado</string>
     <string name="quote_outbox_sent_body">%1$s: el presupuesto salió a %2$s cuando el teléfono volvió a tener conexión.</string>
     <string name="quote_outbox_not_sent_title">Presupuesto no enviado</string>
