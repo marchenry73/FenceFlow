@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Pool fence check" on the drawing screen's "Fence on each side" card (ui/runs/PoolCheckDialog.kt). -->
+<resources>
+    <string name="pool_button">Pool fence check</string>
+    <string name="pool_title">Pool fence check</string>
+    <string name="pool_intro">The common US pool barrier rule (IRC and ISPSC). Your town\'s code decides and may ask for more. The pool is taken to be inside the fence.</string>
+    <string name="pool_nothing_drawn">No new fence is drawn on this job yet.</string>
+    <string name="pool_ok">Nothing on the drawing breaks the rule.</string>
+    <string name="pool_problems_head">On the drawing</string>
+    <string name="pool_to_check_head">Check on site</string>
+    <string name="pool_always_head">Always on a pool fence</string>
+    <string name="pool_too_low">%1$s is %2$s ft high. A pool fence is at least 4 ft (48 in).</string>
+    <string name="pool_open_rails">%1$s is split rail. Open rails are a ladder, not a pool fence.</string>
+    <string name="pool_gap_too_wide">%1$s has %2$s in between pickets. With rails less than 45 in apart, at most %3$s in.</string>
+    <plurals name="pool_gate_opens_in">
+        <item quantity="one">%1$s: the gate opens into the yard, toward the pool (or was drawn before the swing was saved). A pool gate opens outward, away from the pool.</item>
+        <item quantity="other">%1$s: %2$d gates open into the yard, toward the pool (or were drawn before the swing was saved). A pool gate opens outward, away from the pool.</item>
+    </plurals>
+    <plurals name="pool_gate_opens_both">
+        <item quantity="one">%1$s: the gate swings both ways. A pool gate opens outward only.</item>
+        <item quantity="other">%1$s: %2$d gates swing both ways. A pool gate opens outward only.</item>
+    </plurals>
+    <string name="pool_height_unknown">Height not set: %1$s.</string>
+    <string name="pool_mesh">Chain link (%1$s): mesh at most 2 1/4 in, or 1 3/4 in with slats.</string>
+    <string name="pool_panel_gaps">%1$s: pool-code panels, less than 4 in between pickets.</string>
+    <string name="pool_rails">Wood (%1$s): the rails face the pool, so nobody climbs them from outside.</string>
+    <string name="pool_always_gates">Gates close and latch by themselves.</string>
+    <string name="pool_always_latch">The latch is at least 54 in above the ground, or on the pool side.</string>
+    <string name="pool_always_ground">At most 2 in between the bottom of the fence and the ground.</string>
+    <string name="pool_always_climb">Nothing to climb within 3 ft outside the fence: no planters, AC units, woodpiles.</string>
+    <string name="pool_always_house">A house wall used as a side: its doors to the pool have an alarm.</string>
+</resources>

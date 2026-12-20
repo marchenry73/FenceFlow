@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Pool fence check" on the drawing screen's "Fence on each side" card (ui/runs/PoolCheckDialog.kt). -->
+<resources>
+    <string name="pool_button">Revisar cerca de piscina</string>
+    <string name="pool_title">Revisión de cerca de piscina</string>
+    <string name="pool_intro">La regla común de EE. UU. para barreras de piscina (IRC e ISPSC). Decide el código de su ciudad, que puede pedir más. Se supone que la piscina está dentro de la cerca.</string>
+    <string name="pool_nothing_drawn">Todavía no hay cerca nueva dibujada en este trabajo.</string>
+    <string name="pool_ok">Nada en el dibujo incumple la regla.</string>
+    <string name="pool_problems_head">En el dibujo</string>
+    <string name="pool_to_check_head">Revisar en el sitio</string>
+    <string name="pool_always_head">Siempre en una cerca de piscina</string>
+    <string name="pool_too_low">%1$s mide %2$s pies de alto. Una cerca de piscina mide al menos 4 pies (48 pulg).</string>
+    <string name="pool_open_rails">%1$s es de rieles partidos. Los rieles abiertos son una escalera, no una cerca de piscina.</string>
+    <string name="pool_gap_too_wide">%1$s tiene %2$s pulg entre tablas. Con rieles a menos de 45 pulg, como máximo %3$s pulg.</string>
+    <plurals name="pool_gate_opens_in">
+        <item quantity="one">%1$s: el portón abre hacia el patio, hacia la piscina (o se dibujó antes de guardar el sentido). Un portón de piscina abre hacia afuera, lejos de la piscina.</item>
+        <item quantity="other">%1$s: %2$d portones abren hacia el patio, hacia la piscina (o se dibujaron antes de guardar el sentido). Un portón de piscina abre hacia afuera, lejos de la piscina.</item>
+    </plurals>
+    <plurals name="pool_gate_opens_both">
+        <item quantity="one">%1$s: el portón abre en ambos sentidos. Un portón de piscina abre solo hacia afuera.</item>
+        <item quantity="other">%1$s: %2$d portones abren en ambos sentidos. Un portón de piscina abre solo hacia afuera.</item>
+    </plurals>
+    <string name="pool_height_unknown">Altura sin indicar: %1$s.</string>
+    <string name="pool_mesh">Malla ciclónica (%1$s): abertura de 2 1/4 pulg como máximo, o 1 3/4 pulg con tiras.</string>
+    <string name="pool_panel_gaps">%1$s: paneles aptos para piscina, menos de 4 pulg entre barrotes.</string>
+    <string name="pool_rails">Madera (%1$s): los rieles miran hacia la piscina, para que nadie los trepe desde afuera.</string>
+    <string name="pool_always_gates">Los portones se cierran y se traban solos.</string>
+    <string name="pool_always_latch">El pestillo está al menos a 54 pulg del suelo, o del lado de la piscina.</string>
+    <string name="pool_always_ground">Como máximo 2 pulg entre la parte baja de la cerca y el suelo.</string>
+    <string name="pool_always_climb">Nada para trepar a menos de 3 pies fuera de la cerca: macetas, aires acondicionados, leña.</string>
+    <string name="pool_always_house">Si una pared de la casa sirve de lado, sus puertas hacia la piscina tienen alarma.</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Pool fence check" on the drawing screen's "Fence on each side" card (ui/runs/PoolCheckDialog.kt). -->
+<resources>
+    <string name="pool_button">Vérifier la clôture de piscine</string>
+    <string name="pool_title">Vérification de la clôture de piscine</string>
+    <string name="pool_intro">La règle américaine courante pour les barrières de piscine (IRC et ISPSC). Le code de votre ville décide et peut demander plus. La piscine est supposée à l\'intérieur de la clôture.</string>
+    <string name="pool_nothing_drawn">Aucune nouvelle clôture n\'est encore dessinée sur ce chantier.</string>
+    <string name="pool_ok">Rien sur le dessin n\'enfreint la règle.</string>
+    <string name="pool_problems_head">Sur le dessin</string>
+    <string name="pool_to_check_head">À vérifier sur place</string>
+    <string name="pool_always_head">Toujours sur une clôture de piscine</string>
+    <string name="pool_too_low">%1$s mesure %2$s pi de haut. Une clôture de piscine mesure au moins 4 pi (48 po).</string>
+    <string name="pool_open_rails">%1$s est en lisses fendues. Des lisses ouvertes sont une échelle, pas une clôture de piscine.</string>
+    <string name="pool_gap_too_wide">%1$s a %2$s po entre les planches. Avec des lisses à moins de 45 po, au plus %3$s po.</string>
+    <plurals name="pool_gate_opens_in">
+        <item quantity="one">%1$s : le portail s\'ouvre vers la cour, vers la piscine (ou a été dessiné avant l\'enregistrement du sens). Un portail de piscine s\'ouvre vers l\'extérieur, loin de la piscine.</item>
+        <item quantity="other">%1$s : %2$d portails s\'ouvrent vers la cour, vers la piscine (ou ont été dessinés avant l\'enregistrement du sens). Un portail de piscine s\'ouvre vers l\'extérieur, loin de la piscine.</item>
+    </plurals>
+    <plurals name="pool_gate_opens_both">
+        <item quantity="one">%1$s : le portail s\'ouvre dans les deux sens. Un portail de piscine s\'ouvre seulement vers l\'extérieur.</item>
+        <item quantity="other">%1$s : %2$d portails s\'ouvrent dans les deux sens. Un portail de piscine s\'ouvre seulement vers l\'extérieur.</item>
+    </plurals>
+    <string name="pool_height_unknown">Hauteur non indiquée : %1$s.</string>
+    <string name="pool_mesh">Grillage à mailles losangées (%1$s) : mailles de 2 1/4 po au plus, ou 1 3/4 po avec lattes.</string>
+    <string name="pool_panel_gaps">%1$s : panneaux conformes piscine, moins de 4 po entre les barreaux.</string>
+    <string name="pool_rails">Bois (%1$s) : les lisses font face à la piscine, pour que personne ne les escalade de l\'extérieur.</string>
+    <string name="pool_always_gates">Les portails se ferment et se verrouillent tout seuls.</string>
+    <string name="pool_always_latch">Le loquet est à au moins 54 po du sol, ou du côté de la piscine.</string>
+    <string name="pool_always_ground">Au plus 2 po entre le bas de la clôture et le sol.</string>
+    <string name="pool_always_climb">Rien pour grimper à moins de 3 pi à l\'extérieur de la clôture : jardinières, climatiseurs, tas de bois.</string>
+    <string name="pool_always_house">Si un mur de la maison sert de côté, ses portes vers la piscine ont une alarme.</string>
+</resources>
