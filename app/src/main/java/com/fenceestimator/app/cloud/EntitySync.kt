@@ -809,14 +809,37 @@ internal fun changeOrderSignaturePathToSend(order: ChangeOrder, companyId: Strin
  * coming -- rather than standing beside the new date until the path arrives.
  * The same date with no path is this phone's own drawing whose path has not
  * landed yet, and stays.
+ *
+ * A drawing captured here and not uploaded yet gives way the same way, when
+ * the cloud is signed at another moment ([localDrawingIsAnotherSignature]).
  */
 internal fun pulledSignatureStoragePath(local: ChangeOrder?, cloud: CloudChangeOrder): String? {
     val theirs = cloud.signatureStoragePath?.takeIf { it.isNotBlank() && cloud.signedAt != null }
     if (local == null) return theirs
-    if (local.signatureStoragePath == null) return if (local.signatureImagePath != null) null else theirs
+    if (local.signatureStoragePath == null) {
+        return if (local.signatureImagePath != null && !localDrawingIsAnotherSignature(local, cloud)) null else theirs
+    }
     val cloudSignedAt = CloudTime.parseMillis(cloud.signedAt)
     if (theirs == null && cloudSignedAt != null && local.signedAt != null && cloudSignedAt != local.signedAt) return null
     return theirs ?: local.signatureStoragePath
+}
+
+/**
+ * This phone holds a drawing it has not uploaded, and the cloud is signed at
+ * another moment: the drawing belongs to a signature the cloud did not keep.
+ *
+ * A pull writes only once every edit made here has gone up
+ * ([pullMayWriteOrder]), and a date goes up and comes back to the millisecond,
+ * so the phone's own signature comes back with its own date. Another date
+ * means the customer signed again on the link or another phone (or the crew
+ * door kept the first signature). Kept, the old drawing stood beside the new
+ * date, and the uploader then sent it up as that signature's drawing
+ * ([signatureSent] matches on the date the pull wrote), over the real one.
+ */
+internal fun localDrawingIsAnotherSignature(local: ChangeOrder, cloud: CloudChangeOrder): Boolean {
+    if (local.signatureImagePath == null || local.signatureStoragePath != null) return false
+    val cloudSignedAt = CloudTime.parseMillis(cloud.signedAt) ?: return false
+    return local.signedAt != null && cloudSignedAt != local.signedAt
 }
 
 /**
@@ -845,7 +868,8 @@ internal fun changeOrderFromCloud(local: ChangeOrder, row: CloudChangeOrder, see
     val storagePath = if (voided) null else pulledSignatureStoragePath(local, row)
     // Another drawing took this one's place: the file here is the old one, and
     // has to go so JobFileUploader.downloadMissing fetches the new one.
-    val drawingReplaced = local.signatureStoragePath != null && storagePath != local.signatureStoragePath
+    val drawingReplaced = (local.signatureStoragePath != null && storagePath != local.signatureStoragePath) ||
+        localDrawingIsAnotherSignature(local, row)
     return local.copy(
         description = row.description,
         additionalFeet = row.additionalFeet,

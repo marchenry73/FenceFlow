@@ -21,7 +21,12 @@ test("r121 says it is not applied, and how to undo it", () => {
 
 test("only a row that stays signed with the same signature is held, and never for the service role", () => {
   assert.match(body, /old\.signed_at is not null/);
-  assert.match(body, /new\.signed_at is not distinct from old\.signed_at/);
+  assert.match(body, /new\.signed_at is not null/);
+  // Same signature, to the millisecond (review 20 Dec): the phone sends back a
+  // microsecond date cut to milliseconds, and a plain comparison read that as
+  // a new signature and let its terms through.
+  assert.match(body, /date_trunc\('milliseconds', new\.signed_at\) = date_trunc\('milliseconds', old\.signed_at\)/);
+  assert.ok(!/new\.signed_at is not distinct from old\.signed_at/.test(body), "an exact comparison misses the phone's copy");
   assert.match(body, /not public\.is_service_role\(\)/);
   for (const c of ["description", "additional_feet", "additional_cost", "material_cost"]) {
     assert.match(body, new RegExp(`new\\.${c}\\s*:= old\\.${c};`), c);
@@ -44,4 +49,10 @@ test("the phone clears the signature when it sends new terms, which r121 lets th
   // which is the write r121 holds.
   const sync = read("app/src/main/java/com/fenceestimator/app/cloud/EntitySync.kt");
   assert.match(sync, /fun changeOrdersInSameColumnBatches/);
+});
+
+test("the phone keeps a signing date to the millisecond, the precision r121 compares at", () => {
+  const time = read("app/src/main/java/com/fenceestimator/app/cloud/CloudTime.kt");
+  assert.match(time, /toEpochMilli\(\)/);
+  assert.match(time, /fun format\(millis: Long\): String = Instant\.ofEpochMilli\(millis\)\.toString\(\)/);
 });

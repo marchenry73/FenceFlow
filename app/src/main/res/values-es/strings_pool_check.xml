@@ -28,5 +28,5 @@
     <string name="pool_always_latch">El pestillo está al menos a 54 pulg del suelo, o del lado de la piscina.</string>
     <string name="pool_always_ground">Como máximo 2 pulg entre la parte baja de la cerca y el suelo.</string>
     <string name="pool_always_climb">Nada para trepar a menos de 3 pies fuera de la cerca: macetas, aires acondicionados, leña.</string>
-    <string name="pool_always_house">Si una pared de la casa sirve de lado, sus puertas hacia la piscina tienen alarma.</string>
+    <string name="pool_always_house">Si una pared de la casa sirve de lado, sus salidas hacia la piscina tienen alarma.</string>
 </resources>

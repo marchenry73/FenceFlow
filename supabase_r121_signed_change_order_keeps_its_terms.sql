@@ -37,8 +37,13 @@ create or replace function public.hold_signed_change_order_terms()
  set search_path to 'public'
 as $function$
 begin
+    -- Compared to the millisecond: a phone keeps a date as epoch milliseconds
+    -- (CloudTime.parseMillis truncates), so a signature stored with
+    -- microseconds comes back from it 0.000456 s earlier, which is the same
+    -- signature, not a new one. Review 20 Dec.
     if old.signed_at is not null
-       and new.signed_at is not distinct from old.signed_at
+       and new.signed_at is not null
+       and date_trunc('milliseconds', new.signed_at) = date_trunc('milliseconds', old.signed_at)
        and not public.is_service_role() then
         new.description     := old.description;
         new.additional_feet := old.additional_feet;
@@ -71,6 +76,10 @@ commit;
 --   update change_orders set additional_cost = 700, signed_at = now() where id = O;
 --       -> cost 700, the new signature (a phone that edited and re-signed).
 --   the same first update as the service role -> cost 650.
+--   on O signed at '2026-12-20 01:02:03.123456+00':
+--   update change_orders set additional_cost = 650,
+--          signed_at = '2026-12-20T01:02:03.123Z' where id = O;
+--       -> cost stays 400 (the phone's copy of the same signature).
 --   an unsigned order -> every edit as before.
 -- And the phone: sync a phone holding a stale unsigned copy with a cost edit;
 -- after its push and the next pull it shows the signed terms.
