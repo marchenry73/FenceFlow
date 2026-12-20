@@ -1481,7 +1481,8 @@ async function declineQuote(
 // shown, and a signature is never written over another.
 // ---------------------------------------------------------------------------
 const ORDER_FOR_CUSTOMER_COLUMNS =
-  "id, description, additional_feet, additional_cost, signed_at, in_accepted_total, deleted_at, created_at";
+  "id, description, additional_feet, additional_cost, signed_at, in_accepted_total, deleted_at, created_at, " +
+  "signature_storage_path";
 
 /** Whether this job's customer may sign extra work now. */
 const customerMaySignOrders = (job: Record<string, unknown>) =>
@@ -1491,7 +1492,13 @@ const customerMaySignOrders = (job: Record<string, unknown>) =>
 type OrderRow = {
   id: string; description: string | null; additional_feet: number | null; additional_cost: number | null;
   signed_at: string | null; in_accepted_total: boolean | null; deleted_at: string | null; created_at?: string | null;
+  signature_storage_path?: string | null;
 };
+/* Only a priced order is offered. A crew phone's order arrives at $0
+   (crew_push_change_orders never writes money), and once signed its terms are
+   frozen: signed at $0, the work could never be charged. The office's own rule
+   is a charge above zero (orderTerms, jobCoNeedCharge). */
+const hasCharge = (o: OrderRow) => (Number(o.additional_cost) || 0) > 0.005;
 const orderOut = (o: OrderRow) => ({
   id: o.id,
   description: String(o.description ?? ""),
@@ -1520,7 +1527,7 @@ async function readOrdersForCustomer(
       return null;
     }
     const rows = ((data ?? []) as OrderRow[]).filter((o) => !o.deleted_at && !o.in_accepted_total);
-    const open = rows.filter((o) => !o.signed_at).map(orderOut);
+    const open = rows.filter((o) => !o.signed_at && hasCharge(o)).map(orderOut);
     const signed = rows.filter((o) => !!o.signed_at).map((o) => ({ ...orderOut(o), signedAt: String(o.signed_at) }));
     return open.length || signed.length ? { open, signed } : null;
   } catch (e) {
@@ -1584,6 +1591,7 @@ async function signChangeOrder(
   }
   // Before the phone check, so a stale page never spends one of the tries.
   if (!sameOrderTerms(order, body)) return changed();
+  if (!hasCharge(order)) return notHere();
 
   const refusal = await refusedByPhone(admin, job, body.phone4);
   if (refusal) return refusal;
@@ -1611,12 +1619,20 @@ async function signChangeOrder(
       await admin.storage.from("job-files").remove([path]);
     } catch (_e) { /* an orphan drawing costs a few KB, nothing more */ }
   };
+  let landedAt = signedAt;
   if (writeError) {
     console.error("quote-view sign order", writeError.message);
-    await dropDrawing();
-    return tryAgain();
-  }
-  if (!(written ?? []).length) {
+    // An error can be a reply lost after the write landed: never take away the
+    // drawing a signed row points at. Unread, it stays too (a few KB).
+    const { data: after, error: afterError } = await readOrder();
+    const row = after as OrderRow | null;
+    if (afterError) return tryAgain();
+    if (!(row?.signed_at && row.signature_storage_path === path)) {
+      await dropDrawing();
+      return tryAgain();
+    }
+    landedAt = row.signed_at;
+  } else if (!(written ?? []).length) {
     await dropDrawing();
     const { data: now } = await readOrder();
     const row = now as OrderRow | null;
@@ -1632,7 +1648,7 @@ async function signChangeOrder(
     body: `${who} signed${what ? ` "${what}"` : " a change order"} ($${cost}) from their quote page. ` +
       "It is now part of what they owe.",
   });
-  return json({ ok: true, signedAt });
+  return json({ ok: true, signedAt: landedAt });
 }
 
 Deno.serve(async (req) => {

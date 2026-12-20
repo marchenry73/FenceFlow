@@ -100,6 +100,8 @@ const PIECES = [
   'const logoForDownload=async()=>null;',
   // The header's and the file's contact line (a403: phone · email · licence).
   grabFn('contactLine'),
+  // The signed extra work for the file (a697); null on these quotes, which carry none.
+  grabFn('extraWorkDocModel'),
   grabFn('downloadQuoteCopy'),
 ].join('\n');
 

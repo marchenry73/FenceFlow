@@ -73,7 +73,7 @@ const order = (o) => ({
   signature_storage_path: null, created_at: "2026-12-05T10:00:00Z", ...o,
 });
 
-function world(job = {}, orders = [order({ id: CO1 })], { onUpload } = {}) {
+function world(job = {}, orders = [order({ id: CO1 })], { onUpload, updateFails } = {}) {
   const t = {
     jobs: [{ id: "job-1", sync_id: "sync-1", company_id: "co-1", customer_name: "Pat TESTONLY", phone: "(555) 010-4321",
       status: "ACCEPTED", deleted_at: null, cancelled_at: null, quote_token: TOKEN, contract_total: 5000, accepted_total: 5000,
@@ -94,6 +94,11 @@ function world(job = {}, orders = [order({ id: CO1 })], { onUpload } = {}) {
     async run() {
       const rows = (t[this.name] ??= []);
       const hit = rows.filter((r) => this.filters.every((f) => f(r)));
+      if (this.op === "update" && this.name === "change_orders" && updateFails) {
+        // "landed": the write went in and only its reply was lost.
+        if (updateFails === "landed") hit.forEach((r) => Object.assign(r, this.payload));
+        return { data: null, error: { message: "connection reset" } };
+      }
       if (this.op === "update") hit.forEach((r) => Object.assign(r, this.payload));
       return { data: this.one ? structuredClone(hit[0] ?? null) : structuredClone(hit), error: null };
     }
@@ -265,6 +270,32 @@ test("changed on a phone while the drawing went up: nothing written over it, the
   assert.equal(signedMeanwhile.pushed.length, 0);
 });
 
+test("an order with no charge yet (a crew phone's) is neither offered nor signed: signed at $0 it could never be priced", async () => {
+  const w = world({}, [order({ id: CO1, additional_cost: 0 }),
+    order({ id: CO2, additional_cost: 0, signed_at: "2026-12-06T10:00:00Z" })]);
+  const v = await w.view();
+  assert.deepEqual(v.changeOrders.open, []);
+  assert.equal(v.changeOrders.signed.length, 1, "one signed elsewhere is still shown");
+  assert.equal((await w.sign({ cost: 0 })).code, "cannot_sign_order");
+  assert.equal(w.t.change_orders[0].signed_at, null);
+  assert.equal(w.uploads.length + w.tries.n + w.pushed.length, 0);
+});
+
+test("a write whose reply was lost keeps the drawing when the signature landed, and drops it when it did not", async () => {
+  const landed = world({}, [order({ id: CO1 })], { updateFails: "landed" });
+  const r = await landed.sign();
+  assert.equal(r.status, 200);
+  assert.equal(r.signedAt, landed.t.change_orders[0].signed_at);
+  assert.deepEqual(landed.removed, [], "the signed row's drawing stays");
+  assert.equal(landed.pushed.length, 1, "the office is still told");
+
+  const lost = world({}, [order({ id: CO1 })], { updateFails: "lost" });
+  assert.equal((await lost.sign()).status, 500);
+  assert.equal(lost.t.change_orders[0].signed_at, null);
+  assert.deepEqual(lost.removed, [lost.uploads[0].path]);
+  assert.equal(lost.pushed.length, 0);
+});
+
 // ---------------------------------------------------------------- the page ---
 const CO_QUOTE = () => ({
   company: { name: "TESTONLY Fence Co" }, phoneGateRequired: true,
@@ -348,6 +379,40 @@ test("a refusal is said in the page's words and nothing reloads", async () => {
     assert.equal(p.reloads(), 0);
     assert.equal(p.els.coSignBtn.disabled, false);
   }
+});
+
+test("the saved copy lists the extra work signed, escaped, and nothing unsigned", () => {
+  const fn = (name) => {
+    const start = html.indexOf(`function ${name}(`);
+    let depth = 0;
+    for (let i = html.indexOf("{", start); i < html.length; i++) {
+      if (html[i] === "{") depth++;
+      else if (html[i] === "}" && !--depth) return html.slice(start, i + 1);
+    }
+    throw new Error(name);
+  };
+  const L = { en: {} };
+  for (const m of html.slice(html.indexOf("  en: {"), html.indexOf("  es: {")).matchAll(/^\s{4}(\w+):\s*'((?:[^'\\]|\\.)*)'/gm)) L.en[m[1]] = m[2];
+  const ctx = vm.createContext({
+    LANG: "en", money: (n) => "$" + Number(n).toFixed(2),
+    esc: (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"),
+    tr: (k, ...a) => { let i = 0; return (L.en[k] ?? k).replace(/%s/g, () => String(a[i++])); },
+  });
+  vm.runInContext(fn("extraWorkDocModel") + "\n" + fn("buildQuoteDocument") + "\n;globalThis.__d={extraWorkDocModel,buildQuoteDocument};", ctx);
+  const { extraWorkDocModel, buildQuoteDocument } = ctx.__d;
+  const base = { lang: "en", title: "t", companyName: "c", customerHeading: "h", customerName: "n", scopeHeading: "s",
+    scopeHtml: "", totalsHeading: "T", totalsHtml: "" };
+  const q = CO_QUOTE();
+  q.changeOrders.signed[0].description = "Ten <b>more</b> feet";
+  const doc = buildQuoteDocument({ ...base, extraWork: extraWorkDocModel(q) });
+  assert.match(doc, />Extra work</);
+  assert.ok(doc.includes("Ten &lt;b>more&lt;/b> feet") && !doc.includes("<b>more"), "escaped");
+  assert.match(doc, /\$300\.00/);
+  assert.match(doc, /Signed on /);
+  assert.ok(!doc.includes("Extra &lt;gate>"), "the unsigned order is not in the file");
+  assert.equal(extraWorkDocModel({ ...q, cancelledAt: "2026-12-07T00:00:00Z" }), null);
+  assert.equal(extraWorkDocModel({}), null);
+  assert.ok(!buildQuoteDocument({ ...base, extraWork: null }).includes("Extra work"));
 });
 
 test("every new page word exists in English, Spanish and French", () => {

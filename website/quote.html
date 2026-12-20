@@ -2302,6 +2302,17 @@ function buildQuoteDocument(d){
     +d.scopeHtml
     +'<h2 '+h2+'>'+esc(d.totalsHeading)+'</h2>'
     +'<div class="totals">'+d.totalsHtml+'</div>'
+    // The extra work signed on top of the price (extraWorkDocModel): the total
+    // above already holds it, so this says what it is and when it was signed.
+    +((d.extraWork&&d.extraWork.rows&&d.extraWork.rows.length)
+      ? '<h2 '+h2+'>'+esc(d.extraWork.heading)+'</h2>'
+        +'<p style="color:#5C6672;margin:0 0 8px;font-size:14px">'+esc(d.extraWork.lead)+'</p>'
+        +d.extraWork.rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:18px;'
+          +'padding:8px 0;border-top:1px solid #E1E5E1;break-inside:avoid;page-break-inside:avoid">'
+          +'<span style="overflow-wrap:anywhere">'+esc(r.description)
+          +'<br><span style="color:#5C6672;font-size:13px">'+esc(r.signedOn)+'</span></span>'
+          +'<span class="num">'+esc(r.amount)+'</span></div>').join('')
+      : '')
     +payBlock
     +(d.approvalText?'<div style="margin-top:26px;padding:14px 16px;background:#F1F9F6;'
       +'border:1px solid #BFE0D8;border-radius:10px;color:#0A6353">'+esc(d.approvalText)
@@ -2418,6 +2429,22 @@ function payDocModel(methods, asOf){
   };
 }
 
+/* The signed change orders for the saved copy, or null. Only the signed ones:
+   an unsigned order is not part of what she owes. */
+function extraWorkDocModel(q){
+  const signed=(q && !q.cancelledAt && q.changeOrders && q.changeOrders.signed) || [];
+  if(!signed.length) return null;
+  return {
+    heading: tr('coHead'),
+    lead: tr('coLeadSigned'),
+    rows: signed.map(o=>({
+      description: o.description,
+      amount: money(o.cost),
+      signedOn: tr('coSignedOn', new Date(o.signedAt).toLocaleDateString(LANG)),
+    })),
+  };
+}
+
 /* Saves what the buttons above only ever showed on screen: gathered from the
    live quote object and the page's own rendered markup at the moment the
    customer asks for it, never from a server round trip -- there is nothing
@@ -2451,6 +2478,7 @@ async function downloadQuoteCopy(deliver){
     signatureAlt: tr('signatureAlt'),
     logoDataUrl,
     pay: payDocModel(payList, new Date().toLocaleDateString(LANG)),
+    extraWork: extraWorkDocModel(quote),
   });
   if(typeof deliver==='function') return deliver(doc);
   const fileBase=(quote.customerName||'fence-quote').toLowerCase()
