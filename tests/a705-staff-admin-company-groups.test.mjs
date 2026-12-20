@@ -22,7 +22,7 @@ function region(src, from, to) {
 
 const HEALTH = region(ADMIN, "function healthOf(c) {", "function healthRank(c) {");
 const GROUP = region(ADMIN, "function inClientGroup(c, key, now) {", "/* The new end date is named");
-const TICKS = region(ADMIN, "function emGroupTicks(all, mailable, key, now) {", "/* Replaces the ticks");
+const TICKS = region(ADMIN, "function emGroupTicks(all, mailable, key, now, shown) {", "/* Replaces the ticks");
 
 // eslint-disable-next-line no-new-func
 const { inClientGroup, emGroupTicks } = new Function(`

@@ -3105,12 +3105,15 @@ function groupLabel(selectId) {
 }
 
 /* Which companies a group ticks: those in it that can be mailed. `left` is
-   the rest of the group, named so a short list is not a surprise. Pure, so
-   a test can run it (a705). */
-function emGroupTicks(all, mailable, key, now) {
+   the rest of the group, named so a short list is not a surprise. `shown`
+   (optional) holds the ids that have a box: a company that joined after the
+   roster was drawn has none yet and is neither ticked nor counted as one
+   that cannot be mailed (a706). Pure, so a test can run it (a705). */
+function emGroupTicks(all, mailable, key, now, shown) {
   const ticked = [];
   let left = 0;
   for (const c of all) {
+    if (shown && !shown.has(c.id)) continue;
     if (!inClientGroup(c, key, now)) continue;
     if (mailable.has(c.id)) ticked.push(c.id); else left++;
   }
@@ -3122,7 +3125,8 @@ function emTickGroup(key) {
   if (!key) return;
   const boxes = [...document.querySelectorAll('.emPick')];
   const mailable = new Set(boxes.filter(b => !b.disabled).map(b => b.value));
-  const { ticked, left } = emGroupTicks(clients || [], mailable, key, Date.now());
+  const shown = new Set(boxes.map(b => b.value));
+  const { ticked, left } = emGroupTicks(clients || [], mailable, key, Date.now(), shown);
   const on = new Set(ticked);
   boxes.forEach(b => { b.checked = !b.disabled && on.has(b.value); });
   $('emAll').checked = false;
