@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings: the search box at the top, and what it finds. -->
+    <string name="set_search_hint">Search settings</string>
+    <string name="set_search_clear">Clear the search</string>
+    <!-- %1$s is what was typed. -->
+    <string name="set_search_none">Nothing in Settings matches \"%1$s\". Try another word, or clear the search to see every card.</string>
+    <!-- Never shown: words a card is found by, besides its title and group. Plain words people type, comma-separated. -->
+    <string name="set_search_kw_business_profile">business name, company name, owner, phone number, email, license, licence, contractor number, logo</string>
+    <string name="set_search_kw_contract_terms">contract, terms, conditions, right to cancel, cancellation, warranty, deposit, legal, fine print, signature</string>
+    <string name="set_search_kw_account_and_team">sign in, log in, login, account, plan, subscription, crew, employees, staff, workers, pay rate, wages, team, members, invite</string>
+    <string name="set_search_kw_appearance">theme, dark mode, light mode, night, colors, colours, language, English, Spanish, French, Español, Français</string>
+    <string name="set_search_kw_home_screen">dashboard, figures, numbers, cards, tiles, start page, morning</string>
+    <string name="set_search_kw_crew_view">what the crew sees, customer phone, notes, walkthrough, clock in, clock out, time clock, punch in, hours</string>
+    <string name="set_search_kw_job_defaults">tax, sales tax, markup, margin, panel width, panel height, post spacing, concrete, bags, labor rate, labour rate, minimum charge, minimum job</string>
+    <string name="set_search_kw_pricing_tiers">discount, family, church, military, commercial, tier, price level, labor rate, labour rate, markup</string>
+    <string name="set_search_kw_tools_and_materials">tools, checklist, equipment, truck, materials list, left behind</string>
+    <string name="set_search_kw_crew_speed">feet per day, hours per day, breaks, lunch, gates, corners, trees, obstacles, setup, teardown, removal, schedule, estimated hours, production rate</string>
+    <string name="set_search_kw_ordering">supplier, manufacturer, vendor, order email, purchase order, materials order, HOA, approval letter, template</string>
+    <string name="set_search_kw_payment_methods">payments, pay, Zelle, Cash App, Venmo, PayPal, check, cheque, cash, wire, bank, limit</string>
+    <string name="set_search_kw_review_requests">reviews, Google review, rating, stars, ask for a review, message, text, template</string>
+    <string name="set_search_kw_security">lock, auto lock, PIN, password, fingerprint, face, biometric, unlock, privacy</string>
+    <string name="set_search_kw_export">export, CSV, spreadsheet, Excel, Google Sheets, download, expenses, bookkeeper, accountant, taxes, data, records, crew hours</string>
+    <string name="set_search_kw_backup">backup, back up, restore, save to a file, Google Drive, Dropbox, new phone, transfer</string>
+    <string name="set_search_kw_help_feedback">help, how to, guide, tutorial, fence basics, suggestion, complaint, bug, report a problem, support</string>
+</resources>

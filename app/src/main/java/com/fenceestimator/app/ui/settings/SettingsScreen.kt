@@ -39,6 +39,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -1138,6 +1140,24 @@ fun SettingsScreen(
         }
     }
 
+    // SEARCH: what each card is found by (its title, its group, and the words
+    // for what is inside it), and the cards the box keeps. See SettingsSearch.
+    // The payment card draws nothing for a login without money or settings
+    // rights (PaymentMethodsCard's own gate), so it is not something a search
+    // may say it found.
+    var query by rememberSaveable { mutableStateOf("") }
+    val paymentCardDraws = session.canSeeMoney && session.canEditCatalogAndSettings
+    val searchable = SettingsCardId.values().filter {
+        it != SettingsCardId.PAYMENT_METHODS || paymentCardDraws
+    }.map { id ->
+        id to listOf(
+            stringResource(SettingsSearch.titleRes(id)),
+            id.group?.let { stringResource(it.titleRes) }.orEmpty(),
+            stringResource(SettingsSearch.searchWordsRes(id))
+        ).joinToString(" ")
+    }
+    val shown = SettingsSearch.matches(query, searchable).toSet()
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1152,14 +1172,41 @@ fun SettingsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item(key = "search") {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.set_search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.set_search_clear))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (shown.isEmpty()) {
+                item(key = "search-none") {
+                    Text(
+                        stringResource(R.string.set_search_none, query.trim()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
 
             // The office's six groups, in the office's order, each with its
             // own cards under it. A group with nothing in it draws no
             // heading: dashboard.html's syncSettingsSubtabs() hides an empty
             // sub-tab for the same reason, and a heading over nothing is the
-            // same broken promise.
+            // same broken promise. A search that keeps none of a group's
+            // cards empties it the same way.
             SettingsGroup.values().forEach { group ->
-                val inGroup = SettingsCardId.values().filter { it.group == group }
+                val inGroup = SettingsCardId.values().filter { it.group == group && it in shown }
                 if (inGroup.isEmpty()) return@forEach
                 item(key = "group-${group.name}") { GroupHeading(stringResource(group.titleRes)) }
                 inGroup.forEach { id ->
@@ -1172,7 +1219,7 @@ fun SettingsScreen(
             // menu, outside the six sub-tabs too), Save is this screen's own
             // control, and the version line is for whoever is reading a bug
             // report.
-            SettingsCardId.values().filter { it.group == null }.forEach { id ->
+            SettingsCardId.values().filter { it.group == null && it in shown }.forEach { id ->
                 item(key = id.name) { renderCard(id) }
             }
             item {

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_search_hint">Buscar en los ajustes</string>
+    <string name="set_search_clear">Borrar la búsqueda</string>
+    <string name="set_search_none">Nada en los ajustes coincide con \"%1$s\". Pruebe otra palabra, o borre la búsqueda para ver todas las tarjetas.</string>
+    <string name="set_search_kw_business_profile">nombre del negocio, nombre de la empresa, dueño, propietario, teléfono, correo, email, licencia, número de contratista, logo, logotipo</string>
+    <string name="set_search_kw_contract_terms">contrato, términos, condiciones, derecho a cancelar, cancelación, garantía, depósito, anticipo, legal, letra pequeña, firma</string>
+    <string name="set_search_kw_account_and_team">iniciar sesión, entrar, cuenta, plan, suscripción, cuadrilla, empleados, personal, trabajadores, sueldo, salario, pago por hora, equipo, miembros, invitar</string>
+    <string name="set_search_kw_appearance">tema, modo oscuro, modo claro, noche, colores, idioma, inglés, español, francés, English, Français</string>
+    <string name="set_search_kw_home_screen">panel, tablero, cifras, números, tarjetas, página de inicio, mañana</string>
+    <string name="set_search_kw_crew_view">lo que ve la cuadrilla, teléfono del cliente, notas, recorrido, marcar entrada, marcar salida, reloj, fichar, horas</string>
+    <string name="set_search_kw_job_defaults">impuesto, impuesto de venta, margen, recargo, ancho del panel, alto del panel, separación de postes, concreto, cemento, bolsas, tarifa de mano de obra, cargo mínimo, trabajo mínimo</string>
+    <string name="set_search_kw_pricing_tiers">descuento, familia, iglesia, militar, comercial, nivel, nivel de precio, tarifa de mano de obra, margen</string>
+    <string name="set_search_kw_tools_and_materials">herramientas, lista, equipo, camioneta, lista de materiales, olvidado</string>
+    <string name="set_search_kw_crew_speed">pies por día, horas por día, descansos, almuerzo, portones, esquinas, árboles, obstáculos, preparación, retiro, demolición, calendario, horas estimadas, rendimiento</string>
+    <string name="set_search_kw_ordering">proveedor, fabricante, distribuidor, correo de pedido, orden de compra, pedido de materiales, HOA, asociación de propietarios, carta de aprobación, plantilla</string>
+    <string name="set_search_kw_payment_methods">pagos, pagar, Zelle, Cash App, Venmo, PayPal, cheque, efectivo, transferencia, banco, límite</string>
+    <string name="set_search_kw_review_requests">reseñas, opiniones, reseña de Google, calificación, estrellas, pedir una reseña, mensaje, texto, plantilla</string>
+    <string name="set_search_kw_security">bloqueo, bloqueo automático, PIN, contraseña, huella, cara, rostro, biometría, desbloquear, privacidad</string>
+    <string name="set_search_kw_export">exportar, CSV, hoja de cálculo, Excel, Google Sheets, descargar, gastos, contador, contable, impuestos, datos, registros, horas de la cuadrilla</string>
+    <string name="set_search_kw_backup">copia de seguridad, respaldo, restaurar, guardar en un archivo, Google Drive, Dropbox, teléfono nuevo, transferir</string>
+    <string name="set_search_kw_help_feedback">ayuda, cómo usar, guía, tutorial, conceptos de cercas, sugerencia, queja, error, reportar un problema, soporte</string>
+</resources>
