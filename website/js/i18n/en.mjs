@@ -340,6 +340,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     readOnlyPanelNote:'Read-only for this login: you can look, but nothing here can be saved.',
     roleStripLoadFailed:'Your account could not be read, so nothing on this page can be saved: %s',
     roleStripSignOut:'Sign out',
+    offlineStripNote:'You’re offline. Nothing you change here will save until the connection comes back.',
     sandboxStripNote:'SANDBOX COMPANY. This company is marked for testing: it cannot hold a mailbox or a card connection, and no quote, receipt, invitation or follow-up sent from it reaches a real customer.',
     errDuplicate:'That already exists, so it was not added again.',
     errLinked:'Other records still depend on this, so it cannot be changed that way.',

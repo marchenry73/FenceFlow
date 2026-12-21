@@ -132,7 +132,9 @@ const PRE_FIX_MARKER = {
   "app/src/main/java/com/fenceestimator/app/ui/survey/SurveyViewModel.kt": "resolveRunSelection",
   "app/src/main/java/com/fenceestimator/app/ui/survey/SurveyDrawScreen.kt": "resolveRunSelection",
   "app/src/main/java/com/fenceestimator/app/ui/runs/RunEditScreen.kt": "fun PositiveNumberField", // the wrapper itself: each new field that CALLS it would move the anchor
-  "app/src/main/java/com/fenceestimator/app/MainActivity.kt": "runId",
+  // The route argument itself, not the bare word: Quick price's onOpenDrawing (21 Dec) names a lambda
+  // parameter runId, which moved a "runId" anchor onto its commit and turned two probes vacuous.
+  "app/src/main/java/com/fenceestimator/app/MainActivity.kt": 'navArgument("runId")',
   "app/src/main/java/com/fenceestimator/app/ui/nav/NavGraph.kt": "runId",
 };
 

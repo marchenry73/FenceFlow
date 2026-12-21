@@ -1195,6 +1195,8 @@ const WRITERS_ANYWHERE = [
   "ui/estimate/EstimateViewModel.kt#regenerateInternal",
   // The grid of the NEW job a copy makes (copy button only); never the job a side is added to.
   "ui/jobs/JobCopy.kt#plan",
+  // The grid of the NEW job Quick price makes (JobsViewModel.quickPriceBasis: newPricedJob); never a job a side is added to.
+  "ui/jobs/QuickPrice.kt#draft",
   "ui/survey/SurveyViewModel.kt#applyCalibration",
   "ui/survey/SurveyViewModel.kt#clearSurveyImage",
   "ui/survey/SurveyViewModel.kt#ensureGridCalibration",

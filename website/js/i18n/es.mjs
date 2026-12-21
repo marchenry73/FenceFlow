@@ -329,6 +329,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     readOnlyPanelNote:'Solo lectura para este inicio de sesión: puede consultar, pero aquí no se puede guardar nada.',
     roleStripLoadFailed:'No se pudo leer su cuenta, así que nada en esta página se puede guardar: %s',
     roleStripSignOut:'Cerrar sesión',
+    offlineStripNote:'Está sin conexión. Nada de lo que cambie aquí se guardará hasta que vuelva la conexión.',
     sandboxStripNote:'EMPRESA DE PRUEBAS. Esta empresa está marcada para pruebas: no puede tener un buzón ni una conexión de tarjeta, y ningún presupuesto, recibo, invitación o seguimiento enviado desde ella llega a un cliente real.',
     errDuplicate:'Eso ya existe, así que no se agregó de nuevo.',
     errLinked:'Otros registros todavía dependen de esto, así que no se puede cambiar de esa forma.',

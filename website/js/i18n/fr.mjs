@@ -329,6 +329,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     readOnlyPanelNote:'Lecture seule pour cette connexion : vous pouvez consulter, mais rien ici ne peut être enregistré.',
     roleStripLoadFailed:'Votre compte n’a pas pu être lu, donc rien sur cette page ne peut être enregistré : %s',
     roleStripSignOut:'Se déconnecter',
+    offlineStripNote:'Vous êtes hors ligne. Rien de ce que vous modifiez ici ne sera enregistré avant le retour de la connexion.',
     sandboxStripNote:'ENTREPRISE DE TEST. Cette entreprise est marquée pour les tests : elle ne peut pas avoir de boîte aux lettres ni de connexion de carte, et aucun devis, reçu, invitation ou relance envoyé depuis elle n’atteint un vrai client.',
     errDuplicate:'Cet élément existe déjà, il n’a donc pas été ajouté une seconde fois.',
     errLinked:'D’autres enregistrements en dépendent encore, cela ne peut donc pas être modifié ainsi.',

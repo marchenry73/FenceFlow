@@ -144,6 +144,19 @@
             border:1px solid #48566B;color:#fff;border-radius:6px;padding:6px 10px;
             font:600 12px/1.15 var(--display);letter-spacing:.08em;
             text-transform:uppercase;cursor:pointer;white-space:normal}
+  /* "Adjust the view" folds the turn panel (setTurnPanel). The body is
+     display:contents so its three controls stay items of the phone grid;
+     [hidden] has to be restated, as an id rule beats the browser's own. */
+  #adjustViewBtn{display:block;width:100%;min-height:44px;background:transparent;
+                 border:none;color:#fff;padding:6px 4px;cursor:pointer;text-align:left;
+                 font:600 12px/1.15 var(--display);letter-spacing:.08em;
+                 text-transform:uppercase;white-space:normal}
+  #adjustViewBtn::after{content:" \25BE"}
+  #adjustViewBtn[aria-expanded="true"]::after{content:" \25B4"}
+  #rotBody{display:contents}
+  #rotBody[hidden]{display:none}
+  /* The signature's Clear: a 44px target like the rest of the panel. */
+  #sigClearBtn{min-height:44px}
 
   /* ------- what they are getting ------- */
   table{width:100%;border-collapse:collapse;font-size:15px}
@@ -347,6 +360,7 @@
     #rotCtl{display:grid;grid-template-columns:minmax(0,1fr) auto;
             column-gap:10px;align-items:center}
     #rotLbl{grid-column:1/-1}
+    #adjustViewBtn{grid-column:1/-1}
     #slideBtn{margin-top:0;width:auto;max-width:46vw}
     #stage.has-map #stageBadge{display:none}
   }
@@ -407,6 +421,7 @@ const L = {
     badge: 'Your fence · 3D preview',
     removeOld: 'Remove the old fence',
     turnFence: 'Turn the fence to match',
+    adjustView: 'Adjust the view',
     posFromHouse: 'Placed from the house on the plan · turn it to match your yard',
     posApprox: 'Position is approximate · slide the fence into place',
     slideIn: 'Slide into place',
@@ -611,6 +626,7 @@ const L = {
     badge: 'Su cerca · vista 3D',
     removeOld: 'Quitar la cerca vieja',
     turnFence: 'Girar la cerca',
+    adjustView: 'Ajustar la vista',
     posFromHouse: 'Ubicada según la casa del plano · gírela para que coincida con su jardín',
     posApprox: 'La posición es aproximada · deslice la cerca a su lugar',
     slideIn: 'Colocar en su sitio',
@@ -776,6 +792,7 @@ const L = {
     badge: 'Votre clôture · aperçu 3D',
     removeOld: 'Retirer l’ancienne clôture',
     turnFence: 'Faire pivoter la clôture',
+    adjustView: 'Ajuster la vue',
     posFromHouse: 'Placée d’après la maison du plan · faites-la pivoter selon votre terrain',
     posApprox: 'La position est approximative · faites glisser la clôture à sa place',
     slideIn: 'Mettre en place',
@@ -988,9 +1005,12 @@ function setLang(code) {
         <div id="stageBadge" data-t="badge">Your fence &middot; 3D preview</div>
         <button id="oldFenceBtn" style="display:none" data-t="removeOld">Remove the old fence</button>
         <div id="rotCtl" style="display:none">
-          <div id="rotLbl" data-t="turnFence">Turn the fence to match</div>
-          <input id="rotSlider" type="range" min="0" max="360" value="0" step="1" aria-labelledby="rotLbl">
-          <button id="slideBtn" type="button" aria-pressed="false" style="display:none" data-t="slideIn">Slide into place</button>
+          <button id="adjustViewBtn" type="button" aria-expanded="false" aria-controls="rotBody" data-t="adjustView">Adjust the view</button>
+          <div id="rotBody" hidden>
+            <div id="rotLbl" data-t="turnFence">Turn the fence to match</div>
+            <input id="rotSlider" type="range" min="0" max="360" value="0" step="1" aria-labelledby="rotLbl">
+            <button id="slideBtn" type="button" aria-pressed="false" style="display:none" data-t="slideIn">Slide into place</button>
+          </div>
         </div>
       </div>
       <div id="stageFoot">
@@ -4690,6 +4710,7 @@ function build3D(runs,attempt){
     // The fence turns about its own centre; the photo stays put.
     const rot=document.getElementById('rotSlider');
     document.getElementById('rotCtl').style.display='';
+    setTurnPanel(!houseAnchor);
     document.getElementById('mapCred').style.display='';
     // Tell her which picture this is. A homeowner believes what a photo shows
     // of her own garden, so an anchored fence and a guessed one must not look
@@ -4773,6 +4794,7 @@ function build3D(runs,attempt){
     note.textContent=tr(houseAnchor?'posFromHouse':'posApprox');
     note.style.display='';
     document.getElementById('rotCtl').style.display='';
+    setTurnPanel(!houseAnchor);
     document.getElementById('rotSlider').addEventListener('input',e=>tell('TURN',{deg:Number(e.target.value)}));
     const slideBtn=document.getElementById('slideBtn');
     slideBtn.style.display='';
@@ -4814,6 +4836,21 @@ function build3D(runs,attempt){
     renderer.setSize(w2,h2); cam.aspect=w2/h2; cam.updateProjectionMatrix();
   });
 }
+
+// The turn panel over the photo folds to one "Adjust the view" button, so the
+// slider is not the first thing over her yard. It is never hidden outright
+// (a408: the note under the stage tells her to turn or slide the fence):
+// attachSatellite and showEarth open it by themselves when the position is
+// only approximate, and leave it folded when it was placed from the house.
+function setTurnPanel(open){
+  const body=document.getElementById('rotBody'), btn=document.getElementById('adjustViewBtn');
+  if(!body||!btn) return;
+  body.hidden=!open;
+  btn.setAttribute('aria-expanded', String(!!open));
+}
+document.getElementById('adjustViewBtn').addEventListener('click', ()=>{
+  setTurnPanel(document.getElementById('rotBody').hidden);
+});
 
 wireActionBar();
 load().then(renderReach);

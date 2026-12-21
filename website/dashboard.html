@@ -2309,7 +2309,7 @@
      is laid flat so it prints as a document rather than as a modal that
      happens to be scrolled somewhere. */
   @media print{
-    #officeSide,#officeScrim,#officeMenuBtn,header,#serviceBanner,#sandboxStrip,
+    #officeSide,#officeScrim,#officeMenuBtn,header,#serviceBanner,#sandboxStrip,#offlineStrip,
     .tabs,.sheet-foot,.chips,.filters{display:none!important}
     html,body{background:#fff!important;color:#000!important}
     body{padding-left:0!important}
@@ -2529,6 +2529,14 @@
      refusing, where the refusal is -- not in a panel further down. -->
 <div id="roleStrip" style="display:none;padding:10px 14px;font-size:13px;line-height:1.4;
      border-bottom:1px solid var(--line);text-align:center"></div>
+
+<!-- YOU'RE OFFLINE, said before a save fails rather than after. The office
+     writes straight to the database; with no connection every save fails one
+     by one, each with its own error. syncOfflineStrip() shows this while the
+     browser says it has no network and takes it away when it is back. -->
+<div id="offlineStrip" role="status" aria-live="polite" style="display:none;padding:10px 14px;
+     font-size:13px;line-height:1.4;border-bottom:1px solid var(--warn);background:var(--warn-bg);
+     color:var(--warn-fg);text-align:center"></div>
 
 <div id="booting" data-t="bootLoadingMsg">Loading your office…</div>
 
@@ -3893,7 +3901,7 @@
                 --orange-dk:#B23800;--teal-ink:#0B6E60}
               body{background:#fff !important;color:#12151A !important}
               *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-              header,.tabs,#loadWarnings,#serviceBanner,#booting,#xpOverlay,#toasts,
+              header,.tabs,#loadWarnings,#serviceBanner,#offlineStrip,#booting,#xpOverlay,#toasts,
               #tab-reports .btn,#tab-reports .hint,#tab-reports .chips,#tab-reports .range,.biz-actions{display:none !important}
               #tab-reports .filters{position:static}
               #tab-reports .cat-body{display:block !important}
@@ -6541,6 +6549,8 @@ async function setLang(code) {
   for (const redraw of [renderFollowUps, renderAttention, renderBilling, renderLoadWarnings]) {
     try { redraw(); } catch (e) { console.error('setLang: could not redraw a panel:', e); }
   }
+  // The offline strip writes its own words too (a separate line: a96 pins the list above).
+  try { syncOfflineStrip(); } catch (e) { console.error('setLang: could not redraw the offline strip:', e); }
   // The Schedule writes its weekday and month names itself, from memory. Only
   // redrawn once it has been drawn: before the jobs load there's nothing to
   // repaint, and the first renderCal will already be in the new language.
@@ -8709,6 +8719,23 @@ function showSandboxStrip(){
   el.style.display = '';
   el.textContent = tr('sandboxStripNote');
 }
+
+/* The offline strip. Only navigator.onLine === false counts: "true" means a
+   network exists, not that the database answers, so it never claims "online"
+   to anybody -- it only goes away. A browser without the flag shows nothing. */
+function offlineStripShown(nav){
+  return !!nav && nav.onLine === false;
+}
+function syncOfflineStrip(){
+  const el = $('offlineStrip');
+  if (!el) return;
+  const off = offlineStripShown(typeof navigator === 'undefined' ? null : navigator);
+  el.style.display = off ? '' : 'none';
+  el.textContent = off ? tr('offlineStripNote') : '';
+}
+window.addEventListener('offline', syncOfflineStrip);
+window.addEventListener('online', syncOfflineStrip);
+syncOfflineStrip();
 
 function hideRoleStrip(){
   const el = $('roleStrip');

@@ -109,6 +109,10 @@ in the pinned list (6f).
 creates, from the copy button (`JobDetailViewModel.copyJob`). It never touches the job being copied, and nothing
 calls it when a side is added. Pinned in 6f too.
 
+Quick price (`QuickPrice.draft`, 21 Dec) writes a grid extent and the grid's own calibration, again only on the NEW
+job it builds (`JobsViewModel.quickPriceBasis` starts from `newPricedJob`), saved once from Home's + held down.
+Nothing calls it when a side is added to an existing job. Pinned in 6f.
+
 ## 4. Three questions that separate A, B and C in a minute
 
 1. Did the number change **while drawing offline**? Yes means it is not A. No means A.
