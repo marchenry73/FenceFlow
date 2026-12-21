@@ -798,6 +798,60 @@ async function pageFigures(admin: ReturnType<typeof createClient>, job: QuoteJob
   };
 }
 
+/** One card of Good / Better / Best: this option, or a link to another. */
+type QuoteOption = { label: string; total: number; current?: true; token?: string };
+type OptionsRead = { options: QuoteOption[] | null; chosen: { label: string; token: string } | null };
+const NO_OPTIONS: OptionsRead = { options: null, chosen: null };
+
+/**
+ * GOOD / BETTER / BEST (plan item A4, supabase_r123_quote_options.sql).
+ *
+ * An option is a real job sharing jobs.option_group with this one, so each
+ * card's figure is that job's own pageFigures total -- the figure its page
+ * shows and its approval records. Listed: this company's jobs in the group,
+ * not deleted, not cancelled, priced by the server, cheapest first; null
+ * unless at least two remain and this job is one of them.
+ *
+ * `chosen`: another option was approved (online or signed in person). This
+ * one then takes no approval and the page points to the chosen one; no cards.
+ * Nothing here writes: the other options are not declined, so they never
+ * count as lost quotes.
+ *
+ * Never throws, and any failure -- r123 not applied, a read refused -- is
+ * "no options": the quote reads exactly as it did before options existed.
+ */
+async function readOptions(admin: ReturnType<typeof createClient>, job: { id: unknown; company_id: string }): Promise<OptionsRead> {
+  try {
+    const { data: me, error } = await admin.from("jobs").select("option_group").eq("id", job.id).maybeSingle();
+    const group = (me as { option_group?: string | null } | null)?.option_group;
+    if (error || !group) return NO_OPTIONS;
+    const { data: rows, error: groupError } = await admin.from("jobs")
+      .select(`${JOB_COLUMNS}, ${ACCEPTANCE_COLUMNS}, quote_token, option_label`)
+      .eq("company_id", job.company_id).eq("option_group", group)
+      .is("deleted_at", null).is("cancelled_at", null);
+    if (groupError || !Array.isArray(rows)) return NO_OPTIONS;
+    type Row = QuoteJob & { id: unknown; quote_token?: string | null; option_label?: string | null };
+    const all = rows as Row[];
+    const label = (r: Row) => String(r.option_label ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const isToken = (t: unknown) => typeof t === "string" && /^[0-9a-f-]{36}$/.test(t);
+    const agreed = (r: Row) => !!(r.quote_approved_at || r.signed_at);
+    const other = all.find((r) => r.id !== job.id && agreed(r) && isToken(r.quote_token));
+    if (other) return { options: null, chosen: { label: label(other), token: String(other.quote_token) } };
+    if (all.some((r) => r.id === job.id && agreed(r))) return NO_OPTIONS;
+    const priced = await Promise.all(all.map(async (r) => ({ r, f: await pageFigures(admin, r) })));
+    const options = priced
+      .filter(({ r, f }) => f.ok && f.serverPriced && (r.id === job.id || isToken(r.quote_token)))
+      .sort((a, b) => a.f.total - b.f.total)
+      .map(({ r, f }): QuoteOption => r.id === job.id
+        ? { label: label(r), total: f.total, current: true }
+        : { label: label(r), total: f.total, token: String(r.quote_token) });
+    return options.length >= 2 && options.some((o) => o.current) ? { options, chosen: null } : NO_OPTIONS;
+  } catch (e) {
+    console.error("quote-view options", String((e as Error)?.message ?? e));
+    return NO_OPTIONS;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // A PRICE THAT COLLAPSED MUST NOT BECOME THE AGREED PRICE.
 //
@@ -1897,6 +1951,14 @@ Deno.serve(async (req) => {
     if (name.length < 2) return json({ error: "Type your name to approve." }, 400);
     // Before the phone gate, so a refusal never spends one of her attempts.
     if (job.cancelled_at) return jobCancelled();
+    // Another option of this job was chosen (r123): one fence, one yes.
+    // Before the phone gate too, and nothing is written to either job.
+    if (!job.quote_approved_at && (await readOptions(admin, job)).chosen) {
+      return json({
+        code: "option_chosen",
+        error: "Another option of this quote was already approved, so this one can't be. Contact your contractor to change it.",
+      }, 409);
+    }
     if (!job.quote_approved_at) {
       const expiry = await readQuoteExpiry(admin, job);
       if (!expiry) {
@@ -2361,6 +2423,8 @@ Deno.serve(async (req) => {
      so priceShortfall would answer null and the page would offer a button
      that can only answer 409. */
   const cancelled = !!job.cancelled_at;
+  // Good / Better / Best (r123). A cancelled quote offers no choice.
+  const optionsRead = cancelled ? NO_OPTIONS : await readOptions(admin, job);
   const { validUntil, expired } = cancelled ? NO_EXPIRY : expiryRead ?? NO_EXPIRY;
   // Neither asks for money: the price she sees is not one she can still take.
   const closed = cancelled || expired;
@@ -2368,6 +2432,9 @@ Deno.serve(async (req) => {
     ? "job_cancelled"
     : expired
     ? "quote_expired"
+    // Another option was approved: the POST refuses this one the same way.
+    : optionsRead.chosen && !job.quote_approved_at
+    ? "option_chosen"
     : !canRecordAcceptance || job.quote_approved_at
     ? null
     : !figures.serverPriced && !(agreedPrice(job) > 0.005)
@@ -2528,6 +2595,11 @@ Deno.serve(async (req) => {
     // Since when, insured, warranty, reviews: only what the company set and
     // could be true (trustFrom). No key when none; none on a cancelled job.
     ...(trust ? { trust } : {}),
+    // Good / Better / Best: [{label, total, current}|{label, total, token}],
+    // each total that option's own priced figure. Only while none is chosen.
+    ...(optionsRead.options ? { options: optionsRead.options } : {}),
+    // The option she already approved, which this page then points to.
+    ...(approvalBlocked === "option_chosen" ? { optionChosen: optionsRead.chosen } : {}),
     // The day the work is booked for, for the page's "where your job stands"
     // strip. Only once she agreed (online or signed in person) and while the
     // job still stands: a quote she has not said yes to has no booking to

@@ -240,6 +240,21 @@
   #progressSteps .ps-when{font-weight:400;color:var(--muted);margin-top:2px}
   #progressSteps .ps-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+  /* ------- Good / Better / Best (renderOptions) -------
+     Cards that wrap two to a row at 360px; each other option is a link at
+     least 64px tall, this one is marked by its border and "Shown below". */
+  .opts{margin:0 0 16px}
+  .opts h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .opt-row{display:flex;gap:8px;flex-wrap:wrap}
+  .opt{flex:1 1 130px;min-height:64px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;
+       gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;text-decoration:none;color:var(--text)}
+  a.opt:hover,a.opt:focus-visible{border-color:var(--ok-dk)}
+  .opt-current{border:2px solid var(--ok-dk);background:var(--ok-soft);color:var(--text)}
+  .opt-name{font-weight:700;overflow-wrap:anywhere}
+  .opt-price{font:700 18px/1.1 var(--display)}
+  .opt-note{font-size:12px;color:var(--ok-dk)}
+  .opt-go{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:var(--ok-dk)}
+
   /* ------- how to pay -------
      Read with a thumb at about 390px. The method's name sits ABOVE its value
      rather than beside it, the value may break anywhere (a wire instruction
@@ -524,6 +539,12 @@ const L = {
     agreeRest: 'The rest, %s, asked for when the work is finished.',
     agreeUntil: 'This price holds until %s.',
     agreeChanges: 'If the fence is changed later, you will be asked to approve it again.',
+    optionsHead: 'Choose your option',
+    optionShown: 'Shown below',
+    optionNumbered: 'Option %s',
+    optionChosen: 'You already approved “%s”, another option of this quote, so this one can’t be approved. Contact your contractor to change your choice.',
+    optionChosenNow: 'Another option of this quote was already approved, so this one can’t be. Contact your contractor to change your choice.',
+    optionChosenLink: 'See the option you approved',
     readyHead: 'Ready to go ahead?',
     leadPlain: 'Type your name and press approve — that tells us to put you on the schedule. You’ll get a copy of everything.',
     leadPay: 'Type your name to approve. We’ll take you straight to the deposit payment, and you’ll get a copy of everything.',
@@ -728,6 +749,12 @@ const L = {
     agreeRest: 'El resto, %s, que se pide cuando el trabajo esté terminado.',
     agreeUntil: 'Este precio es válido hasta el %s.',
     agreeChanges: 'Si la cerca cambia más adelante, se le pedirá que la apruebe de nuevo.',
+    optionsHead: 'Elija su opción',
+    optionShown: 'Es la que ve abajo',
+    optionNumbered: 'Opción %s',
+    optionChosen: 'Usted ya aprobó «%s», otra opción de esta cotización, así que esta no se puede aprobar. Hable con su contratista para cambiar su elección.',
+    optionChosenNow: 'Ya se aprobó otra opción de esta cotización, así que esta no se puede aprobar. Hable con su contratista para cambiar su elección.',
+    optionChosenLink: 'Ver la opción que aprobó',
     readyHead: '¿Listo para seguir adelante?',
     leadPlain: 'Escriba su nombre y pulse aprobar — con eso le ponemos en el calendario. Recibirá copia de todo.',
     leadPay: 'Escriba su nombre para aprobar. Le llevamos directo al pago del depósito y recibirá copia de todo.',
@@ -915,6 +942,12 @@ const L = {
     agreeRest: 'Le reste, %s, demandé une fois les travaux terminés.',
     agreeUntil: 'Ce prix est valable jusqu’au %s.',
     agreeChanges: 'Si la clôture change par la suite, on vous demandera de la valider à nouveau.',
+    optionsHead: 'Choisissez votre option',
+    optionShown: 'Présentée ci-dessous',
+    optionNumbered: 'Option n° %s',
+    optionChosen: 'Vous avez déjà validé « %s », une autre option de ce devis : celle-ci ne peut donc pas être validée. Contactez votre entreprise pour changer de choix.',
+    optionChosenNow: 'Une autre option de ce devis a déjà été validée : celle-ci ne peut donc pas l’être. Contactez votre entreprise pour changer de choix.',
+    optionChosenLink: 'Voir l’option validée',
     readyHead: 'Prêt à lancer les travaux ?',
     leadPlain: 'Saisissez votre nom et validez — cela nous dit de vous mettre au planning. Vous recevrez une copie de tout.',
     leadPay: 'Saisissez votre nom pour valider. Nous vous emmenons directement au paiement de l’acompte, et vous recevrez une copie de tout.',
@@ -1134,6 +1167,9 @@ function setLang(code) {
     </div>
 
     <div class="panel">
+      <!-- Good / Better / Best (renderOptions): one card per option, this one
+           marked, the others links to their own quote page. -->
+      <div id="optionsRow" class="opts" style="display:none"></div>
       <h2 id="quoteTitle">Your quote</h2>
       <p class="sub" id="quoteAddr"></p>
       <div id="summaryChips" class="chips"></div>
@@ -1388,6 +1424,38 @@ async function load(){
   renderProgress();
   renderTrust();
   renderAgreement();
+  renderOptions();
+}
+
+/* GOOD / BETTER / BEST (plan item A4). quote-view sends `options` only while
+   none is chosen: each one a real job with its own priced total and its own
+   quote page, so a card is a LINK to that page (same language), never a
+   price worked out here. Once another option was approved it sends
+   `optionChosen` instead, and this draws one link to it. Tokens are checked
+   again before they become a link. Drawn by load() after render(). */
+function renderOptions(){
+  const el=$('optionsRow');
+  const q=quote||{};
+  const isToken=t=>/^[0-9a-f-]{36}$/.test(String(t||''));
+  const link=t=>'?t='+t+'&lang='+LANG;
+  let html='';
+  if(!q.cancelledAt && q.approvalBlocked==='option_chosen' && q.optionChosen && isToken(q.optionChosen.token)){
+    html='<a class="opt-go" href="'+esc(link(q.optionChosen.token))+'">'+esc(tr('optionChosenLink'))+'</a>';
+  } else if(!q.cancelledAt && Array.isArray(q.options)){
+    const cards=q.options.filter(o=>o && (o.current || isToken(o.token)));
+    if(cards.length>=2 && cards.some(o=>o.current)){
+      html='<h3>'+esc(tr('optionsHead'))+'</h3><div class="opt-row">'+cards.map((o,i)=>{
+        const name=esc(o.label || tr('optionNumbered', i+1));
+        const price='<span class="opt-price">'+esc(money(o.total))+'</span>';
+        return o.current
+          ? '<div class="opt opt-current" aria-current="true"><span class="opt-name">'+name+'</span>'+price
+            +'<span class="opt-note">'+esc(tr('optionShown'))+'</span></div>'
+          : '<a class="opt" href="'+esc(link(o.token))+'"><span class="opt-name">'+name+'</span>'+price+'</a>';
+      }).join('')+'</div>';
+    }
+  }
+  el.innerHTML=html;
+  el.style.display=html?'':'none';
 }
 
 /* WHAT YOU ARE AGREEING TO (plan item A3), above the name box: [key, ...args]
@@ -1861,6 +1929,9 @@ function render(){
     // sentences -- telling somebody the price "doesn't match what was agreed"
     // when nothing has ever been agreed is just confusing.
     $('approveBlockedText').textContent= expired ? expiredText()
+      // Another option of this quote was approved (Good / Better / Best);
+      // renderOptions puts a link to it at the top of the quote.
+      : q.approvalBlocked==='option_chosen' ? tr('optionChosen', (q.optionChosen && q.optionChosen.label) || '')
       : tr(q.approvalBlocked==='quote_not_ready' ? 'approveNotReady' : 'approveBlocked');
     // And take the ways-to-pay panel back down. renderHowToPay above has
     // already drawn it from the balance, which is the right rule everywhere
@@ -2879,7 +2950,8 @@ async function doApprove(thenPay){
       // the reader's language. The server's English is the last resort and only
       // for somebody reading English: it used to be printed on every page.
       const known = { signature_invalid:'signatureRejected', signature_unavailable:'signatureUnavailable',
-        phone_mismatch:'phoneLast4Wrong', price_below_agreed:'approveBlocked', quote_not_ready:'approveNotReady' }[j.code]
+        phone_mismatch:'phoneLast4Wrong', price_below_agreed:'approveBlocked', quote_not_ready:'approveNotReady',
+        option_chosen:'optionChosenNow' }[j.code]
         || (r.status===429 ? 'phoneLast4Locked' : r.status===404 ? 'quoteUnavailable' : '');
       throw new Error(known ? tr(known) : (LANG==='en' && j.error) || tr('approvalError'));
     }
