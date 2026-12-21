@@ -259,6 +259,35 @@ class FieldChromeTest {
         )
     }
 
+    /**
+     * Glove mode (plan item 8): the controls that still float over the canvas
+     * at Material's 32-40dp. Counted, not just found, so one grown control
+     * cannot stand in for its neighbours.
+     */
+    @Test
+    fun `the panel, the corner buttons and the fit bar are gloved targets too`() {
+        val src = code(screenSource())
+        fun count(body: String) = Regex("FieldChrome\\.target").findAll(body).count()
+        val panel = functionBody(src, "PropertyInfoPanel")
+        // Segment chips, the snap row, the closed-perimeter row, Clear.
+        assertTrue("PropertyInfoPanel has ungloved controls again", count(panel) >= 4)
+        assertTrue(
+            "the snap and closed-perimeter rows are no longer whole-row targets",
+            Regex("\\.toggleable\\(").findAll(panel).count() == 2
+        )
+        assertFalse(
+            "a checkbox in the panel takes its own clicks again, so the words beside it are dead",
+            Regex("Checkbox\\([^)]*onCheckedChange\\s*=\\s*on").containsMatchIn(panel)
+        )
+        // Four arrows and Done through FieldIconButton, plus the two corner buttons.
+        assertTrue("the nudge pad's corner buttons are 40dp again", count(functionBody(src, "NudgePad")) >= 2)
+        assertTrue("the fit bar's buttons are 40dp again", count(functionBody(src, "FitBar")) >= 1)
+        assertTrue(
+            "every fit bar button must carry the gloved height",
+            Regex("modifier\\s*=\\s*gloved\\.weight").findAll(functionBody(src, "FitBar")).count() == 3
+        )
+    }
+
     @Test
     fun `text floating over the drawing sits on the scrim`() {
         val src = code(screenSource())

@@ -36,7 +36,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
@@ -2681,8 +2683,16 @@ fun SurveyDrawScreen(
                     // screen too -- "the mode buttons stay" -- because
                     // floating over the canvas has always meant it costs
                     // nothing to keep on screen.
+                    // The END PADDING keeps this whole group left of the
+                    // TOP-END column (one gloved button and its margin). That
+                    // column is drawn after this one, so anything under it is
+                    // covered: on a phone the bar is full width and Redo sat
+                    // exactly under the full-screen button, and a second tool
+                    // row would sit under Layers. FitBar used to keep its own
+                    // 64dp clear for the same reason; the group does it now.
                     Column(
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.sm),
+                        modifier = Modifier.align(Alignment.TopCenter)
+                            .padding(top = Space.sm, end = FieldChrome.target + Space.sm),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // ONE BAR: the mode switcher, Undo and Redo, side by
@@ -2718,37 +2728,76 @@ fun SurveyDrawScreen(
                         // tablet; on a phone it puts the control that takes
                         // back a mistake off the end of a scroll nobody knows
                         // is there.
-                        Row(
-                            modifier = Modifier.padding(horizontal = Space.sm),
-                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                            verticalAlignment = Alignment.CenterVertically
+                        //
+                        // GLOVE MODE: AT MOST TWO ROWS (ToolRows). The tools
+                        // that fit beside Undo and Redo stay on this bar; the
+                        // rest go on one row under it instead of off the end
+                        // of a scroll. Measured with the segment's own text
+                        // style, so Spanish and French split where they must.
+                        val toolLabels = visibleModes.map { stringResource(it.second) }
+                        val toolTextMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+                        val toolTextStyle = MaterialTheme.typography.labelLarge
+                        val toolDensity = LocalDensity.current
+                        val toolLabelDps = remember(toolLabels, toolTextStyle, toolDensity) {
+                            toolLabels.map { label ->
+                                with(toolDensity) {
+                                    toolTextMeasurer.measure(label, toolTextStyle, maxLines = 1).size.width.toDp().value
+                                }
+                            }
+                        }
+                        androidx.compose.foundation.layout.BoxWithConstraints(
+                            modifier = Modifier.padding(horizontal = Space.sm)
                         ) {
-                            ModeToolGroup(
-                                modifier = Modifier.weight(1f, fill = false),
-                                visibleModes = visibleModes,
-                                mode = mode,
-                                onSelect = { viewModel.setMode(it) }
-                            )
-                            ToolIconButton(
-                                icon = Icons.Filled.Undo,
-                                contentDescription = stringResource(R.string.draw_undo),
-                                // The snap cue describes the last point placed;
-                                // once that point is gone it describes nothing.
-                                // Undo takes back the last change of any kind
-                                // (a history, see UndoHistory), so it no longer
-                                // needs to know which tool is in hand.
-                                onClick = { lastSnap = null; viewModel.undoLast() }
-                            )
-                            // Dimmed when there is nothing to redo but still
-                            // pressable, so a press explains why (the same as
-                            // Undo) instead of doing nothing.
-                            ToolIconButton(
-                                icon = Icons.Filled.Redo,
-                                contentDescription = stringResource(R.string.draw_redo),
-                                dimmed = !canRedo,
-                                dimmedStateDescription = stringResource(R.string.draw_redo_nothing_to_redo),
-                                onClick = { lastSnap = null; viewModel.redo() }
-                            )
+                            // What the first row leaves the tools: the width
+                            // less Undo, Redo and the two gaps beside them.
+                            val firstRowDp = maxWidth.value - 2 * FieldChrome.target.value - 2 * Space.sm.value
+                            val onFirstRow = ToolRows.firstRowCount(toolLabelDps, firstRowDp, 2 * Space.xs.value)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(Space.xs)
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ModeToolGroup(
+                                        modifier = Modifier.weight(1f, fill = false),
+                                        visibleModes = visibleModes.take(onFirstRow),
+                                        mode = mode,
+                                        onSelect = { viewModel.setMode(it) }
+                                    )
+                                    ToolIconButton(
+                                        icon = Icons.Filled.Undo,
+                                        contentDescription = stringResource(R.string.draw_undo),
+                                        // The snap cue describes the last point placed;
+                                        // once that point is gone it describes nothing.
+                                        // Undo takes back the last change of any kind
+                                        // (a history, see UndoHistory), so it no longer
+                                        // needs to know which tool is in hand.
+                                        onClick = { lastSnap = null; viewModel.undoLast() }
+                                    )
+                                    // Dimmed when there is nothing to redo but still
+                                    // pressable, so a press explains why (the same as
+                                    // Undo) instead of doing nothing.
+                                    ToolIconButton(
+                                        icon = Icons.Filled.Redo,
+                                        contentDescription = stringResource(R.string.draw_redo),
+                                        dimmed = !canRedo,
+                                        dimmedStateDescription = stringResource(R.string.draw_redo_nothing_to_redo),
+                                        onClick = { lastSnap = null; viewModel.redo() }
+                                    )
+                                }
+                                // The second (and last) row: the tools that did
+                                // not fit beside Undo and Redo. It scrolls only if
+                                // even a whole row cannot hold them.
+                                if (onFirstRow < visibleModes.size) {
+                                    ModeToolGroup(
+                                        visibleModes = visibleModes.drop(onFirstRow),
+                                        mode = mode,
+                                        onSelect = { viewModel.setMode(it) }
+                                    )
+                                }
+                            }
                         }
                         // What the tool in hand does, in one sentence,
                         // under the bar that selected it. Driven by the
@@ -4506,6 +4555,9 @@ private fun PropertyInfoPanel(
                             AssistChip(
                                 onClick = { onSegmentClick(seg.fromIndex) },
                                 enabled = editable,
+                                // A chip is drawn 32dp tall; a gloved target
+                                // has to be one you can see.
+                                modifier = Modifier.heightIn(min = FieldChrome.target),
                                 label = {
                                     Text(
                                         stringResource(
@@ -4536,8 +4588,22 @@ private fun PropertyInfoPanel(
                         Spacer(Modifier.height(Space.sm))
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = snapOn, onCheckedChange = onSnapChange)
+                // THE WHOLE ROW is the target, not the 48dp box at its start:
+                // a gloved thumb aims at the words. A tap on the words used to
+                // fall through to the panel itself and fold it shut.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = FieldChrome.target)
+                        .toggleable(
+                            value = snapOn,
+                            role = androidx.compose.ui.semantics.Role.Checkbox,
+                            onValueChange = onSnapChange
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = snapOn, onCheckedChange = null)
+                    Spacer(Modifier.width(Space.md))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.snap_toggle))
                         // Says what the last point was pulled onto, so a
@@ -4553,8 +4619,20 @@ private fun PropertyInfoPanel(
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = closedLoop, onCheckedChange = onClosedLoopChange, enabled = editable)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = FieldChrome.target)
+                        .toggleable(
+                            value = closedLoop,
+                            enabled = editable,
+                            role = androidx.compose.ui.semantics.Role.Checkbox,
+                            onValueChange = onClosedLoopChange
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = closedLoop, onCheckedChange = null, enabled = editable)
+                    Spacer(Modifier.width(Space.md))
                     Text(stringResource(R.string.draw_closed_perimeter))
                 }
                 Spacer(Modifier.height(Space.sm))
@@ -4580,7 +4658,10 @@ private fun PropertyInfoPanel(
                     // delete anything. Hidden rather than disabled, like the
                     // run-delete icon and the Remove tool above.
                     if (canDelete) {
-                        OutlinedButton(onClick = onClear, modifier = Modifier.align(Alignment.End)) {
+                        OutlinedButton(
+                            onClick = onClear,
+                            modifier = Modifier.align(Alignment.End).heightIn(min = FieldChrome.target)
+                        ) {
                             Icon(Icons.Filled.Clear, contentDescription = null)
                             Text(" " + stringResource(R.string.draw_clear))
                         }
@@ -5441,14 +5522,16 @@ private fun FitBar(
     onReset: () -> Unit,
     onCancel: () -> Unit
 ) {
-    // The right edge is left clear (end = 64dp): the view-control column floats
-    // there, drawn after this, and would sit on top of the Apply button on a
-    // narrow phone. The buttons share the width and wrap their words rather than
-    // overflowing, because the longer Spanish and French labels do not fit three
-    // across at their natural size. Judged on a real screen, not by this code.
+    // The right edge is left clear by the TOP-CENTER group this sits in (its end
+    // padding): the view-control column floats there, drawn after this, and
+    // would sit on top of the Apply button on a narrow phone. The buttons share
+    // the width and wrap their words rather than overflowing, because the longer
+    // Spanish and French labels do not fit three across at their natural size.
+    // Each is a gloved target (FieldChrome.target tall).
     val compact = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.sm)
+    val gloved = Modifier.heightIn(min = FieldChrome.target)
     Surface(
-        modifier = Modifier.padding(top = Space.xs, end = 64.dp).widthIn(max = 300.dp),
+        modifier = Modifier.padding(top = Space.xs).widthIn(max = 300.dp),
         tonalElevation = 4.dp,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.md)
     ) {
@@ -5469,13 +5552,13 @@ private fun FitBar(
                 horizontalArrangement = Arrangement.spacedBy(Space.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f), contentPadding = compact) {
+                OutlinedButton(onClick = onCancel, modifier = gloved.weight(1f), contentPadding = compact) {
                     Text(cancelText)
                 }
-                OutlinedButton(onClick = onReset, enabled = applyEnabled, modifier = Modifier.weight(1f), contentPadding = compact) {
+                OutlinedButton(onClick = onReset, enabled = applyEnabled, modifier = gloved.weight(1f), contentPadding = compact) {
                     Text(resetText)
                 }
-                Button(onClick = onApply, enabled = applyEnabled, modifier = Modifier.weight(1.3f), contentPadding = compact) {
+                Button(onClick = onApply, enabled = applyEnabled, modifier = gloved.weight(1.3f), contentPadding = compact) {
                     Text(applyText)
                 }
             }
@@ -5934,11 +6017,12 @@ private fun NudgePad(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Gloved targets like the arrows above (a TextButton is 40dp).
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onSquareCorner) {
+                    TextButton(onClick = onSquareCorner, modifier = Modifier.heightIn(min = FieldChrome.target)) {
                         Text(stringResource(R.string.corner_angle_square_short))
                     }
-                    TextButton(onClick = onTypeCorner) {
+                    TextButton(onClick = onTypeCorner, modifier = Modifier.heightIn(min = FieldChrome.target)) {
                         Text(stringResource(R.string.corner_angle_type_short))
                     }
                 }
