@@ -775,11 +775,26 @@ class MainActivity : FragmentActivity() {
      * host goes there once the app is past its lock screen.
      */
     private fun noteChatToOpen(intent: android.content.Intent?) {
-        com.fenceestimator.app.cloud.CrewChat.keyOrNull(intent?.getStringExtra(Notifications.EXTRA_CHAT))
+        // Android putting the app back from the recent apps list hands over
+        // the intent the task began with: an old tap, not a new one.
+        if (intent == null || !com.fenceestimator.app.ui.nav.AppShortcuts.freshTap(intent.flags)) return
+        com.fenceestimator.app.cloud.CrewChat.keyOrNull(intent.getStringExtra(Notifications.EXTRA_CHAT))
             ?.let { (application as FenceEstimatorApp).crewChat.requestedChat.value = it }
         com.fenceestimator.app.ui.nav.AppShortcuts.kindOrNull(
-            intent?.getStringExtra(com.fenceestimator.app.ui.nav.AppShortcuts.EXTRA)
+            intent.getStringExtra(com.fenceestimator.app.ui.nav.AppShortcuts.EXTRA)
         )?.let { com.fenceestimator.app.ui.nav.AppShortcuts.requested.value = it }
+        // Followed once: the same intent read again (the activity made anew
+        // with no saved state) asks for nothing.
+        intent.removeExtra(Notifications.EXTRA_CHAT)
+        intent.removeExtra(com.fenceestimator.app.ui.nav.AppShortcuts.EXTRA)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A shortcut nobody got to (the app left at its lock or sign-in screen)
+        // is forgotten: it must not make a job hours later for whoever unlocks
+        // the phone next. A rotation keeps it.
+        if (!isChangingConfigurations) com.fenceestimator.app.ui.nav.AppShortcuts.requested.value = null
     }
 
     override fun onRestart() {

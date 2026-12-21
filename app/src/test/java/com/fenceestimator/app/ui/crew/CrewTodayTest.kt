@@ -1,8 +1,10 @@
 package com.fenceestimator.app.ui.crew
 
 import com.fenceestimator.app.cloud.ClockInIdentity
+import com.fenceestimator.app.cloud.JobScope
 import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.TimeEntry
 import com.fenceestimator.app.ui.crew.CrewToday.Arrival
 import com.fenceestimator.app.ui.crew.CrewToday.Clock
@@ -49,7 +51,53 @@ class CrewTodayTest {
         crewSeesPhone: Boolean = true,
         running: List<TimeEntry> = emptyList(),
         employees: List<Employee> = listOf(me, other)
-    ) = CrewToday.card(jobs, now, guestDemo, timeAndCrew, mayClockIn, crewSeesPhone, running, employees, null, "me@example.com")
+    ) = CrewToday.card(jobs, now, 7.0, guestDemo, timeAndCrew, mayClockIn, crewSeesPhone, running, employees, null, "me@example.com")
+
+    @Test
+    fun `only this person's jobs are theirs, on a phone that holds the whole company's`() {
+        val mine = todayJob.copy(id = 1, assignedEmployeeId = 1)
+        val theirs = todayJob.copy(id = 2, assignedEmployeeId = 2, scheduledDate = at(20, 6))
+        val nobodys = todayJob.copy(id = 3)
+        val all = listOf(theirs, mine, nobodys)
+        // No crew scope on the server, or not answered yet: every job is on the phone.
+        for (scope in listOf(JobScope.NotDeployed, JobScope.Unknown, JobScope.SeesAll)) {
+            assertEquals(scope.toString(), listOf(mine), CrewAttention.mine(all, 1, scope))
+        }
+        // The card made from them is my job, not the company's earliest.
+        assertEquals(1L, card(jobs = CrewAttention.mine(all, 1, JobScope.NotDeployed))!!.job.id)
+        // A login with no crew record is on nothing.
+        assertEquals(emptyList<Job>(), CrewAttention.mine(all, null, JobScope.NotDeployed))
+        assertNull(card(jobs = CrewAttention.mine(all, null, JobScope.NotDeployed)))
+        // Scoped by the server: what it sent is theirs, lead or not.
+        val sent = listOf(theirs.copy(lastSyncedAt = 1), mine.copy(lastSyncedAt = 1))
+        assertEquals(sent, CrewAttention.mine(sent, 1, JobScope.Scoped(linked = true, visible = 2, pendingRequests = 0)))
+        // More on the phone than the server says: the hiding has not run, the lead column decides.
+        assertEquals(listOf(sent[1]), CrewAttention.mine(sent, 1, JobScope.Scoped(linked = true, visible = 1, pendingRequests = 0)))
+    }
+
+    @Test
+    fun `Home gives the card and the attention list the same jobs, and the phone setting once it is read`() {
+        val home = code(File(srcRoot(), "ui/jobs/JobsListScreen.kt").readText())
+        val call = home.substringAfter("CrewToday.card(").substringBefore("} else null")
+        assertTrue(call.contains("jobs = myCrewJobs,"))
+        assertTrue(call.contains("workdayHours = todayWorkday"))
+        assertTrue("not the default profile, which shows the phone", call.contains("crewSeesPhone = loadedProfile?.crewSeesPhone == true"))
+        assertTrue(home.contains("crewAttentionViewModel.mine.collectAsState().value"))
+        val vm = code(File(srcRoot(), "ui/crew/CrewAttentionViewModel.kt").readText())
+        assertTrue(vm.contains("CrewAttention.mine(jobs, id, scope)"))
+    }
+
+    @Test
+    fun `a job of several days keeps its card on each day, a finished or declined one loses it`() {
+        val threeDays = todayJob.copy(scheduledDate = at(19, 8), estimatedDurationHours = 20.0)
+        assertEquals(7L, card(jobs = listOf(threeDays))!!.job.id)
+        assertNull(card(jobs = listOf(threeDays.copy(scheduledDate = at(17, 8)))))
+        val afternoon = todayJob.copy(id = 8, scheduledDate = at(20, 13))
+        val c = card(jobs = listOf(todayJob.copy(status = JobStatus.COMPLETED), afternoon))!!
+        assertEquals("the morning's finished job gives way to the afternoon's", 8L, c.job.id)
+        assertEquals(1, c.jobsToday)
+        assertNull(card(jobs = listOf(todayJob.copy(status = JobStatus.DECLINED))))
+    }
 
     @Test
     fun `today's job gets all three buttons`() {

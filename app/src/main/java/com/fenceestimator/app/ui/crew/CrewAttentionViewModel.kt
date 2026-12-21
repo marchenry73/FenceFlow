@@ -15,6 +15,7 @@ import com.fenceestimator.app.data.TimeEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -59,12 +60,17 @@ class CrewAttentionViewModel(
     private val myJobs: Flow<List<Job>> = combine(
         repository.observeJobs(), myEmployeeId, JobAccess.scope
     ) { jobs, id, scope ->
-        if (id == null) emptyList()
-        else {
-            val alsoMine = CrewAttention.jobsMineByScope(scope, jobs)
-            jobs.filter { it.assignedEmployeeId == id || it.id in alsoMine }
-        }
+        CrewAttention.mine(jobs, id, scope)
     }
+
+    /**
+     * The same jobs for Home's Today card and the Clock in shortcut, which
+     * must not offer a clock or the customer's number on somebody else's job.
+     * Null until read.
+     */
+    val mine: StateFlow<List<Job>?> = myJobs
+        .map<List<Job>, List<Job>?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /**
      * Per-job shifts and plan changes, refetched whenever the set of jobs

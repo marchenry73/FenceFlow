@@ -9,10 +9,10 @@ import com.fenceestimator.app.MainActivity
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.AppLanguage
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.estimate.JobSchedule
 import com.fenceestimator.app.ui.components.wordsIn
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.util.Calendar
 
 /**
  * LONG-PRESS THE APP ICON (product plan A6, 20 Dec): New job, Clock in,
@@ -42,6 +42,23 @@ object AppShortcuts {
     fun kindOrNull(id: String?): Kind? = Kind.entries.firstOrNull { it.id == id }
 
     /**
+     * The shortcut's intent goes to the MainActivity already open, which hears
+     * it in onNewIntent (the chat alert's flags). Without them a shortcut
+     * tapped while the app is open starts a second MainActivity on top of the
+     * first, and the hidden one can follow the request instead of the one on
+     * screen.
+     */
+    const val INTENT_FLAGS = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+    /**
+     * Whether an intent with these flags is a tap to follow. Not when Android
+     * is putting the app back from the recent apps list: it hands over the
+     * intent the task was first started with, and a "New job" tapped last
+     * week would make another empty job every time the app came back.
+     */
+    fun freshTap(intentFlags: Int): Boolean = intentFlags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+
+    /**
      * Which shortcuts this login gets, in launcher order. The read-only demo
      * gets none (it is a look around, and its jobs go at the end of it).
      */
@@ -66,8 +83,10 @@ object AppShortcuts {
 
     /**
      * What to do with a request. [jobs] is the job list as Home reads it, null
-     * until the database has answered; [profileLoaded] is the business
-     * settings, which a new job is priced from.
+     * until the database has answered (for a crew login: that person's own
+     * jobs, never the whole company's); [profileLoaded] is the business
+     * settings, which a new job is priced from and which hold the working day
+     * ([workdayHours], less breaks) that says which days a job runs.
      *
      * A shortcut kept on the launcher from before this login lost a right (a
      * pinned one outlives [offered]) lands on Home rather than doing it.
@@ -80,7 +99,8 @@ object AppShortcuts {
         timeAndCrew: Boolean,
         profileLoaded: Boolean,
         jobs: List<Job>?,
-        now: Long
+        now: Long,
+        workdayHours: Double
     ): Step {
         if (!resolved) return Step.Wait
         return when (kind) {
@@ -92,20 +112,20 @@ object AppShortcuts {
             }
             Kind.CLOCK_IN -> when {
                 guestDemo || !timeAndCrew -> Step.Home
-                jobs == null -> Step.Wait
-                else -> todaysJobs(jobs, now).singleOrNull()?.let { Step.OpenCrewJob(it.id) } ?: Step.Home
+                jobs == null || !profileLoaded -> Step.Wait
+                else -> todaysJobs(jobs, now, workdayHours).singleOrNull()?.let { Step.OpenCrewJob(it.id) } ?: Step.Home
             }
         }
     }
 
-    /** Booked for the phone's today and not cancelled: the widget's and the schedule's rule. */
-    fun todaysJobs(jobs: List<Job>, now: Long): List<Job> {
-        val start = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-        val end = JobSchedule.addDays(start, 1)
-        return jobs.filter { j -> j.cancelledAt == null && j.scheduledDate?.let { it in start until end } == true }
+    /**
+     * Work still to do on the phone's today: a job on one of its days by the
+     * schedule's own count ([JobSchedule.plan]: a three-day job is today's on
+     * each of the three), not cancelled, not declined and not finished.
+     */
+    fun todaysJobs(jobs: List<Job>, now: Long, workdayHours: Double): List<Job> = jobs.filter { j ->
+        j.cancelledAt == null && j.status != JobStatus.COMPLETED && j.status != JobStatus.DECLINED &&
+            j.scheduledDate != null && JobSchedule.plan(j, workdayHours, now).dayNumber > 0
     }
 
     /** Puts [kinds] on the launcher, labelled in the app's own [language]. */
@@ -130,6 +150,7 @@ object AppShortcuts {
                     .setIntent(
                         Intent(context, MainActivity::class.java)
                             .setAction(Intent.ACTION_VIEW)
+                            .addFlags(INTENT_FLAGS)
                             .putExtra(EXTRA, kind.id)
                     )
                     .build()

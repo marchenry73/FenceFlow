@@ -3,6 +3,7 @@ package com.fenceestimator.app.ui.crew
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -74,6 +75,11 @@ object CrewToday {
      * this person was taken off ([Job.accessEndedAt]) is not their work today.
      * The earliest booking is shown first.
      *
+     * @param jobs this person's own jobs ([CrewAttention.mine]), never every
+     *   job on the phone: a crew phone can hold the whole company's, and the
+     *   card offers a clock and the customer's number.
+     * @param workdayHours the company's working day, less breaks: which days
+     *   a job of several days runs.
      * @param running every running shift on the phone (any job, anybody).
      * @param mayClockIn the person's own crew record allows a clock
      *   ([ClockInIdentity.canClockIn]), the crew screen's rule.
@@ -81,6 +87,7 @@ object CrewToday {
     fun card(
         jobs: List<Job>,
         now: Long,
+        workdayHours: Double,
         guestDemo: Boolean,
         timeAndCrew: Boolean,
         mayClockIn: Boolean,
@@ -90,7 +97,7 @@ object CrewToday {
         signedInProfileId: String?,
         signedInEmail: String?
     ): Card? {
-        val today = AppShortcuts.todaysJobs(jobs, now)
+        val today = AppShortcuts.todaysJobs(jobs, now, workdayHours)
             .filter { it.accessEndedAt == null }
             .sortedWith(compareBy<Job> { it.scheduledDate }.thenBy { it.id })
         val job = today.firstOrNull() ?: return null
@@ -278,9 +285,12 @@ private fun TodayButton(
         }
     }
     val tall = modifier.heightIn(min = 56.dp)
+    // Three in a row on a 360dp phone leave each about 93dp: the stock 24dp
+    // side padding would break "Directions" in the middle of the word.
+    val snug = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
     if (filled) {
-        Button(onClick = onClick, modifier = tall) { content() }
+        Button(onClick = onClick, modifier = tall, contentPadding = snug) { content() }
     } else {
-        OutlinedButton(onClick = onClick, modifier = tall) { content() }
+        OutlinedButton(onClick = onClick, modifier = tall, contentPadding = snug) { content() }
     }
 }

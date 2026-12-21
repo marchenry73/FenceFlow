@@ -263,6 +263,18 @@ object CrewAttention {
         return fromCloud.map { it.id }.toSet()
     }
 
+    /**
+     * This person's jobs among [visibleJobs]: the ones they lead, plus what
+     * [jobsMineByScope] vouches for. Nobody's when the login has no crew
+     * record. One rule for the attention list, Home's Today card and the
+     * Clock in shortcut.
+     */
+    fun mine(visibleJobs: List<Job>, myEmployeeId: Long?, scope: JobScope): List<Job> {
+        if (myEmployeeId == null) return emptyList()
+        val alsoMine = jobsMineByScope(scope, visibleJobs)
+        return visibleJobs.filter { it.assignedEmployeeId == myEmployeeId || it.id in alsoMine }
+    }
+
     private fun isToday(millis: Long, now: Long): Boolean {
         val a = Calendar.getInstance().apply { timeInMillis = millis }
         val b = Calendar.getInstance().apply { timeInMillis = now }

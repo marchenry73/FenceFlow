@@ -43,9 +43,13 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules">
 
+        <!-- singleTop: the one screen there is hears a shortcut or the app icon
+             in onNewIntent. A task begun from a long-press shortcut would
+             otherwise get a second MainActivity when the icon is tapped. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.FenceEstimator"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

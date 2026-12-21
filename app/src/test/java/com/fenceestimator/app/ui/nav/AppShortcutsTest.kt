@@ -1,9 +1,12 @@
 package com.fenceestimator.app.ui.nav
 
+import android.content.Intent
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.ui.nav.AppShortcuts.Kind
 import com.fenceestimator.app.ui.nav.AppShortcuts.Step
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,7 +46,7 @@ class AppShortcutsTest {
         timeAndCrew: Boolean = true,
         profileLoaded: Boolean = true,
         jobs: List<Job>? = emptyList()
-    ) = AppShortcuts.resolve(kind, resolved, guestDemo, canEditJobs, timeAndCrew, profileLoaded, jobs, now)
+    ) = AppShortcuts.resolve(kind, resolved, guestDemo, canEditJobs, timeAndCrew, profileLoaded, jobs, now, workdayHours = 7.0)
 
     @Test
     fun `an owner gets all three, in launcher order`() {
@@ -112,8 +115,70 @@ class AppShortcutsTest {
     fun `a cancelled job is not today's work`() {
         val cancelled = Job(id = 3, scheduledDate = at(20, 8), cancelledAt = at(19, 12))
         val real = Job(id = 4, scheduledDate = at(20, 23))
-        assertEquals(listOf(real), AppShortcuts.todaysJobs(listOf(cancelled, real), now))
+        assertEquals(listOf(real), AppShortcuts.todaysJobs(listOf(cancelled, real), now, 7.0))
         assertEquals(Step.OpenCrewJob(4), resolve(Kind.CLOCK_IN, jobs = listOf(cancelled, real)))
+    }
+
+    @Test
+    fun `a job of several days is today's work on each of its days, as on the schedule`() {
+        // 20 hours at 7 a day: three days, begun on the 19th, so the 20th is day 2.
+        val threeDays = Job(id = 5, scheduledDate = at(19, 8), estimatedDurationHours = 20.0)
+        assertEquals(listOf(threeDays), AppShortcuts.todaysJobs(listOf(threeDays), now, 7.0))
+        assertEquals(Step.OpenCrewJob(5), resolve(Kind.CLOCK_IN, jobs = listOf(threeDays)))
+        // Begun on the 17th it ended on the 19th.
+        val over = threeDays.copy(scheduledDate = at(17, 8))
+        assertEquals(emptyList<Job>(), AppShortcuts.todaysJobs(listOf(over), now, 7.0))
+        // One day's work begun yesterday is not today's.
+        assertEquals(emptyList<Job>(), AppShortcuts.todaysJobs(listOf(Job(id = 6, scheduledDate = at(19, 8))), now, 7.0))
+    }
+
+    @Test
+    fun `a finished or declined job is not work still to do today`() {
+        val done = Job(id = 1, scheduledDate = at(20, 8), status = JobStatus.COMPLETED)
+        val declined = Job(id = 2, scheduledDate = at(20, 9), status = JobStatus.DECLINED)
+        val afternoon = Job(id = 3, scheduledDate = at(20, 13))
+        assertEquals(listOf(afternoon), AppShortcuts.todaysJobs(listOf(done, declined, afternoon), now, 7.0))
+        assertEquals(Step.OpenCrewJob(3), resolve(Kind.CLOCK_IN, jobs = listOf(done, declined, afternoon)))
+    }
+
+    @Test
+    fun `Clock in waits for the working day in the business settings`() {
+        assertEquals(Step.Wait, resolve(Kind.CLOCK_IN, profileLoaded = false, jobs = listOf(Job(id = 1, scheduledDate = at(20, 8)))))
+    }
+
+    @Test
+    fun `the app coming back from the recent apps list is not a new tap`() {
+        assertTrue(AppShortcuts.freshTap(0))
+        assertTrue(AppShortcuts.freshTap(Intent.FLAG_ACTIVITY_NEW_TASK or AppShortcuts.INTENT_FLAGS))
+        assertFalse(AppShortcuts.freshTap(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertFalse(AppShortcuts.freshTap(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+    }
+
+    @Test
+    fun `a shortcut reaches the app already open, is followed once and does not outlive a walk away`() {
+        // The open MainActivity hears it in onNewIntent instead of a second one starting on top.
+        assertEquals(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP, AppShortcuts.INTENT_FLAGS)
+        val shortcuts = code(File(srcRoot(), "ui/nav/AppShortcuts.kt").readText())
+        assertTrue(shortcuts.substringAfter("fun publish(").contains(".addFlags(INTENT_FLAGS)"))
+        val manifest = File(resRoot().parentFile, "AndroidManifest.xml").readText()
+        val activity = manifest.substringAfter("android:name=\".MainActivity\"").substringBefore("</activity>")
+        assertTrue("MainActivity must be singleTop", activity.contains("android:launchMode=\"singleTop\""))
+
+        val main = code(File(srcRoot(), "MainActivity.kt").readText())
+        val note = main.substringAfter("private fun noteChatToOpen(").substringBefore("override fun onStop()")
+        assertTrue("an intent from the recent apps list is left alone",
+            note.indexOf("AppShortcuts.freshTap(intent.flags)) return") in 0 until note.indexOf("AppShortcuts.requested.value = it"))
+        assertTrue(note.contains("intent.removeExtra(com.fenceestimator.app.ui.nav.AppShortcuts.EXTRA)"))
+        assertTrue(note.contains("intent.removeExtra(Notifications.EXTRA_CHAT)"))
+        val stop = main.substringAfter("override fun onStop()").substringBefore("override fun onRestart()")
+        assertTrue(stop.contains("if (!isChangingConfigurations) com.fenceestimator.app.ui.nav.AppShortcuts.requested.value = null"))
+    }
+
+    @Test
+    fun `a crew login's Clock in looks only at that person's jobs`() {
+        val home = code(File(srcRoot(), "ui/jobs/JobsListScreen.kt").readText())
+        assertTrue(home.contains("val shortcutTodayJobs = if (isCrewRole) myCrewJobs else shortcutJobs"))
+        assertTrue(home.contains("jobs = shortcutTodayJobs"))
     }
 
     @Test

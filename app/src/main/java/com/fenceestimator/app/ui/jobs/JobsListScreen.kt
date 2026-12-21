@@ -225,6 +225,29 @@ fun JobsListScreen(
             onOpenAccess != null,
     )
 
+    // The crew's own card (see the list item below), read up here so the list
+    // can ask whether it has anything to say even when no job is showing: a
+    // shift sent back on a job this person has since been taken off is still
+    // their pay, and with only kept jobs left the list itself is empty.
+    val isCrewRole = session.role == com.fenceestimator.app.cloud.UserRole.CREW
+    val crewAttentionViewModel: com.fenceestimator.app.ui.crew.CrewAttentionViewModel? =
+        if (isCrewRole) viewModel(
+            factory = GenericViewModelFactory {
+                com.fenceestimator.app.ui.crew.CrewAttentionViewModel(
+                    app.repository, app.session, com.fenceestimator.app.ui.crew.CrewAttentionAckStore(app)
+                )
+            }
+        ) else null
+    // Which jobs are this crew person's, null until read. A crew phone can
+    // hold the whole company's jobs, so the Clock in shortcut and the Today
+    // card ask this and never `jobs`. An `if`, not a `?.` chain, for the
+    // reason spelled out above crewAttentionItems.
+    val myCrewJobs: List<Job>? =
+        if (crewAttentionViewModel != null) crewAttentionViewModel.mine.collectAsState().value
+        else null
+    // The working day less breaks, as the schedule counts a job's days.
+    val todayWorkday = (loadedProfile ?: profile).let { (it.workdayHours - it.breakHoursPerDay).coerceAtLeast(1.0) }
+
     // LONG-PRESS SHORTCUTS ON THE APP ICON (AppShortcuts). Put on the
     // launcher for this login, in the app's language; a shortcut tapped there
     // is followed here once what it depends on is read.
@@ -242,14 +265,17 @@ fun JobsListScreen(
     // Null until the database answers, unlike `jobs` (which starts empty).
     val shortcutJobs by remember { app.repository.observeJobs() }
         .collectAsState(initial = null)
+    // A crew login's "today's job" is one of its own, not the company's.
+    val shortcutTodayJobs = if (isCrewRole) myCrewJobs else shortcutJobs
     androidx.compose.runtime.LaunchedEffect(
-        requestedShortcut, session.resolved, session.canEditJobs, ent.timeAndCrew, loadedProfile != null, shortcutJobs
+        requestedShortcut, session.resolved, session.canEditJobs, ent.timeAndCrew, loadedProfile != null, shortcutTodayJobs
     ) {
         val kind = requestedShortcut ?: return@LaunchedEffect
         val step = com.fenceestimator.app.ui.nav.AppShortcuts.resolve(
             kind, resolved = session.resolved, guestDemo = session.isGuestDemo,
             canEditJobs = session.canEditJobs, timeAndCrew = ent.timeAndCrew,
-            profileLoaded = loadedProfile != null, jobs = shortcutJobs, now = System.currentTimeMillis()
+            profileLoaded = loadedProfile != null, jobs = shortcutTodayJobs, now = System.currentTimeMillis(),
+            workdayHours = todayWorkday
         )
         if (step == com.fenceestimator.app.ui.nav.AppShortcuts.Step.Wait) return@LaunchedEffect
         // Cleared before acting, so it is followed once.
@@ -331,19 +357,6 @@ fun JobsListScreen(
     }
     // Only a definite "scoped" answer changes the list; see scopedHome().
     val scoped = scopedHome(jobScope, visibleJobs = jobs.size, keptJobs = heldJobs.size)
-    // The crew's own card (see the list item below), read up here so the list
-    // can ask whether it has anything to say even when no job is showing: a
-    // shift sent back on a job this person has since been taken off is still
-    // their pay, and with only kept jobs left the list itself is empty.
-    val isCrewRole = session.role == com.fenceestimator.app.cloud.UserRole.CREW
-    val crewAttentionViewModel: com.fenceestimator.app.ui.crew.CrewAttentionViewModel? =
-        if (isCrewRole) viewModel(
-            factory = GenericViewModelFactory {
-                com.fenceestimator.app.ui.crew.CrewAttentionViewModel(
-                    app.repository, app.session, com.fenceestimator.app.ui.crew.CrewAttentionAckStore(app)
-                )
-            }
-        ) else null
     // THIS LINE WAS THE CRASH, and the shape of it is the lesson.
     //
     // It used to be `crewAttentionViewModel?.items?.collectAsState()?.value`.
@@ -377,16 +390,19 @@ fun JobsListScreen(
         .collectAsState(initial = emptyList())
     val todayStaff by remember { app.repository.observeEmployees() }
         .collectAsState(initial = emptyList())
-    val crewToday = if (isCrewRole && tab == JobsTab.HOME) {
+    val crewToday = if (isCrewRole && tab == JobsTab.HOME && myCrewJobs != null) {
         com.fenceestimator.app.ui.crew.CrewToday.card(
-            jobs = jobs,
+            // This person's jobs only, never every job on the phone.
+            jobs = myCrewJobs,
             now = System.currentTimeMillis(),
+            workdayHours = todayWorkday,
             guestDemo = session.isGuestDemo,
             timeAndCrew = ent.timeAndCrew,
             mayClockIn = com.fenceestimator.app.cloud.ClockInIdentity.canClockIn(
                 todayStaff, com.fenceestimator.app.cloud.SupabaseModule.currentUserId(), session.email
             ),
-            crewSeesPhone = profile.crewSeesPhone,
+            // Not `profile`: it starts as the defaults, which show the phone.
+            crewSeesPhone = loadedProfile?.crewSeesPhone == true,
             running = runningTimers,
             employees = todayStaff,
             signedInProfileId = com.fenceestimator.app.cloud.SupabaseModule.currentUserId(),
