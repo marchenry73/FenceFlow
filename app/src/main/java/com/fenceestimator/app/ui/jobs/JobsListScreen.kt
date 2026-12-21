@@ -11,6 +11,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -153,7 +154,12 @@ fun JobsListScreen(
      */
     onOpenCrew: (() -> Unit)? = null,
     /** Who Can Do What, from More. Null: no row. */
-    onOpenAccess: (() -> Unit)? = null
+    onOpenAccess: (() -> Unit)? = null,
+    /**
+     * A job's drawing, on one side (Quick price's "Draw it properly"). Null:
+     * that button opens the job instead.
+     */
+    onOpenDrawing: ((jobId: Long, runId: Long?) -> Unit)? = null
 ) {
     val app = currentApp()
     val viewModel: JobsViewModel = viewModel(
@@ -181,6 +187,7 @@ fun JobsListScreen(
     var statusFilter by rememberSaveable { mutableStateOf<JobStatus?>(null) }
     val outstanding by viewModel.outstandingTotal.collectAsState()
     var pendingDelete by remember { mutableStateOf<Job?>(null) }
+    var showQuickPrice by rememberSaveable { mutableStateOf(false) }
     // The setup list's facts (SetupChecklist.kt). Null until read, so the
     // list never flashes "0 of 6"; hidden starts true for the same reason.
     val catalogCount by remember { app.repository.observeCatalog().map { it.size } }
@@ -639,8 +646,46 @@ fun JobsListScreen(
             // jobs it already has, never a new one -- so the button made work
             // that lived and died on one handset.
             if (session.canEditJobs && tab != JobsTab.MORE) {
+                // Long-press: Quick price, for whoever may price a job
+                // (TakeoffRefresher.mayReprice's rule: sees money and edits
+                // jobs). A tap is still a new job, exactly as before.
+                val quick = com.fenceestimator.app.estimate.TakeoffRefresher.mayReprice(session) && loadedProfile != null
+                val quickLabel = stringResource(R.string.qp_title)
+                val fabPresses = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val longPressMs = androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis
+                val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+                // A press held past the long-press time opens Quick price; the
+                // release that follows is then not also a new job.
+                var heldForQuick by remember { mutableStateOf(false) }
+                LaunchedEffect(fabPresses, quick, longPressMs) {
+                    var timer: kotlinx.coroutines.Job? = null
+                    fabPresses.interactions.collect { i ->
+                        when (i) {
+                            is androidx.compose.foundation.interaction.PressInteraction.Press -> {
+                                heldForQuick = false
+                                timer?.cancel()
+                                if (quick) timer = launch {
+                                    kotlinx.coroutines.delay(longPressMs)
+                                    heldForQuick = true
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    showQuickPrice = true
+                                }
+                            }
+                            is androidx.compose.foundation.interaction.PressInteraction.Release,
+                            is androidx.compose.foundation.interaction.PressInteraction.Cancel -> timer?.cancel()
+                        }
+                    }
+                }
                 FloatingActionButton(
-                    onClick = { viewModel.createJob(profile) { id -> onOpenJob(id) } },
+                    onClick = {
+                        if (heldForQuick) heldForQuick = false
+                        else viewModel.createJob(profile) { id -> onOpenJob(id) }
+                    },
+                    interactionSource = fabPresses,
+                    // TalkBack offers the long press as an action by name.
+                    modifier = if (quick) Modifier.semantics {
+                        onLongClick(label = quickLabel) { showQuickPrice = true; true }
+                    } else Modifier,
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary
                 ) {
@@ -1284,6 +1329,22 @@ fun JobsListScreen(
         }
         }
         } // the `if (tab == JobsTab.MORE)` above
+        }
+    }
+
+    // Closed again if the right to price goes (signed out, role changed) while open.
+    if (showQuickPrice && com.fenceestimator.app.estimate.TakeoffRefresher.mayReprice(session) && session.canEditJobs) {
+        loadedProfile?.let { p ->
+            QuickPriceSheet(
+                viewModel = viewModel,
+                profile = p,
+                onDismiss = { showQuickPrice = false },
+                onMakeQuote = { id -> showQuickPrice = false; onOpenJob(id) },
+                onDraw = { id, runId ->
+                    showQuickPrice = false
+                    onOpenDrawing?.invoke(id, runId) ?: onOpenJob(id)
+                }
+            )
         }
     }
 

@@ -918,7 +918,12 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onOpenChats = { navController.navigate(Routes.CHATS) },
                 onOpenMail = { navController.navigate(Routes.MAIL) },
                 onOpenCrew = { navController.navigate(Routes.EMPLOYEES) },
-                onOpenAccess = { navController.navigate(Routes.ACCESS) }
+                onOpenAccess = { navController.navigate(Routes.ACCESS) },
+                // The job under the drawing, so Back from the drawing lands on it.
+                onOpenDrawing = { id, runId ->
+                    navController.navigate(Routes.jobDetail(id))
+                    navController.navigate(Routes.survey(id, runId))
+                }
             )
         }
         // A scoped crew member asking for a job they are not on. No guard:

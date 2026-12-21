@@ -292,6 +292,33 @@ class JobsViewModel(
         }
     }
 
+    /** What Quick price prices against: a new job at the company's prices, the catalog, the templates. */
+    suspend fun quickPriceBasis(defaults: BusinessProfile): QuickPrice.Basis =
+        QuickPrice.Basis(
+            job = newPricedJob(defaults, repository.observePricingTiers().first(), repository.serverKeepsSiteAccess()),
+            catalog = repository.getAllMaterialItems(),
+            templates = repository.observeBuildTemplates().first(),
+            defaults = defaults
+        )
+
+    /**
+     * Saves a Quick price as a job: the job, its one side and the lines it was
+     * priced with, all or none (Repository.createJobCopy), so the job opens at
+     * the figure the sheet showed. [onCreated] gets the job id and the side's id.
+     */
+    fun saveQuickPrice(draft: QuickPrice.Draft, onCreated: (Long, Long?) -> Unit) {
+        if (creating) return // one tap, one job
+        creating = true
+        viewModelScope.launch {
+            try {
+                val jobId = repository.createJobCopy(draft.job, listOf(draft.run), draft.lines.map { it to 0 })
+                onCreated(jobId, repository.getFenceRuns(jobId).firstOrNull()?.id)
+            } finally {
+                creating = false
+            }
+        }
+    }
+
     fun deleteJob(job: Job) {
         viewModelScope.launch { repository.deleteJob(job) }
     }

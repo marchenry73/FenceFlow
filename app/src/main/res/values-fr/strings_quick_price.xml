@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qp_title">Prix rapide</string>
+    <string name="qp_feet">Pieds de clôture</string>
+    <string name="qp_feet_error">De 1 à %1$d pi</string>
+    <string name="qp_height">Hauteur (pi)</string>
+    <string name="qp_gates">Portails</string>
+    <string name="qp_fewer_gates">Un portail de moins</string>
+    <string name="qp_more_gates">Un portail de plus</string>
+    <string name="qp_gate_width">Largeur de chaque portail (pi)</string>
+    <string name="qp_range_error">De %1$d à %2$d pi</string>
+    <string name="qp_gates_too_wide">Les portails prennent toute la clôture</string>
+    <string name="qp_reading">Lecture de vos prix…</string>
+    <string name="qp_fill_in">Tapez les pieds pour voir un prix.</string>
+    <string name="qp_what_it_is">Un côté droit de %1$s pi à vos prix, taxe et marge comprises.</string>
+    <string name="qp_no_materials">Votre catalogue n’a pas encore de prix pour cette clôture : ceci ne compte que la main-d’œuvre et les frais.</string>
+    <string name="qp_make_quote">Faire le devis</string>
+    <string name="qp_draw">La dessiner pour de bon</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick price (ui/jobs/QuickPriceSheet.kt): long-press the + button on Home. -->
+<resources>
+    <string name="qp_title">Quick price</string>
+    <string name="qp_feet">Feet of fence</string>
+    <!-- %1$d is the most it takes, 5000. -->
+    <string name="qp_feet_error">From 1 to %1$d ft</string>
+    <string name="qp_height">Height (ft)</string>
+    <string name="qp_gates">Gates</string>
+    <string name="qp_fewer_gates">One gate fewer</string>
+    <string name="qp_more_gates">One gate more</string>
+    <string name="qp_gate_width">Width of each gate (ft)</string>
+    <!-- %1$d to %2$d: the smallest and largest it takes, in feet. -->
+    <string name="qp_range_error">From %1$d to %2$d ft</string>
+    <string name="qp_gates_too_wide">The gates take up the whole fence</string>
+    <string name="qp_reading">Reading your prices…</string>
+    <string name="qp_fill_in">Type the feet to see a price.</string>
+    <!-- %1$s is the feet typed, e.g. 120. -->
+    <string name="qp_what_it_is">One straight side of %1$s ft at your prices, tax and markup in.</string>
+    <string name="qp_no_materials">Your catalog has no prices for this fence yet, so this is labour and charges only.</string>
+    <string name="qp_make_quote">Make the quote</string>
+    <string name="qp_draw">Draw it properly</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qp_title">Precio rápido</string>
+    <string name="qp_feet">Pies de cerca</string>
+    <string name="qp_feet_error">De 1 a %1$d pies</string>
+    <string name="qp_height">Altura (pies)</string>
+    <string name="qp_gates">Portones</string>
+    <string name="qp_fewer_gates">Un portón menos</string>
+    <string name="qp_more_gates">Un portón más</string>
+    <string name="qp_gate_width">Ancho de cada portón (pies)</string>
+    <string name="qp_range_error">De %1$d a %2$d pies</string>
+    <string name="qp_gates_too_wide">Los portones ocupan toda la cerca</string>
+    <string name="qp_reading">Leyendo sus precios…</string>
+    <string name="qp_fill_in">Escriba los pies para ver un precio.</string>
+    <string name="qp_what_it_is">Un lado recto de %1$s pies a sus precios, con impuesto y margen.</string>
+    <string name="qp_no_materials">Su catálogo aún no tiene precios para esta cerca, así que esto es solo mano de obra y cargos.</string>
+    <string name="qp_make_quote">Hacer el presupuesto</string>
+    <string name="qp_draw">Dibujarla bien</string>
+</resources>
