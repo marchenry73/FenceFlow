@@ -189,7 +189,7 @@ class CrewTodayTest {
         assertTrue(arrival.contains("repository.observeEmployees().first()"))
         assertTrue(arrival.contains("repository.observeTimeEntries(jobId).first()"))
         assertFalse("not the screen's first, empty frame", arrival.contains("employees.value"))
-        assertTrue(arrival.contains("startOrAsk(it.employeeId, it.hourlyRate, staff)"))
+        assertTrue(arrival.contains("startOrAsk(it.employeeId, it.hourlyRate, staff, place())"))
         // The card itself never writes a shift.
         val card = code(File(srcRoot(), "ui/crew/CrewToday.kt").readText())
         assertFalse(card.contains("repository"))

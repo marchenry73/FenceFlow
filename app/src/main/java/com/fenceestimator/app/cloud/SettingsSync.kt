@@ -99,7 +99,10 @@ data class CloudSettings(
     @SerialName("crew_show_phone") val crewShowPhone: Boolean? = null,
     @SerialName("crew_show_notes") val crewShowNotes: Boolean? = null,
     @SerialName("crew_show_walkthrough") val crewShowWalkthrough: Boolean? = null,
-    @SerialName("prices_reviewed") val pricesReviewed: Boolean? = null
+    @SerialName("prices_reviewed") val pricesReviewed: Boolean? = null,
+    // Location clock-in. Null until somebody chooses (off, 500 ft).
+    @SerialName("clock_location_enabled") val clockLocationEnabled: Boolean? = null,
+    @SerialName("clock_location_radius_ft") val clockLocationRadiusFt: Int? = null
 )
 
 /**
@@ -139,7 +142,10 @@ private data class CrewSettings(
     // The crew phone is the one these are for (supabase_r98).
     @SerialName("crew_show_phone") val crewShowPhone: Boolean? = null,
     @SerialName("crew_show_notes") val crewShowNotes: Boolean? = null,
-    @SerialName("crew_show_walkthrough") val crewShowWalkthrough: Boolean? = null
+    @SerialName("crew_show_walkthrough") val crewShowWalkthrough: Boolean? = null,
+    // The crew phone is the one that takes the fix (supabase_r122).
+    @SerialName("clock_location_enabled") val clockLocationEnabled: Boolean? = null,
+    @SerialName("clock_location_radius_ft") val clockLocationRadiusFt: Int? = null
 )
 
 /** One company_settings row, exactly as the table hands it over. */
@@ -346,6 +352,8 @@ internal fun settingsFormOver(form: BusinessProfile, opened: BusinessProfile, st
             crewShowPhone = if (form.crewShowPhone != opened.crewShowPhone) form.crewShowPhone else stored.crewShowPhone,
             crewShowNotes = if (form.crewShowNotes != opened.crewShowNotes) form.crewShowNotes else stored.crewShowNotes,
             crewShowWalkthrough = if (form.crewShowWalkthrough != opened.crewShowWalkthrough) form.crewShowWalkthrough else stored.crewShowWalkthrough,
+            clockLocationEnabled = if (form.clockLocationEnabled != opened.clockLocationEnabled) form.clockLocationEnabled else stored.clockLocationEnabled,
+            clockLocationRadiusFt = if (form.clockLocationRadiusFt != opened.clockLocationRadiusFt) form.clockLocationRadiusFt else stored.clockLocationRadiusFt,
         )
 }
 
@@ -394,7 +402,12 @@ private fun BusinessProfile.toCloud() = CloudSettings(
     crewShowPhone = crewShowPhone,
     crewShowNotes = crewShowNotes,
     crewShowWalkthrough = crewShowWalkthrough,
-    pricesReviewed = pricesReviewed
+    pricesReviewed = pricesReviewed,
+    clockLocationEnabled = clockLocationEnabled,
+    // Out of range is not sent: r122 would refuse the whole save for it.
+    clockLocationRadiusFt = clockLocationRadiusFt?.takeIf {
+        it in com.fenceestimator.app.ui.crew.ClockLocation.MIN_RADIUS_FT..com.fenceestimator.app.ui.crew.ClockLocation.MAX_RADIUS_FT
+    }
 )
 
 /**
@@ -469,6 +482,8 @@ internal fun BusinessProfile.mergedWith(cloud: CloudSettings) = copy(
     crewShowPhone = cloud.crewShowPhone ?: crewShowPhone,
     crewShowNotes = cloud.crewShowNotes ?: crewShowNotes,
     crewShowWalkthrough = cloud.crewShowWalkthrough ?: crewShowWalkthrough,
+    clockLocationEnabled = cloud.clockLocationEnabled ?: clockLocationEnabled,
+    clockLocationRadiusFt = cloud.clockLocationRadiusFt ?: clockLocationRadiusFt,
     // One-way on purpose: once anyone at the company has reviewed the
     // prices, a phone that has not synced lately must not un-review them.
     // Absence was already harmless here -- `||` with false changes nothing --
@@ -500,5 +515,7 @@ private fun BusinessProfile.mergedWith(crew: CrewSettings) = copy(
     reviewRequestTemplate = crew.reviewTemplate?.ifBlank { reviewRequestTemplate } ?: reviewRequestTemplate,
     crewShowPhone = crew.crewShowPhone ?: crewShowPhone,
     crewShowNotes = crew.crewShowNotes ?: crewShowNotes,
-    crewShowWalkthrough = crew.crewShowWalkthrough ?: crewShowWalkthrough
+    crewShowWalkthrough = crew.crewShowWalkthrough ?: crewShowWalkthrough,
+    clockLocationEnabled = crew.clockLocationEnabled ?: clockLocationEnabled,
+    clockLocationRadiusFt = crew.clockLocationRadiusFt ?: clockLocationRadiusFt
 )

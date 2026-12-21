@@ -108,11 +108,12 @@
   <li><strong data-t="collBusinessL">Business information</strong> — <span data-t="collBusinessR">company name, phone, email, licence number, pricing defaults, and message templates.</span></li>
   <li><strong data-t="collJobL">Job information entered by the contractor</strong> — <span data-t="collJobR">customer name, address, phone, email, notes, fence measurements and drawings, materials, prices, schedules, payment amounts, and signatures.</span></li>
   <li><strong data-t="collCrewL">Crew information</strong> — <span data-t="collCrewR">names, roles, contact details, pay rates, and clock in/out times.</span></li>
+  <li><strong data-t="collClockL">Location at clock in and out</strong> — <span data-t="collClockR">only if the company turns it on: one reading of where the phone is when a crew member clocks in and one when they clock out, and how far that is from the job. Nothing between the two. Shown only to that crew member and to the people at the company who approve hours. If the crew member says no, the time is saved without it.</span></li>
   <li><strong data-t="collPhotosL">Photos</strong> <span data-t="collPhotosR">taken in the app of job sites and completed work.</span></li>
   <li><strong data-t="collDeviceL">Device information</strong> <span data-t="collDeviceR">for notifications — a push token identifying the device, so job alerts can reach it.</span></li>
 </ul>
 <p data-t="collectNot">
-  We do not collect location tracking, contacts, browsing activity, or advertising identifiers.
+  We do not track location (beyond the two clock readings above, when the company turns them on), and we do not collect contacts, browsing activity, or advertising identifiers.
 </p>
 
 <h2 data-t="h2Payment">Payment information</h2>
@@ -278,11 +279,13 @@ const L = {
     collJobR: 'customer name, address, phone, email, notes, fence measurements and drawings, materials, prices, schedules, payment amounts, and signatures.',
     collCrewL: 'Crew information',
     collCrewR: 'names, roles, contact details, pay rates, and clock in/out times.',
+    collClockL: 'Location at clock in and out',
+    collClockR: 'only if the company turns it on: one reading of where the phone is when a crew member clocks in and one when they clock out, and how far that is from the job. Nothing between the two. Shown only to that crew member and to the people at the company who approve hours. If the crew member says no, the time is saved without it.',
     collPhotosL: 'Photos',
     collPhotosR: 'taken in the app of job sites and completed work.',
     collDeviceL: 'Device information',
     collDeviceR: 'for notifications — a push token identifying the device, so job alerts can reach it.',
-    collectNot: 'We do not collect location tracking, contacts, browsing activity, or advertising identifiers.',
+    collectNot: 'We do not track location (beyond the two clock readings above, when the company turns them on), and we do not collect contacts, browsing activity, or advertising identifiers.',
     h2Payment: 'Payment information',
     payBodyA: 'FenceFlowApp never receives, stores, or processes card numbers. When you take a card payment, the customer enters their card details directly with the payment provider you connected —',
     wordOr: 'or',
@@ -358,11 +361,13 @@ const L = {
     collJobR: 'nombre del cliente, dirección, teléfono, correo, notas, medidas y dibujos de la cerca, materiales, precios, calendarios, importes de pago, y firmas.',
     collCrewL: 'Información de la cuadrilla',
     collCrewR: 'nombres, roles, datos de contacto, tarifas de pago, y horas de entrada y salida.',
+    collClockL: 'Ubicación al marcar entrada y salida',
+    collClockR: 'solo si la empresa lo activa: una lectura de dónde está el teléfono cuando un miembro de la cuadrilla marca entrada y otra cuando marca salida, y a qué distancia está del trabajo. Nada entre las dos. Solo la ven esa persona y quienes aprueban las horas en la empresa. Si la persona dice que no, el tiempo se guarda sin ella.',
     collPhotosL: 'Fotos',
     collPhotosR: 'tomadas en la app de los sitios de trabajo y del trabajo terminado.',
     collDeviceL: 'Información del dispositivo',
     collDeviceR: 'para las notificaciones — un token de envío que identifica el dispositivo, para que los avisos de trabajo puedan llegarle.',
-    collectNot: 'No recopilamos rastreo de ubicación, contactos, actividad de navegación, ni identificadores publicitarios.',
+    collectNot: 'No rastreamos la ubicación (aparte de las dos lecturas al marcar, si la empresa las activa), y no recopilamos contactos, actividad de navegación, ni identificadores publicitarios.',
     h2Payment: 'Información de pago',
     payBodyA: 'FenceFlowApp nunca recibe, almacena ni procesa números de tarjeta. Cuando usted cobra con tarjeta, el cliente introduce los datos de su tarjeta directamente con el proveedor de pagos que usted conectó —',
     wordOr: 'o',
@@ -438,11 +443,13 @@ const L = {
     collJobR: 'nom du client, adresse, téléphone, e-mail, notes, mesures et dessins de la clôture, matériaux, prix, plannings, montants des paiements, et signatures.',
     collCrewL: 'Informations sur l’équipe',
     collCrewR: 'noms, rôles, coordonnées, taux de rémunération, et heures de pointage.',
+    collClockL: 'Position au pointage d’arrivée et de départ',
+    collClockR: 'seulement si l’entreprise l’active : une lecture de la position du téléphone quand un membre de l’équipe pointe à l’arrivée, une autre au départ, et la distance jusqu’au chantier. Rien entre les deux. Visible seulement par cette personne et par ceux qui approuvent les heures dans l’entreprise. Si la personne refuse, le temps est enregistré sans elle.',
     collPhotosL: 'Photos',
     collPhotosR: 'prises dans l’application des chantiers et des travaux terminés.',
     collDeviceL: 'Informations sur l’appareil',
     collDeviceR: 'pour les notifications — un jeton d’envoi identifiant l’appareil, afin que les alertes de chantier puissent lui parvenir.',
-    collectNot: 'Nous ne collectons pas de suivi de localisation, de contacts, d’activité de navigation, ni d’identifiants publicitaires.',
+    collectNot: 'Nous ne suivons pas la localisation (en dehors des deux lectures au pointage, si l’entreprise les active), et nous ne collectons pas de contacts, d’activité de navigation, ni d’identifiants publicitaires.',
     h2Payment: 'Informations de paiement',
     payBodyA: 'FenceFlowApp ne reçoit, ne stocke et ne traite jamais de numéros de carte. Lorsque vous encaissez un paiement par carte, le client saisit les données de sa carte directement auprès du prestataire de paiement que vous avez connecté —',
     wordOr: 'ou',

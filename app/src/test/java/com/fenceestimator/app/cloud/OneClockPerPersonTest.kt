@@ -46,7 +46,8 @@ class OneClockPerPersonTest {
     fun `moving the clock ends the old shift and starts the new one together`() {
         val body = source("data/Repository.kt").substringAfter("suspend fun switchClock(").substringBefore("\n    }\n")
         val inTransaction = body.substringAfter("db.withTransaction {", "")
-        val end = inTransaction.indexOf("clockOut(it.id)")
+        // With the punch's place since location clock-in (one reading for both punches).
+        val end = inTransaction.indexOf("clockOut(it.id, place)")
         assertTrue("the old shift is not ended in the transaction", end >= 0)
         assertTrue("the new one does not start after it", inTransaction.indexOf("clockIn(jobId, employeeId") > end)
     }

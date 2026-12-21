@@ -216,6 +216,14 @@ data class BusinessProfile(
     val crewShowNotes: Boolean? = null,
     val crewShowWalkthrough: Boolean? = null,
     /**
+     * Location clock-in (ui/crew/ClockLocation.kt): the company records where
+     * the phone is at each Clock In and Clock Out. Null: nobody has chosen,
+     * which is off. Only the owner and a manager may change it (r122).
+     */
+    val clockLocationEnabled: Boolean? = null,
+    /** Feet from the job's map point that still count as "at the job". Null: 500. */
+    val clockLocationRadiusFt: Int? = null,
+    /**
      * The terms printed on the contract the customer signs.
      *
      * Editable per company on purpose. Every fencing business has its own
@@ -785,6 +793,8 @@ class SettingsStore(private val context: Context) {
             profile.crewShowPhone.let { if (it == null) prefs.remove(Keys.CREW_SHOW_PHONE) else prefs[Keys.CREW_SHOW_PHONE] = it }
             profile.crewShowNotes.let { if (it == null) prefs.remove(Keys.CREW_SHOW_NOTES) else prefs[Keys.CREW_SHOW_NOTES] = it }
             profile.crewShowWalkthrough.let { if (it == null) prefs.remove(Keys.CREW_SHOW_WALKTHROUGH) else prefs[Keys.CREW_SHOW_WALKTHROUGH] = it }
+            profile.clockLocationEnabled.let { if (it == null) prefs.remove(Keys.CLOCK_LOCATION) else prefs[Keys.CLOCK_LOCATION] = it }
+            profile.clockLocationRadiusFt.let { if (it == null) prefs.remove(Keys.CLOCK_LOCATION_RADIUS) else prefs[Keys.CLOCK_LOCATION_RADIUS] = it }
             prefs[Keys.SQUARE_TOKEN] = profile.squareAccessToken
             prefs[Keys.SQUARE_LOCATION] = profile.squareLocationId
             if (!fromCloud) {
@@ -832,6 +842,8 @@ class SettingsStore(private val context: Context) {
         val CREW_SHOW_PHONE = booleanPreferencesKey("crew_show_phone")
         val CREW_SHOW_NOTES = booleanPreferencesKey("crew_show_notes")
         val CREW_SHOW_WALKTHROUGH = booleanPreferencesKey("crew_show_walkthrough")
+        val CLOCK_LOCATION = booleanPreferencesKey("clock_location_enabled")
+        val CLOCK_LOCATION_RADIUS = intPreferencesKey("clock_location_radius_ft")
         val SQUARE_TOKEN = stringPreferencesKey("square_token")
         val SQUARE_LOCATION = stringPreferencesKey("square_location")
         val AUTO_LOCK_MINUTES = intPreferencesKey("auto_lock_minutes")
@@ -938,6 +950,8 @@ class SettingsStore(private val context: Context) {
             crewShowPhone = prefs[Keys.CREW_SHOW_PHONE],
             crewShowNotes = prefs[Keys.CREW_SHOW_NOTES],
             crewShowWalkthrough = prefs[Keys.CREW_SHOW_WALKTHROUGH],
+            clockLocationEnabled = prefs[Keys.CLOCK_LOCATION],
+            clockLocationRadiusFt = prefs[Keys.CLOCK_LOCATION_RADIUS],
             squareAccessToken = prefs[Keys.SQUARE_TOKEN].orEmpty(),
             squareLocationId = prefs[Keys.SQUARE_LOCATION].orEmpty(),
             autoLockMinutes = prefs[Keys.AUTO_LOCK_MINUTES] ?: 0,

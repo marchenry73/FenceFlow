@@ -44,6 +44,12 @@ class CrewJobViewModel(
     private val repository: Repository,
     private val jobId: Long,
     private val session: SessionManager,
+    /**
+     * The phone's place at a Clock In / Clock Out tap (PhoneLocation.punch).
+     * Null: not asked, the company does not record it. Before the trailing
+     * lambda below so existing callers keep binding to that one.
+     */
+    private val seePlace: suspend () -> ClockLocation.Punch? = { null },
     /** A person's clock on another phone, by their sync id. Null is "none, or cannot tell". */
     private val clockOnAnotherPhone: suspend (String) -> LiveClocks.Remote? = { null }
 ) : ViewModel() {
@@ -170,7 +176,7 @@ class CrewJobViewModel(
             )
             when (result) {
                 is ClockInIdentity.Result.Resolved ->
-                    startOrAsk(result.employeeId, result.hourlyRate)
+                    startOrAsk(result.employeeId, result.hourlyRate, place = place())
                 ClockInIdentity.Result.NoIdentity ->
                     _message.tryEmit(UiMessage(R.string.crew_clock_in_no_identity))
             }
@@ -202,7 +208,7 @@ class CrewJobViewModel(
                 )
             ) {
                 CrewToday.Arrival.CLOCK_IN -> (identity as? ClockInIdentity.Result.Resolved)
-                    ?.let { startOrAsk(it.employeeId, it.hourlyRate, staff) }
+                    ?.let { startOrAsk(it.employeeId, it.hourlyRate, staff, place()) }
                 CrewToday.Arrival.NO_IDENTITY -> _message.tryEmit(UiMessage(R.string.crew_clock_in_no_identity))
                 CrewToday.Arrival.NOTHING -> Unit
             }
@@ -218,7 +224,29 @@ class CrewJobViewModel(
         if (now.isGuestDemo || !now.canApproveTime) return
         viewModelScope.launch {
             val person = employees.value.firstOrNull { it.id == employeeId } ?: return@launch
-            startOrAsk(person.id, person.hourlyRate)
+            startOrAsk(person.id, person.hourlyRate, place = place())
+        }
+    }
+
+    private val _locating = MutableStateFlow(false)
+
+    /** A punch is waiting for the phone's place (up to PhoneLocation's wait). */
+    val locating: StateFlow<Boolean> = _locating
+
+    /**
+     * What this tap saw. Never throws: a failure to read the place is no
+     * reason to lose the punch, which then saves as "not asked".
+     */
+    private suspend fun place(): ClockLocation.Punch? {
+        _locating.value = true
+        return try {
+            seePlace()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } finally {
+            _locating.value = false
         }
     }
 
@@ -246,7 +274,12 @@ class CrewJobViewModel(
      * Starts the clock, unless this person is still on it at another job. Two
      * open shifts are the same hours paid twice, so that one is asked about.
      */
-    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double, staff: List<com.fenceestimator.app.data.Employee> = employees.value) = clockInGate.enter(employeeId) { someoneThere ->
+    private suspend fun startOrAsk(
+        employeeId: Long,
+        hourlyRate: Double,
+        staff: List<com.fenceestimator.app.data.Employee> = employees.value,
+        place: ClockLocation.Punch? = null
+    ) = clockInGate.enter(employeeId) { someoneThere ->
         val elsewhere = repository.runningElsewhere(employeeId, jobId)
         val person = staff.firstOrNull { it.id == employeeId }
         val remote = if (elsewhere.isEmpty() && person != null) clockOnAnotherPhone(person.syncId) else null
@@ -263,7 +296,7 @@ class CrewJobViewModel(
             )
         }
         if (elsewhere.isEmpty()) {
-            repository.clockIn(jobId, employeeId, hourlyRate)
+            repository.clockIn(jobId, employeeId, hourlyRate, place)
             return@enter null
         }
         OtherClock(
@@ -281,7 +314,7 @@ class CrewJobViewModel(
     fun endOtherAndStart() {
         val asked = clockInGate.answered() ?: return
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate) }
+        viewModelScope.launch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate, place()) }
     }
 
     /** The answer "leave it": the other clock keeps running and none starts here. */
@@ -292,7 +325,7 @@ class CrewJobViewModel(
     /** Ends shift [entryId] -- the one shown beside the button, never "whichever runs on this job". */
     fun clockOut(entryId: Long) {
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch { repository.clockOut(entryId) }
+        viewModelScope.launch { repository.clockOut(entryId, place()) }
     }
 
     /** Starts the unpaid break on the running shift [entryId]. */

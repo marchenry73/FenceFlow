@@ -720,6 +720,39 @@ fun SettingsScreen(
                             Text(stringResource(R.string.set_clock_in_open_crew))
                         }
                     }
+                    // Location at clock in and out (ClockLocation). Shown only
+                    // once the cloud can hold it (r122); the owner and a
+                    // manager change it, everyone else reads it.
+                    if (com.fenceestimator.app.cloud.CLOCK_LOCATION_COLUMNS_LIVE) {
+                        val mayPlace = editable &&
+                            com.fenceestimator.app.ui.crew.ClockLocation.mayChangeSetting(session.role, session.isGuestDemo)
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        CrewSeesRow(
+                            R.string.set_clock_loc_title, R.string.set_clock_loc_note,
+                            on = local.clockLocationEnabled == true, enabled = mayPlace
+                        ) { local = local.copy(clockLocationEnabled = it) }
+                        if (local.clockLocationEnabled == true) {
+                            DraftNumberField(
+                                stableKey = "clockradius",
+                                label = stringResource(R.string.set_clock_loc_radius),
+                                initialValue = com.fenceestimator.app.ui.crew.ClockLocation
+                                    .radiusFt(local.clockLocationRadiusFt).toFloat(),
+                                enabled = mayPlace,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                local = local.copy(
+                                    clockLocationRadiusFt = com.fenceestimator.app.ui.crew.ClockLocation.radiusFt(it.toInt())
+                                )
+                            }
+                        }
+                        if (!mayPlace) {
+                            Text(
+                                stringResource(R.string.set_clock_loc_owner_only),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
             SettingsCardId.JOB_DEFAULTS -> {

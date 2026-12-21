@@ -77,6 +77,8 @@ import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.theme.Radius
 import com.fenceestimator.app.ui.theme.Space
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,18 +96,74 @@ fun CrewJobScreen(
     val viewModel: CrewJobViewModel = viewModel(
         key = "crew_$jobId",
         factory = GenericViewModelFactory {
-            CrewJobViewModel(app.repository, jobId, app.session) { who ->
+            CrewJobViewModel(
+                app.repository, jobId, app.session,
+                seePlace = { PhoneLocation.punch(app, app.settingsStore.profile.first().clockLocationEnabled) }
+            ) { who ->
                 com.fenceestimator.app.cloud.LiveClocks.elsewhere(app, app.repository, who)
             }
         }
     )
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    // Location at clock in (ClockLocation): with the company recording it, the
+    // first punch on this phone says what is recorded, then Android asks.
+    // Every punch after that goes straight through.
+    var pendingPunch by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var explainPunch by remember { mutableStateOf(false) }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        pendingPunch?.invoke()
+        pendingPunch = null
+    }
+    val companyRecordsPlace by remember { app.settingsStore.profile.map { it.clockLocationEnabled } }
+        .collectAsState(initial = null)
+    val locationAsks = ClockLocation.shouldAsk(companyRecordsPlace, com.fenceestimator.app.cloud.CLOCK_LOCATION_COLUMNS_LIVE)
+    fun punch(asks: Boolean = locationAsks, action: () -> Unit) {
+        when (ClockLocation.beforePunch(asks, PhoneLocation.granted(context), PhoneLocation.askedBefore(context))) {
+            ClockLocation.BeforePunch.PUNCH -> action()
+            ClockLocation.BeforePunch.EXPLAIN_THEN_ASK -> {
+                pendingPunch = action
+                explainPunch = true
+            }
+        }
+    }
+    if (explainPunch) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = {
+                explainPunch = false
+                PhoneLocation.markAsked(context)
+                pendingPunch?.invoke()
+                pendingPunch = null
+            },
+            title = { Text(stringResource(R.string.clock_loc_notice_title)) },
+            text = { Text(stringResource(R.string.clock_loc_notice)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explainPunch = false
+                    PhoneLocation.markAsked(context)
+                    askLocation.launch(PhoneLocation.PERMISSIONS)
+                }) { Text(stringResource(R.string.clock_loc_notice_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    explainPunch = false
+                    PhoneLocation.markAsked(context)
+                    pendingPunch?.invoke()
+                    pendingPunch = null
+                }) { Text(stringResource(R.string.clock_loc_notice_skip)) }
+            }
+        )
+    }
     // Home's Today card pressed Clock in for this job: followed once, here,
     // by the one clock-in this screen has (CrewToday.arrival decides).
     LaunchedEffect(jobId) {
         if (CrewToday.clockInRequested.value == jobId) {
             CrewToday.clockInRequested.value = null
-            viewModel.clockInOnArrival()
+            // Read, not the collected value, which is still its first null here.
+            val asks = ClockLocation.shouldAsk(
+                app.settingsStore.profile.first().clockLocationEnabled,
+                com.fenceestimator.app.cloud.CLOCK_LOCATION_COLUMNS_LIVE
+            )
+            punch(asks) { viewModel.clockInOnArrival() }
         }
     }
     LaunchedEffect(Unit) {
@@ -618,6 +676,16 @@ fun CrewJobScreen(
                 // running shift is listed under the card, by name.
                 val myClock = com.fenceestimator.app.cloud.ClockInIdentity.myClock(entries, clockedFor)
                 val startingClock by viewModel.startingClock.collectAsState()
+                val locating by viewModel.locating.collectAsState()
+                if (locationAsks && editable) {
+                    // The one plain line: what is recorded and when.
+                    Text(
+                        stringResource(if (locating) R.string.clock_loc_getting else R.string.clock_loc_line),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
                 TimeClockCard(
                     running = myClock,
                     starting = clockedFor != null && clockedFor.employeeId in startingClock,
@@ -630,10 +698,13 @@ fun CrewJobScreen(
                     // button are different facts with different words.
                     offerClockIn = offerClock,
                     editable = editable,
-                    onClockIn = { viewModel.clockIn() },
-                    onClockOut = { myClock?.let { viewModel.clockOut(it.id) } },
+                    onClockIn = { punch { viewModel.clockIn() } },
+                    onClockOut = { myClock?.let { punch { viewModel.clockOut(it.id) } } },
                     onStartBreak = { myClock?.let { viewModel.startBreak(it.id) } },
-                    onEndBreak = { myClock?.let { viewModel.endBreak(it.id) } }
+                    onEndBreak = { myClock?.let { viewModel.endBreak(it.id) } },
+                    siteLat = currentJob.siteLat,
+                    siteLng = currentJob.siteLon,
+                    radiusFt = ClockLocation.radiusFt(crewProfile.clockLocationRadiusFt)
                 )
                 CrewClockCard(
                     running = com.fenceestimator.app.cloud.ClockInIdentity.othersOnTheClock(entries, myClock),
@@ -645,8 +716,8 @@ fun CrewJobScreen(
                             .filter { it.id !in startingClock }
                     } else emptyList(),
                     editable = editable,
-                    onClockIn = { viewModel.clockInFor(it) },
-                    onClockOut = { viewModel.clockOut(it) },
+                    onClockIn = { id -> punch { viewModel.clockInFor(id) } },
+                    onClockOut = { id -> punch { viewModel.clockOut(id) } },
                     onStartBreak = { viewModel.startBreak(it) },
                     onEndBreak = { viewModel.endBreak(it) }
                 )
@@ -915,7 +986,11 @@ private fun TimeClockCard(
     onClockIn: () -> Unit,
     onClockOut: () -> Unit,
     onStartBreak: () -> Unit,
-    onEndBreak: () -> Unit
+    onEndBreak: () -> Unit,
+    /** The job's map point and the company radius, for where each shift was clocked. */
+    siteLat: Double? = null,
+    siteLng: Double? = null,
+    radiusFt: Int = ClockLocation.DEFAULT_RADIUS_FT
 ) {
     val timeFormat = remember { java.text.SimpleDateFormat("h:mm a", java.util.Locale.US) }
     val totalHours = myEntries.filter { !it.isRunning }.sumOf { it.hours }
@@ -1065,6 +1140,8 @@ private fun TimeClockCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // Their own stamps, as the office sees them.
+                    ClockPlaceLines(entry, siteLat, siteLng, radiusFt)
                     // A finished shift used to say nothing about whether it had
                     // actually been signed off -- hours sent back and hours
                     // still waiting looked exactly like hours already approved.

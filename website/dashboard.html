@@ -779,6 +779,9 @@
      .sub anywhere else now gets ordinary space above it. */
   .panel .sub{font-size:12px;color:var(--muted);margin:6px 0 12px}
   .panel > h2 + .sub, .panel > h3 + .sub{margin-top:-6px}
+  /* Location at clock in/out (js/lib/clock-place.mjs): away or no location. */
+  #timeRows .sub.clock-place-flag{color:var(--bad)}
+  #timeRows .sub a{display:inline-block;padding:4px 2px}
   /* WITHDRAWN APPROVALS: their own spacing, not `.panel .sub`'s.
      That rule carries margin:-6px on top, which is correct for a subtitle
      tucked under an <h2> and wrong for stacked detail lines -- every line was
@@ -6225,6 +6228,7 @@ import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
+import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -16348,6 +16352,18 @@ function workingNowHtml(rows, now){
   }).join('');
 }
 
+/* The company's "at the job" radius for the clock-in place lines
+   (js/lib/clock-place.mjs). Read once per page; a login that cannot read
+   company_settings, or a company that never set one, judges by 500 ft. */
+let clockPlaceRadiusFt = clockRadiusFt(null);
+let clockPlaceRadiusRead = false;
+async function loadClockPlaceRadius(){
+  if (clockPlaceRadiusRead) return;
+  clockPlaceRadiusRead = true;
+  const row = await companySettingsRow();
+  clockPlaceRadiusFt = clockRadiusFt(settingOr(row, 'clock_location_radius_ft', null));
+}
+
 async function renderTime(){
   // loadAll() only bounds the first paint's slice of time_entries, so this
   // pulls in the rest before drawing -- the same way Reports does for its
@@ -16355,6 +16371,7 @@ async function renderTime(){
   // used to be every shift the company had ever logged, with no way to look
   // at one week or one person.
   await ensureFullTimes();
+  await loadClockPlaceRadius();
   wireTimeFilter();
   fillTimePickers();
   buildTimeViewTabs();
@@ -16382,6 +16399,9 @@ async function renderTime(){
       ? '<div class="sub">' + esc(tr('timeClockSaid', d(t.original_started_at).toLocaleTimeString(dateLocale()))) + '</div>' : '';
     const wasEnd = t.original_ended_at && t.original_ended_at !== t.ended_at
       ? '<div class="sub">' + esc(tr('timeClockSaid', d(t.original_ended_at).toLocaleTimeString(dateLocale()))) + '</div>' : '';
+    // Where the phone was at each punch, when the company records it.
+    const placeIn = clockPlaceHtml(t, 'in', j, clockPlaceRadiusFt, tr, esc, dateLocale());
+    const placeOut = clockPlaceHtml(t, 'out', j, clockPlaceRadiusFt, tr, esc, dateLocale());
     const why = t.correction_reason
       ? '<div class="sub" style="font-style:italic">' + esc(t.correction_reason) + '</div>' : '';
     // Only shown when break_minutes is not null -- a shift with no break
@@ -16394,8 +16414,8 @@ async function renderTime(){
       ? `<div><span class="pill no">${esc(tr('timeOverlapTag'))}</span></div>` : '';
     return `<tr><td>${esc(shiftWhoName(t))}${twice}${why}</td>
       <td>${esc(j?.customer_name)||'—'}</td>
-      <td>${d(t.started_at).toLocaleString(dateLocale())}${wasStart}</td>
-      <td>${d(t.ended_at).toLocaleString(dateLocale())}${wasEnd}</td>
+      <td>${d(t.started_at).toLocaleString(dateLocale())}${wasStart}${placeIn}</td>
+      <td>${d(t.ended_at).toLocaleString(dateLocale())}${wasEnd}${placeOut}</td>
       <td class="num">${h.toFixed(2)}${brk}</td><td class="num">${isPerFootShift(t)
         ? `<span class="sub" title="${esc(tr('timePerFootCellTitle'))}">${esc(tr('timePerFootCell'))}</span>`
         : money(shiftHourCost(t))}</td>

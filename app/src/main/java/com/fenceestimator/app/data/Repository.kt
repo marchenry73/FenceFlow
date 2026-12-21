@@ -1784,10 +1784,25 @@ class Repository(private val db: AppDatabase) {
      * to be: one clock per job, so on a phone passed round the crew the second
      * person got no shift at all, and their Clock Out ended the first one's.
      */
-    suspend fun clockIn(jobId: Long, employeeId: Long?, hourlyRate: Double): TimeEntry = guardWrite("clockIn") {
+    suspend fun clockIn(
+        jobId: Long,
+        employeeId: Long?,
+        hourlyRate: Double,
+        /** What the phone saw at the tap; null = not asked (location clock-in off). */
+        place: com.fenceestimator.app.ui.crew.ClockLocation.Punch? = null
+    ): TimeEntry = guardWrite("clockIn") {
         db.withTransaction {
             timeEntryDao.runningForJob(jobId).firstOrNull { it.employeeId == employeeId }?.let { return@withTransaction it }
-            val entry = TimeEntry(jobId = jobId, employeeId = employeeId, hourlyRate = hourlyRate, uploadOwed = true)
+            val now = System.currentTimeMillis()
+            val plain = TimeEntry(
+                jobId = jobId, employeeId = employeeId, hourlyRate = hourlyRate, uploadOwed = true,
+                // The tap, not the moment the fix came back.
+                startedAt = place?.at?.coerceAtMost(now) ?: now
+            )
+            val entry = place?.let { p ->
+                val job = jobDao.getById(jobId)
+                with(com.fenceestimator.app.ui.crew.ClockLocation) { plain.withClockIn(p.stampFor(job?.siteLat, job?.siteLon)) }
+            } ?: plain
             entry.copy(id = timeEntryDao.insert(entry))
         }
     }
@@ -1802,10 +1817,16 @@ class Repository(private val db: AppDatabase) {
      * Moves [employeeId]'s clock to this job: ends what they have running on
      * other jobs and starts here, both or neither.
      */
-    suspend fun switchClock(jobId: Long, employeeId: Long, hourlyRate: Double): TimeEntry = guardWrite("switchClock") {
+    suspend fun switchClock(
+        jobId: Long,
+        employeeId: Long,
+        hourlyRate: Double,
+        place: com.fenceestimator.app.ui.crew.ClockLocation.Punch? = null
+    ): TimeEntry = guardWrite("switchClock") {
         db.withTransaction {
-            runningElsewhere(employeeId, jobId).forEach { clockOut(it.id) }
-            clockIn(jobId, employeeId, hourlyRate)
+            // One reading, two punches: each measured from its own job's point.
+            runningElsewhere(employeeId, jobId).forEach { clockOut(it.id, place) }
+            clockIn(jobId, employeeId, hourlyRate, place)
         }
     }
 
@@ -1826,16 +1847,30 @@ class Repository(private val db: AppDatabase) {
      * at the clock-out instant is the same rule [markJobComplete] already
      * applies to a shift left running.
      */
-    suspend fun clockOut(entryId: Long) = guardWrite("clockOut") {
+    suspend fun clockOut(
+        entryId: Long,
+        /** What the phone saw at the tap; null = not asked (location clock-in off). */
+        place: com.fenceestimator.app.ui.crew.ClockLocation.Punch? = null
+    ) = guardWrite("clockOut") {
         val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite
-        val now = System.currentTimeMillis()
+        val clock = System.currentTimeMillis()
+        // The tap, not the moment the fix came back; never before the start
+        // or the break.
+        val now = place?.at
+            ?.let { it.coerceAtMost(clock).coerceAtLeast(maxOf(running.startedAt, running.breakStartedAt ?: 0L)) }
+            ?: clock
         val withBreakClosed = if (running.isOnBreak) {
             val minutes = ((now - running.breakStartedAt!!) / 60_000L).coerceAtLeast(0L)
             running.copy(breakEndedAt = now, breakMinutes = minutes.toInt())
         } else {
             running
         }
-        timeEntryDao.update(withBreakClosed.copy(endedAt = now))
+        val ended = withBreakClosed.copy(endedAt = now)
+        val stamped = place?.let { p ->
+            val job = jobDao.getById(running.jobId)
+            with(com.fenceestimator.app.ui.crew.ClockLocation) { ended.withClockOut(p.stampFor(job?.siteLat, job?.siteLon)) }
+        } ?: ended
+        timeEntryDao.update(stamped)
     }
 
     /**

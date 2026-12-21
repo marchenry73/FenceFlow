@@ -223,6 +223,24 @@
     <string name="crew_clock_out">Pointer le départ</string>
     <!-- Shown when clock-in can't identify anyone to pay: the job has no assigned crew member and the signed-in person has no crew record of their own. -->
     <string name="crew_clock_in_no_identity">Ce chantier n’est assigné à personne, et toi non plus. Demande au chef d’équipe de t’assigner avant de pointer.</string>
+    <string name="clock_loc_line">Ton entreprise enregistre où se trouve ce téléphone quand tu pointes à l’arrivée et au départ.</string>
+    <string name="clock_loc_notice_title">Position au pointage</string>
+    <string name="clock_loc_notice">Ton entreprise enregistre où se trouve ce téléphone quand tu pointes à l’arrivée et au départ : une seule lecture à chaque fois, jamais entre les deux. Toi et le bureau pouvez la voir. Si tu refuses, ton temps est quand même enregistré, marqué « sans position ».</string>
+    <string name="clock_loc_notice_ok">Continuer</string>
+    <string name="clock_loc_notice_skip">Pas maintenant</string>
+    <string name="clock_loc_getting">Recherche de ta position…</string>
+    <string name="clock_loc_at_job">sur le chantier</string>
+    <string name="clock_loc_away">à %1$s pi</string>
+    <string name="clock_loc_none">sans position</string>
+    <string name="clock_loc_no_point">chantier absent de la carte</string>
+    <string name="clock_loc_rough">lecture approximative</string>
+    <string name="clock_loc_in">Arrivée : %1$s</string>
+    <string name="clock_loc_out">Départ : %1$s</string>
+    <string name="clock_loc_map">Carte</string>
+    <string name="set_clock_loc_title">Position au pointage d’arrivée et de départ</string>
+    <string name="set_clock_loc_note">Enregistre où se trouve le téléphone quand quelqu’un pointe à l’arrivée et au départ : une lecture à chaque fois, rien entre les deux. Heures à approuver affiche « sur le chantier », « à 820 pi » ou « sans position ».</string>
+    <string name="set_clock_loc_radius">Compte comme sur le chantier dans un rayon de (pi)</string>
+    <string name="set_clock_loc_owner_only">Seul le propriétaire ou un gérant peut modifier ceci.</string>
     <string name="crew_sign_off_title">Validation du client</string>
     <string name="crew_sign_off_button">Le client valide</string>
     <string name="crew_ask_change_plan">Demander un changement au plan</string>

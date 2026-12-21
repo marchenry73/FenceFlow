@@ -99,7 +99,10 @@ class ClockInGateTest {
     @Test
     fun `the screen's one way to start a clock goes through the gate`() {
         val vm = File("src/main/java/com/fenceestimator/app/ui/crew/CrewJobViewModel.kt").readText()
-        assertTrue("= clockInGate.enter(employeeId) {" in vm.substringAfter("private suspend fun startOrAsk(").lineSequence().first())
+        // The signature spans lines since it took the punch's place; still the gate, first thing.
+        val signature = vm.substringAfter("private suspend fun startOrAsk(").substringBefore("someoneThere ->")
+        assertTrue("= clockInGate.enter(employeeId) {" in signature)
+        assertTrue("nothing runs before the gate", signature.trimEnd().endsWith("= clockInGate.enter(employeeId) {"))
         assertTrue("if (remote != null && someoneThere())" in vm)
     }
 }

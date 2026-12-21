@@ -1593,7 +1593,31 @@ data class TimeEntry(
      * shift or sends it back. Null on a shift from before this column, and on
      * one that came from the cloud. A bookkeeping mark, never sent.
      */
-    val uploadOwed: Boolean? = null
+    val uploadOwed: Boolean? = null,
+    /**
+     * Where the phone was at Clock In and at Clock Out, when the company
+     * records it ([com.fenceestimator.app.ui.crew.ClockLocation]). One fix per
+     * punch, nothing between them.
+     *
+     * The `...Fix` column says what happened: null = not asked (the company
+     * does not record it, or the shift is older than this column), "ok" = a
+     * fix is in the four columns beside it, "refused" / "unavailable" = asked
+     * and none was had, the punch saved anyway. Distance is from the job's own
+     * map point at the time of the punch, null when the job had none.
+     *
+     * Written once, by the phone that ran the shift, and sent only on the
+     * shift's insert (supabase_r122 refuses a later change).
+     */
+    val clockInLat: Double? = null,
+    val clockInLng: Double? = null,
+    val clockInAccuracyM: Double? = null,
+    val clockInDistanceFt: Int? = null,
+    val clockInFix: String? = null,
+    val clockOutLat: Double? = null,
+    val clockOutLng: Double? = null,
+    val clockOutAccuracyM: Double? = null,
+    val clockOutDistanceFt: Int? = null,
+    val clockOutFix: String? = null
 ) {
     val isRunning: Boolean get() = endedAt == null
 

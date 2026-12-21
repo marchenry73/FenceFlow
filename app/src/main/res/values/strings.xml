@@ -252,6 +252,24 @@
     <string name="crew_clock_out">Clock Out</string>
     <!-- Shown when clock-in can't identify anyone to pay: the job has no assigned crew member and the signed-in person has no crew record of their own. -->
     <string name="crew_clock_in_no_identity">This job isn’t assigned to anyone, and neither are you. Ask your foreman to assign it before you clock in.</string>
+    <string name="clock_loc_line">Your company records where this phone is when you clock in and when you clock out.</string>
+    <string name="clock_loc_notice_title">Location at clock in</string>
+    <string name="clock_loc_notice">Your company records where this phone is when you clock in and when you clock out: one reading each time, never in between. You and the office can see it. If you say no, your time is still saved, marked “no location”.</string>
+    <string name="clock_loc_notice_ok">Continue</string>
+    <string name="clock_loc_notice_skip">Not now</string>
+    <string name="clock_loc_getting">Getting your location…</string>
+    <string name="clock_loc_at_job">at the job</string>
+    <string name="clock_loc_away">%1$s ft away</string>
+    <string name="clock_loc_none">no location</string>
+    <string name="clock_loc_no_point">job not on the map</string>
+    <string name="clock_loc_rough">rough reading</string>
+    <string name="clock_loc_in">In: %1$s</string>
+    <string name="clock_loc_out">Out: %1$s</string>
+    <string name="clock_loc_map">Map</string>
+    <string name="set_clock_loc_title">Location at clock in and out</string>
+    <string name="set_clock_loc_note">Records where the phone is when someone clocks in and when they clock out: one reading each time, nothing in between. Hours To Approve shows “at the job”, “820 ft away” or “no location”.</string>
+    <string name="set_clock_loc_radius">Counts as at the job within (ft)</string>
+    <string name="set_clock_loc_owner_only">Only the owner or a manager can change this.</string>
     <string name="crew_sign_off_title">Customer Sign-Off</string>
     <string name="crew_sign_off_button">Customer Signs Off</string>
     <string name="crew_ask_change_plan">Ask to change the plan</string>

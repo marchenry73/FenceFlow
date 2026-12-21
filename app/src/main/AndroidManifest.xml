@@ -20,6 +20,14 @@
          they press the microphone, and only then. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Location at clock in and clock out, only when the company turns it on
+         (ui/crew/PhoneLocation.kt): one reading per punch, in the foreground.
+         No ACCESS_BACKGROUND_LOCATION, on purpose. Android asks the person the
+         first time, after the app has said what is recorded. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <!-- Android 11+ hides other apps unless asked about them by name. Without
          this, resolveActivity for a maps intent answers null even with Maps

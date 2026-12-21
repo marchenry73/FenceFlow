@@ -223,6 +223,24 @@
     <string name="crew_clock_out">Marcar salida</string>
     <!-- Shown when clock-in can't identify anyone to pay: the job has no assigned crew member and the signed-in person has no crew record of their own. -->
     <string name="crew_clock_in_no_identity">Este trabajo no está asignado a nadie, y tú tampoco. Pídele al capataz que te asigne antes de marcar entrada.</string>
+    <string name="clock_loc_line">Tu empresa registra dónde está este teléfono cuando marcas entrada y cuando marcas salida.</string>
+    <string name="clock_loc_notice_title">Ubicación al marcar entrada</string>
+    <string name="clock_loc_notice">Tu empresa registra dónde está este teléfono cuando marcas entrada y cuando marcas salida: una lectura cada vez, nunca entre medias. Tú y la oficina pueden verla. Si dices que no, tu tiempo se guarda igual, marcado “sin ubicación”.</string>
+    <string name="clock_loc_notice_ok">Continuar</string>
+    <string name="clock_loc_notice_skip">Ahora no</string>
+    <string name="clock_loc_getting">Obteniendo tu ubicación…</string>
+    <string name="clock_loc_at_job">en el trabajo</string>
+    <string name="clock_loc_away">a %1$s pies</string>
+    <string name="clock_loc_none">sin ubicación</string>
+    <string name="clock_loc_no_point">trabajo sin punto en el mapa</string>
+    <string name="clock_loc_rough">lectura aproximada</string>
+    <string name="clock_loc_in">Entrada: %1$s</string>
+    <string name="clock_loc_out">Salida: %1$s</string>
+    <string name="clock_loc_map">Mapa</string>
+    <string name="set_clock_loc_title">Ubicación al marcar entrada y salida</string>
+    <string name="set_clock_loc_note">Registra dónde está el teléfono cuando alguien marca entrada y cuando marca salida: una lectura cada vez, nada entre medias. Horas por aprobar muestra “en el trabajo”, “a 820 pies” o “sin ubicación”.</string>
+    <string name="set_clock_loc_radius">Cuenta como en el trabajo dentro de (pies)</string>
+    <string name="set_clock_loc_owner_only">Solo el dueño o un gerente puede cambiar esto.</string>
     <string name="crew_sign_off_title">Aprobación del cliente</string>
     <string name="crew_sign_off_button">El cliente aprueba</string>
     <string name="crew_ask_change_plan">Pedir un cambio al plano</string>

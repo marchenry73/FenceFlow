@@ -93,6 +93,8 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
     val employees by viewModel.employees.collectAsState()
     val fixableEmployees by viewModel.fixableEmployees.collectAsState()
     val jobs by viewModel.jobs.collectAsState()
+    val placeProfile by app.settingsStore.profile.collectAsState(initial = com.fenceestimator.app.data.BusinessProfile())
+    val radiusFt = ClockLocation.radiusFt(placeProfile.clockLocationRadiusFt)
 
     // Nobody signs off the shift that pays them, whatever their role. A crew
     // lead approves their team; that is what makes them a lead. This is not
@@ -268,7 +270,10 @@ fun TimeApprovalScreen(onBack: () -> Unit) {
                     jobName = jobs.firstOrNull { it.id == entry.jobId }?.customerName.orEmpty(),
                     isOwn = ownShift(entry),
                     overlapsWith = overlaps?.get(entry.syncId)?.let(shiftLabel),
-                    onReview = { reviewing = entry }
+                    onReview = { reviewing = entry },
+                    siteLat = jobs.firstOrNull { it.id == entry.jobId }?.siteLat,
+                    siteLng = jobs.firstOrNull { it.id == entry.jobId }?.siteLon,
+                    radiusFt = radiusFt
                 )
             }
         }
@@ -565,7 +570,11 @@ private fun PendingShiftCard(
     isOwn: Boolean,
     /** The other shift of theirs at the same time, or null. */
     overlapsWith: String?,
-    onReview: () -> Unit
+    onReview: () -> Unit,
+    /** The job's map point and the company radius, for where it was clocked. */
+    siteLat: Double? = null,
+    siteLng: Double? = null,
+    radiusFt: Int = ClockLocation.DEFAULT_RADIUS_FT
 ) {
     val dayFormat = rememberDayText(DayText.SHORT)
     // A shift this long is nearly always a clock left running overnight, and
@@ -633,6 +642,7 @@ private fun PendingShiftCard(
                     } else "",
                 style = MaterialTheme.typography.bodyMedium
             )
+            ClockPlaceLines(entry, siteLat, siteLng, radiusFt)
             if (overlapsWith != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.padding(top = Space.xs)) {
                     Icon(

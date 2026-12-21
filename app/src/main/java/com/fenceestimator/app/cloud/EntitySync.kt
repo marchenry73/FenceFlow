@@ -1652,8 +1652,36 @@ data class CloudTimeEntry(
      */
     @SerialName("correction_seen_at") val correctionSeenAt: String? = null,
     @SerialName("correction_disputed_at") val correctionDisputedAt: String? = null,
-    @SerialName("dispute_note") val disputeNote: String = ""
+    @SerialName("dispute_note") val disputeNote: String = "",
+    /**
+     * Where the phone was at each punch (supabase_r122, location clock-in).
+     * Absent on a server without r122, on a shift nobody stamped, and on the
+     * crew view for a colleague's shift (r122 shows them only to the person
+     * and to APPROVE_TIME): all decode to null, which the merge keeps rather
+     * than blanks.
+     */
+    @SerialName("clock_in_lat") val clockInLat: Double? = null,
+    @SerialName("clock_in_lng") val clockInLng: Double? = null,
+    @SerialName("clock_in_accuracy_m") val clockInAccuracyM: Double? = null,
+    @SerialName("clock_in_distance_ft") val clockInDistanceFt: Int? = null,
+    @SerialName("clock_in_fix") val clockInFix: String? = null,
+    @SerialName("clock_out_lat") val clockOutLat: Double? = null,
+    @SerialName("clock_out_lng") val clockOutLng: Double? = null,
+    @SerialName("clock_out_accuracy_m") val clockOutAccuracyM: Double? = null,
+    @SerialName("clock_out_distance_ft") val clockOutDistanceFt: Int? = null,
+    @SerialName("clock_out_fix") val clockOutFix: String? = null
 )
+
+/**
+ * The location columns of time_entries (supabase_r122) exist in the cloud.
+ *
+ * FALSE until r122 is applied. One unknown key fails the whole insert, so
+ * while this is false the stamps are left out of the push AND no phone asks
+ * for a location at all (ClockLocation.shouldAsk): a stamp that cannot travel
+ * would be a promise to the crew line that the office sees it. Flip it in the
+ * same change that applies r122.
+ */
+internal const val CLOCK_LOCATION_COLUMNS_LIVE = false
 
 /**
  * What a phone sends for a shift the first time -- the insert-only pass of
@@ -1721,7 +1749,23 @@ data class CloudTimeEntryPush(
      */
     @SerialName("break_minutes") val breakMinutes: Int? = null,
     @SerialName("break_started_at") val breakStartedAt: String? = null,
-    @SerialName("break_ended_at") val breakEndedAt: String? = null
+    @SerialName("break_ended_at") val breakEndedAt: String? = null,
+    /**
+     * Where the phone was at each punch, set once like the clock itself.
+     * Null stays out of the body (explicitNulls = false), so a shift nobody
+     * stamped, and every shift while [CLOCK_LOCATION_COLUMNS_LIVE] is false,
+     * sends no location key at all.
+     */
+    @SerialName("clock_in_lat") val clockInLat: Double? = null,
+    @SerialName("clock_in_lng") val clockInLng: Double? = null,
+    @SerialName("clock_in_accuracy_m") val clockInAccuracyM: Double? = null,
+    @SerialName("clock_in_distance_ft") val clockInDistanceFt: Int? = null,
+    @SerialName("clock_in_fix") val clockInFix: String? = null,
+    @SerialName("clock_out_lat") val clockOutLat: Double? = null,
+    @SerialName("clock_out_lng") val clockOutLng: Double? = null,
+    @SerialName("clock_out_accuracy_m") val clockOutAccuracyM: Double? = null,
+    @SerialName("clock_out_distance_ft") val clockOutDistanceFt: Int? = null,
+    @SerialName("clock_out_fix") val clockOutFix: String? = null
 )
 
 /**
@@ -4065,7 +4109,7 @@ object EntitySync {
                         breakMinutes = row.breakMinutes,
                         breakStartedAt = CloudTime.parseMillis(row.breakStartedAt),
                         breakEndedAt = CloudTime.parseMillis(row.breakEndedAt)
-                    )
+                    ).withCloudLocation(row)
                 ) } ?: return@forEach
                 added++
             } else {
@@ -4164,7 +4208,7 @@ object EntitySync {
                         ?: existing.breakEndedAt,
                     // It came from the cloud, so the cloud has it.
                     uploadOwed = if (existing.uploadOwed == true) false else existing.uploadOwed
-                )
+                ).withCloudLocation(row)
                 if (merged != existing) {
                     if (skipIfOrphaned { repository.updateTimeEntryFromCloud(existing, merged) } == true) added++
                 }
@@ -5448,7 +5492,9 @@ internal fun TimeEntry.toInsertRow(
     // [sendsDecisionOnInsert]'s answer. False for a phone known to lack
     // APPROVE_TIME: the decision it holds came down from the cloud, and the
     // server refuses any insert that carries one from such a phone (F5).
-    withDecision: Boolean = true
+    withDecision: Boolean = true,
+    // [CLOCK_LOCATION_COLUMNS_LIVE]; a parameter so a test can see both sides.
+    locationColumnsLive: Boolean = CLOCK_LOCATION_COLUMNS_LIVE
 ): CloudTimeEntryPush = CloudTimeEntryPush(
     companyId = companyId, syncId = syncId, jobSyncId = jobSyncId,
     employeeSyncId = employeeSyncId ?: "",
@@ -5467,8 +5513,40 @@ internal fun TimeEntry.toInsertRow(
     // body (explicitNulls = false): "no break recorded", never a break of 0.
     breakMinutes = breakMinutes,
     breakStartedAt = breakStartedAt?.let { Instant.ofEpochMilli(it).toString() },
-    breakEndedAt = breakEndedAt?.let { Instant.ofEpochMilli(it).toString() }
+    breakEndedAt = breakEndedAt?.let { Instant.ofEpochMilli(it).toString() },
+    clockInLat = clockInLat.takeIf { locationColumnsLive },
+    clockInLng = clockInLng.takeIf { locationColumnsLive },
+    clockInAccuracyM = clockInAccuracyM.takeIf { locationColumnsLive },
+    clockInDistanceFt = clockInDistanceFt.takeIf { locationColumnsLive },
+    clockInFix = clockInFix.takeIf { locationColumnsLive },
+    clockOutLat = clockOutLat.takeIf { locationColumnsLive },
+    clockOutLng = clockOutLng.takeIf { locationColumnsLive },
+    clockOutAccuracyM = clockOutAccuracyM.takeIf { locationColumnsLive },
+    clockOutDistanceFt = clockOutDistanceFt.takeIf { locationColumnsLive },
+    clockOutFix = clockOutFix.takeIf { locationColumnsLive }
 )
+
+/**
+ * The punch locations a pulled shift carries, laid over this phone's copy.
+ * Per punch, and kept rather than blanked when the cloud says nothing: a
+ * server without r122, a crew view hiding a colleague's place, and a pull
+ * landing before this phone's own insert all read as null, and none of them
+ * is "the stamp was taken back" (r122 makes the columns write-once).
+ */
+internal fun TimeEntry.withCloudLocation(row: CloudTimeEntry): TimeEntry {
+    var out = this
+    if (row.clockInFix != null) out = out.copy(
+        clockInLat = row.clockInLat, clockInLng = row.clockInLng,
+        clockInAccuracyM = row.clockInAccuracyM, clockInDistanceFt = row.clockInDistanceFt,
+        clockInFix = row.clockInFix
+    )
+    if (row.clockOutFix != null) out = out.copy(
+        clockOutLat = row.clockOutLat, clockOutLng = row.clockOutLng,
+        clockOutAccuracyM = row.clockOutAccuracyM, clockOutDistanceFt = row.clockOutDistanceFt,
+        clockOutFix = row.clockOutFix
+    )
+    return out
+}
 
 /**
  * Removes local rows that another device deleted.
