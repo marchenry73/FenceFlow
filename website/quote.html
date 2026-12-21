@@ -607,7 +607,7 @@ const L = {
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Enter the last 4 digits of your phone number.',
     phoneLast4Wrong: 'Those digits don’t match what we have on file. Check the number and try again — this isn’t a system error.',
-    phoneLast4Locked: 'Too many attempts. Please wait a few minutes and try again.',
+    phoneLast4Locked: 'Too many attempts. This is locked for a while: 15 minutes at first, longer after more wrong answers. Try again later, or call your contractor.',
     reapprovalNotice: 'We updated your drawing on %s. Please review it and approve again.',
     reapprovalNoticeRun: 'We updated your drawing on %s — the %s line changed. Please review it and approve again.',
     approveBlocked: 'We can’t take an approval on this quote right now — the price shown here doesn’t match what was agreed. Your contractor has been told and will be in touch. Nothing you had already agreed to has changed.',
@@ -817,7 +817,7 @@ const L = {
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Escriba los últimos 4 dígitos de su teléfono.',
     phoneLast4Wrong: 'Esos dígitos no coinciden con lo que tenemos registrado. Revise el número e inténtelo de nuevo — esto no es un error del sistema.',
-    phoneLast4Locked: 'Demasiados intentos. Espere unos minutos e inténtelo de nuevo.',
+    phoneLast4Locked: 'Demasiados intentos. Esto queda bloqueado un tiempo: 15 minutos al principio, más después de otras respuestas incorrectas. Inténtelo más tarde o llame a su contratista.',
     reapprovalNotice: 'Actualizamos su plano el %s. Revíselo y apruébelo de nuevo.',
     reapprovalNoticeRun: 'Actualizamos su plano el %s — cambió el tramo %s. Revíselo y apruébelo de nuevo.',
     approveBlocked: 'Ahora mismo no podemos registrar una aprobación en este presupuesto: el precio que aparece aquí no coincide con lo acordado. Su contratista ya está avisado y se pondrá en contacto. Nada de lo que usted ya había aceptado ha cambiado.',
@@ -1010,7 +1010,7 @@ const L = {
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Saisissez les 4 derniers chiffres de votre téléphone.',
     phoneLast4Wrong: 'Ces chiffres ne correspondent pas à ce que nous avons enregistré. Vérifiez le numéro et réessayez — ce n’est pas une erreur du système.',
-    phoneLast4Locked: 'Trop de tentatives. Merci de patienter quelques minutes puis de réessayer.',
+    phoneLast4Locked: 'Trop de tentatives. C’est bloqué pour un moment : 15 minutes au début, plus longtemps après d’autres réponses fausses. Réessayez plus tard ou appelez votre entreprise.',
     reapprovalNotice: 'Nous avons mis à jour votre plan le %s. Veuillez le vérifier et l\'approuver à nouveau.',
     reapprovalNoticeRun: 'Nous avons mis à jour votre plan le %s — le tronçon %s a changé. Veuillez le vérifier et l\'approuver à nouveau.',
     approveBlocked: 'Nous ne pouvons pas enregistrer de validation sur ce devis pour le moment : le prix affiché ici ne correspond pas à ce qui a été convenu. Votre entreprise a été prévenue et vous contactera. Rien de ce que vous aviez déjà accepté n’a changé.',
@@ -1472,7 +1472,11 @@ function agreementLines(q){
   const out=[['agreeWork', money(total)]];
   const deposit=Number(q.deposit)||0;
   if(deposit>0.005){
-    out.push(['agreeDeposit', money(deposit)]);
+    // What is still asked of the deposit (render()'s own reading): on a new
+    // yes after a change she may have paid it already, and the totals above
+    // say so. "A deposit of $1,000, asked once you approve" was then untrue.
+    const due=(q.depositDue!=null)?Number(q.depositDue):deposit;
+    if(due>0.005) out.push(['agreeDeposit', money(due)]);
     if(total-deposit>0.005) out.push(['agreeRest', money(total-deposit)]);
   }
   if(validUntilText(q)) out.push(['agreeUntil', validUntilText(q)]);
@@ -1597,7 +1601,10 @@ function progressSteps(q, now){
     // nextStepsKey's own reading: under a cent is paid.
     const due=(q.depositDue!=null)?Number(q.depositDue):Number(q.deposit);
     owed=!finished && due>0.005;
-    steps.push({key:'stepDeposit', state:owed?'now':'done'});
+    // Finished with the deposit never paid: no deposit mark at all. "Deposit
+    // paid" with a tick beside a pay button asking for the whole balance
+    // was untrue; the balance line and the button say what is owed.
+    if(!(finished && due>0.005)) steps.push({key:'stepDeposit', state:owed?'now':'done'});
   }
   steps.push({key:'stepScheduled', state:(finished||booked)?'done':owed?'todo':'now', date:booked?q.scheduledDate:null});
   steps.push({key:'stepBuilding', state:finished?'done':(booked && start<=now)?'now':'todo'});
@@ -1931,7 +1938,10 @@ function render(){
     $('approveBlockedText').textContent= expired ? expiredText()
       // Another option of this quote was approved (Good / Better / Best);
       // renderOptions puts a link to it at the top of the quote.
-      : q.approvalBlocked==='option_chosen' ? tr('optionChosen', (q.optionChosen && q.optionChosen.label) || '')
+      // An option with no name (the default) gets the sentence without one,
+      // not a pair of empty quotation marks.
+      : q.approvalBlocked==='option_chosen'
+        ? ((q.optionChosen && String(q.optionChosen.label||'').trim()) ? tr('optionChosen', q.optionChosen.label) : tr('optionChosenNow'))
       : tr(q.approvalBlocked==='quote_not_ready' ? 'approveNotReady' : 'approveBlocked');
     // And take the ways-to-pay panel back down. renderHowToPay above has
     // already drawn it from the balance, which is the right rule everywhere
@@ -2523,6 +2533,10 @@ function markApproved(name){
     quote.company.name||tr('yourContractor'));
   $('nextSteps').textContent=tr(nextStepsKey(quote));
   renderProgress();
+  // She chose: "Choose your option" and the links to the others come down
+  // (quote-view sends none for an approved option, so a reload agrees).
+  delete quote.options;
+  if(typeof renderOptions==='function') renderOptions();
   // An approved quote no longer expires, here or in the copy she keeps.
   const until=document.querySelector('#totals [data-valid-until]');
   if(until) until.remove();
@@ -2937,6 +2951,10 @@ async function doApprove(thenPay){
     if(r.status===409 && j.code==='quote_changed') throw new Error(tr('quoteChanged'));
     if(j.code==='job_cancelled') throw new Error(cancelledText());
     if(j.code==='quote_expired') throw new Error(expiredText());
+    // Another option was approved since this page was opened (another tab,
+    // another person). Open the quote again (as a signed change order does):
+    // the approve box and the cards go, and the page says which was chosen.
+    if(j.code==='option_chosen'){ location.reload(); return; }
     // She asked to cancel since this page was opened, perhaps on another phone.
     // The approve box goes, and the line under it says why.
     if(j.code==='cancel_requested'){

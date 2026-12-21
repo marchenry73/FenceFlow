@@ -13,6 +13,11 @@ import android.os.CancellationSignal
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.fenceestimator.app.cloud.CLOCK_LOCATION_COLUMNS_LIVE
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -29,9 +34,6 @@ object PhoneLocation {
 
     /** How long a punch waits for a fresh reading before it saves without one. */
     private const val WAIT_MS = 10_000L
-
-    /** A last-known reading this recent stands in when no fresh one comes. */
-    private const val RECENT_MS = 2 * 60_000L
 
     val PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
 
@@ -58,27 +60,62 @@ object PhoneLocation {
         if (!ClockLocation.shouldAsk(companyRecords, CLOCK_LOCATION_COLUMNS_LIVE)) return null
         val at = System.currentTimeMillis()
         if (!granted(context)) return ClockLocation.Punch(at, null, refused = true)
-        val fix = runCatching {
-            withTimeoutOrNull(WAIT_MS) { fresh(context) } ?: lastKnown(context, at)
-        }.getOrNull()
+        // Each on its own: a fresh reading that throws must not take the
+        // last-known one with it.
+        val fix = quietly { fresh(context) } ?: quietly { lastKnown(context, at) }
         return ClockLocation.Punch(at, fix, refused = false)
+    }
+
+    /** Null for any failure but a cancellation, which stays one. */
+    private inline fun <T> quietly(read: () -> T?): T? = try {
+        read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
     }
 
     private fun manager(context: Context): LocationManager? =
         context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
-    private fun provider(lm: LocationManager): String? = listOf(
-        LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER
-    ).firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+    private fun precise(context: Context): Boolean = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.ACCESS_FINE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+
+    private fun providers(context: Context, lm: LocationManager): List<String> {
+        val on = { p: String -> runCatching { lm.isProviderEnabled(p) }.getOrDefault(false) }
+        return ClockLocation.providersToAsk(
+            precise(context), on(LocationManager.GPS_PROVIDER), on(LocationManager.NETWORK_PROVIDER)
+        )
+    }
 
     private fun Location.toFix() = ClockLocation.Fix(
         latitude, longitude, if (hasAccuracy()) accuracy.toDouble() else null
     )
 
-    @SuppressLint("MissingPermission") // granted() is checked by the only caller
+    /**
+     * Every provider this phone may ask ([ClockLocation.providersToAsk]), at
+     * once: the first reading sure enough ends the wait, else the surest one
+     * that came within it.
+     */
     private suspend fun fresh(context: Context): ClockLocation.Fix? {
         val lm = manager(context) ?: return null
-        val provider = provider(lm) ?: return null
+        var best: ClockLocation.Fix? = null
+        withTimeoutOrNull(WAIT_MS) {
+            providers(context, lm)
+                .map { p -> flow { emit(quietly { one(context, lm, p) }) } }
+                .merge()
+                .filterNotNull()
+                .firstOrNull { fix ->
+                    best = ClockLocation.better(best, fix)
+                    ClockLocation.goodEnough(fix)
+                }
+        }
+        return best
+    }
+
+    @SuppressLint("MissingPermission") // granted() is checked by the only caller
+    private suspend fun one(context: Context, lm: LocationManager, provider: String): ClockLocation.Fix? {
         return suspendCancellableCoroutine { cont ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val cancel = CancellationSignal()
@@ -105,11 +142,11 @@ object PhoneLocation {
     }
 
     @SuppressLint("MissingPermission")
-    private fun lastKnown(context: Context, now: Long): ClockLocation.Fix? {
+    private fun lastKnown(context: Context, tappedAt: Long): ClockLocation.Fix? {
         val lm = manager(context) ?: return null
         return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-            .filter { now - it.time in 0..RECENT_MS }
+            .filter { ClockLocation.recentEnough(it.time, tappedAt) }
             .maxByOrNull { it.time }
             ?.toFix()
     }

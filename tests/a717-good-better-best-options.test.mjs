@@ -193,6 +193,60 @@ test("approving an option while none is chosen works as before, and writes only 
     JSON.stringify(jobWrites));
 });
 
+// ---- review, 21 Dec 08:00: which options may be shown, and which one counts as chosen ----
+
+test("an option the office has not sent yet is not shown on the customer's open quote", async () => {
+  // Every job has a quote_token from the moment it is made, so a copy still
+  // being priced (DRAFT) used to appear with a working link she could approve.
+  const draft = await world(family({ 2: { status: "DRAFT" } })).view(1);
+  assert.equal(draft.body.options, undefined, "a priced draft is not an offer");
+  // Marked sent by the office while its status is still DRAFT: offered.
+  const stamped = await world(family({ 2: { status: "DRAFT", quote_sent_at: "2026-12-20T12:00:00Z" } })).view(1);
+  assert.deepEqual(stamped.body.options.map((o) => o.label), ["Good", "Better"]);
+  // A declined or a finished option is not offered either.
+  for (const status of ["DECLINED", "COMPLETED"]) {
+    assert.equal((await world(family({ 2: { status } })).view(1)).body.options, undefined, status);
+  }
+  // The page she opened is always among them, sent stamp or not (she holds its link).
+  const mineDraft = await world(family({ 1: { status: "DRAFT" } })).view(1);
+  assert.deepEqual(mineDraft.body.options.map((o) => o.label), ["Good", "Better"]);
+});
+
+test("an option is linked only when it asks for the same phone digits as this page", async () => {
+  // The phone check is per job: a link to an option with no phone would let
+  // whoever holds this link approve there without the digits this one asks for.
+  const mixed = await world(family({ 1: { phone: "555-010-4567" } })).view(1);
+  assert.equal(mixed.body.options, undefined, "phone here, none there");
+  const differs = await world(family({ 1: { phone: "555-010-4567" }, 2: { phone: "555-010-9999" } })).view(1);
+  assert.equal(differs.body.options, undefined, "another number");
+  const same = await world(family({ 1: { phone: "555-010-4567" }, 2: { phone: "(555) 010-4567 ext 12" } })).view(1);
+  assert.deepEqual(same.body.options.map((o) => o.label), ["Good", "Better"]);
+});
+
+test("an approval later marked Declined no longer holds the other options shut", async () => {
+  const w = world(family({ 2: { quote_approved_at: "2026-12-20T12:00:00Z", quote_approved_name: "Pat TESTONLY", status: "DECLINED" } }));
+  const other = await w.view(1);
+  assert.equal(other.body.approvalBlocked ?? null, null);
+  assert.equal(other.body.optionChosen, undefined);
+  const ok = await w.approve(1, 5000);
+  assert.equal(ok.status, 200);
+  assert.ok(w.t.jobs[0].quote_approved_at);
+});
+
+test("an approval withdrawn for a change (waiting for her new yes) still counts as the chosen option", async () => {
+  // reapproval_required_at is set when the office's change clears quote_approved_at;
+  // that job may hold her deposit, so the choice must not reopen under it.
+  const w = world(family({ 2: { reapproval_required_at: "2026-12-20T12:00:00Z", reapproval_reason: "layout changed", status: "ACCEPTED" } }));
+  const other = await w.view(1);
+  assert.equal(other.body.approvalBlocked, "option_chosen");
+  assert.deepEqual(other.body.optionChosen, { label: "Better", token: tok(2) });
+  assert.equal((await w.approve(1, 5000)).body.code, "option_chosen");
+  // Its own page is not blocked by itself and shows no cards.
+  const own = await w.view(2);
+  assert.notEqual(own.body.approvalBlocked, "option_chosen");
+  assert.equal(own.body.options, undefined);
+});
+
 test("the SQL file is marked NOT APPLIED and adds the two columns, nothing dropped", () => {
   assert.match(SQL, /NOT APPLIED/);
   assert.match(SQL, /add column if not exists option_group\s+uuid/);

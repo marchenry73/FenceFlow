@@ -4348,6 +4348,21 @@
         </label>
         <div class="msg" id="crewViewMsg"></div>
       </div>
+      <!-- Location at clock in and out (js/lib/clock-setting.mjs). The phone's
+           Settings, Crew view, holds the same switch. Hidden until SQL r122
+           answers: before it no phone can record a place. Owner and manager
+           change it; anyone else who reaches Settings sees it greyed. -->
+      <div class="panel" data-set="look" id="clockLocPanel" style="display:none">
+        <h2 data-t="cls_title">Location at clock in and out</h2>
+        <p class="set-note" data-t="cls_note">One reading of where the phone is when a crew member clocks in, and one when they clock out. Nothing in between, never in the background. Time and Hours To Approve then say “at the job” or how far away. Crew are told before their first clock in, and someone who says no still gets their hours.</p>
+        <label class="set-switch">
+          <input type="checkbox" id="clockLocOn" disabled>
+          <span><strong data-t="cls_on">Record location at clock in and out</strong><br><span class="sub" data-t="cls_only">Only the owner or a manager can change this.</span></span>
+        </label>
+        <div style="max-width:260px"><label data-t="cls_radius" for="clockLocRadius">Counts as “at the job” within (feet)</label>
+          <input id="clockLocRadius" type="number" inputmode="numeric" min="100" max="5280" step="1" disabled></div>
+        <div class="msg" id="clockLocMsg" role="status"></div>
+      </div>
       <div class="panel" data-set="brand" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="margin:0" data-t="setupAgainHead">Business setup</h2>
@@ -5029,7 +5044,7 @@
       <div id="j_option_row" style="display:none;margin-top:6px">
         <label data-t="optionLabelLabel" for="j_option_label">Option name on the quote</label>
         <input id="j_option_label" maxlength="40" data-t="optionLabelPh" placeholder="Good, Better, Best, 6 ft vinyl…">
-        <span style="font-size:12px;color:var(--muted)" data-t="optionLabelNote">The customer sees this job and its other options side by side on the quote page, each with its own price, and approves one. Empty: “Option 1”, “Option 2”.</span>
+        <span style="font-size:12px;color:var(--muted)" data-t="optionLabelNote">The customer sees this job and its other options side by side on the quote page, each with its own price, and approves one. An option shows there once its own quote has been sent, and only with the same phone number as this one. Empty: “Option 1”, “Option 2”.</span>
       </div>
       <div class="msg" id="optionMsg" role="status"></div>
       <div class="row2">
@@ -6251,6 +6266,7 @@ import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/chang
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
+import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -14291,12 +14307,16 @@ async function refreshJobOptions(job){
   $('optionMsg').className = 'msg'; $('optionMsg').textContent = '';
   if (!job || !canEdit()) return;
   const state = await readJobOption(db, job.id);
-  if (openJob !== job) return;
+  // By id, not by object: a reload of the page's data re-shows the same job
+  // as a new object, and its answer is still this sheet's.
+  if (!openJob || openJob.id !== job.id) return;
   jobOptionState = state;
   if (!state.live) return;
   $('j_option').style.display = '';
   $('j_option_row').style.display = state.group ? '' : 'none';
-  $('j_option_label').value = state.label;
+  // Not over a name being typed: the read can land after the first keys.
+  const typingName = typeof document !== 'undefined' && document.activeElement === $('j_option_label');
+  if (!typingName) $('j_option_label').value = state.label;
 }
 
 /* A copy of this job through the wizard, in this job's group (made first if
@@ -14314,7 +14334,7 @@ async function saveJobOptionLabel(){
   const job = openJob;
   if (!job || !canEdit() || !jobOptionState || !jobOptionState.group) return;
   const got = await saveOptionLabel(db, job.id, $('j_option_label').value);
-  if (openJob !== job) return;
+  if (!openJob || openJob.id !== job.id) return;
   if (got.error) return msg('optionMsg', tr('optionLabelFailed', plainError(got.error.message || '') || tr('errNetwork')), 'err');
   $('j_option_label').value = got.label;
   jobOptionState = { ...jobOptionState, label: got.label };
@@ -16429,7 +16449,17 @@ async function loadClockPlaceRadius(){
   if (clockPlaceRadiusRead) return;
   clockPlaceRadiusRead = true;
   const row = await companySettingsRow();
-  clockPlaceRadiusFt = clockRadiusFt(settingOr(row, 'clock_location_radius_ft', null));
+  let stored = settingOr(row, 'clock_location_radius_ft', null);
+  // A login that may not read company_settings (no SEE_MONEY) got 500 ft here
+  // while the phone, which hears the radius through crew_settings(), judged
+  // the same punch by the company's own. Ask the door the phones use.
+  if (stored === null || stored === undefined) {
+    try {
+      const crew = await db.rpc('crew_settings');
+      if (!crew.error && crew.data) stored = crew.data.clock_location_radius_ft ?? null;
+    } catch (e) { /* the default stands */ }
+  }
+  clockPlaceRadiusFt = clockRadiusFt(stored);
 }
 
 async function renderTime(){
@@ -28987,16 +29017,23 @@ function wizStepWhoHtml(){
   // Empty on purpose: a copy is mostly for somebody else, and a quote that
   // opens with the last customer's email on it goes to the last customer.
   const from = wiz.copyOf && !wiz.job ? wiz.copyOf : null;
+  // Except for another OPTION of the same quote (Good / Better / Best): that
+  // one is for this customer by definition, and the quote page links the
+  // group's quotes to each other, so an option typed for somebody else would
+  // show that person's name, address and price to this one. Filled in; the
+  // office can still change a box.
+  const same = from && wiz.optionGroup ? from : null;
+  const who = k => j[k] || (same && same[k]) || '';
   return `
     <div class="panel">
       ${from ? `<div class="msg info">${esc(tr('copyJobWho', from.customer_name || tr('jobUntitled')))}</div>
       <button class="btn btn-sm btn-grey" id="wz_copy_same" type="button" style="margin:0 0 10px">${esc(tr('copyJobSame'))}</button>` : ''}
-      <label for="wz_customer_name">${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(j.customer_name||'')}">
+      <label for="wz_customer_name">${esc(tr('jobLabelCustomerName'))} *</label><input id="wz_customer_name" value="${esc(who('customer_name'))}">
       <div class="wiz-row2">
-        <div><label for="wz_phone">${esc(tr('jobLabelPhone'))}</label><input id="wz_phone" value="${esc(j.phone||'')}"></div>
-        <div><label for="wz_email">${esc(tr('jobLabelEmail'))}</label><input id="wz_email" value="${esc(j.email||'')}"></div>
+        <div><label for="wz_phone">${esc(tr('jobLabelPhone'))}</label><input id="wz_phone" value="${esc(who('phone'))}"></div>
+        <div><label for="wz_email">${esc(tr('jobLabelEmail'))}</label><input id="wz_email" value="${esc(who('email'))}"></div>
       </div>
-      <label for="wz_address">${esc(tr('jobLabelAddress'))}</label><input id="wz_address" placeholder="${esc(tr('jobAddressPh'))}" value="${esc(j.address||'')}">
+      <label for="wz_address">${esc(tr('jobLabelAddress'))}</label><input id="wz_address" placeholder="${esc(tr('jobAddressPh'))}" value="${esc(who('address'))}">
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-grey" id="wz_addr_verify" type="button">${esc(tr('jobVerifyAddrBtn'))}</button>
         <span class="sub" id="wz_addr_result"></span>
@@ -34170,11 +34207,20 @@ async function saveSettings(){
      Saved. Skipping it keeps the screen and the phone telling the same story.
      Declared here rather than beside SET_NUM -- see the note there. */
   const SET_BLANK_KEEPS=['s_tools_list'];
+  /* The quote page's trust figures: a box EMPTIED here is taken off the
+     quote. Skipped like any blank numeric, the stored year, warranty or
+     "Licensed and insured" stayed on every customer's quote while this page
+     said Saved and showed an empty box. 0 is the stored "not shown"
+     (quote-view trustFrom drops it). Only a box this page loaded with a
+     value: one that was blank all along is still left out. */
+  const SET_BLANK_HIDES=['s_since_year','s_warranty_years','s_insured'];
+  const emptiedHere = el => SET_BLANK_HIDES.includes(el) && typeof SET_CLEAN !== 'undefined' && !!SET_CLEAN
+    && String(SET_CLEAN[el] ?? '').trim() !== '';
   Object.entries(SET).forEach(([el,key])=>{
     if(!typedHere(el)) return;
     const raw=$(el)?.value??'';
     if(SET_NUM.includes(el)){
-      if(String(raw).trim()==='') return;
+      if(String(raw).trim()===''){ if(emptiedHere(el)) payload[key]=0; return; }
       payload[key]=num(raw);
     } else {
       // See SET_BLANK_KEEPS: a blank here is "unchanged", not "empty".
@@ -35054,6 +35100,55 @@ async function saveCrewView(id){
   if ($(id).disabled) return;
   if (why || $(id).checked !== want) return msg('crewViewMsg', tr('cvs_save_failed', why), 'err');
   msg('crewViewMsg', tr('cvs_saved'), 'ok');
+}
+
+/* ---------- location at clock in and out: the office's switch ----------
+   js/lib/clock-setting.mjs. The crew-view rule above: shut until what is
+   stored has been read, and "Saved" only about what was read back. The panel
+   itself shows only once r122's columns answer (asked once per page). */
+let clockLocLive = null;
+async function loadClockLocation(){
+  const panel = $('clockLocPanel');
+  if (!panel) return;
+  if (clockLocLive === null) clockLocLive = await clockLocationLive(db);
+  panel.style.display = clockLocLive ? '' : 'none';
+  if (!clockLocLive) return;
+  const on = $('clockLocOn'), radius = $('clockLocRadius');
+  on.disabled = true; radius.disabled = true;
+  let now;
+  try { now = await readClockLocation(db, profile.company_id); }
+  catch (e) {
+    console.error('loadClockLocation failed:', e);
+    return msg('clockLocMsg', tr('cls_load_failed'), 'err');
+  }
+  on.checked = now.on;
+  // Not over a radius being typed.
+  if (document.activeElement !== radius) radius.value = String(now.radiusFt);
+  radius.dataset.stored = String(now.radiusFt);
+  const may = mayChangeClockLocation(profile && profile.role);
+  on.disabled = !may; radius.disabled = !may;
+  $('clockLocMsg').className = 'msg';
+}
+async function saveClockLocation(what){
+  if (!mayChangeClockLocation(profile && profile.role)) return;
+  const on = $('clockLocOn'), radius = $('clockLocRadius');
+  let patch;
+  if (what === 'radius') {
+    const ft = radiusTyped(radius.value);
+    if (ft === null) return msg('clockLocMsg', tr('cls_radius_bad'), 'err');
+    if (String(ft) === radius.dataset.stored) return;
+    patch = { radiusFt: ft };
+  } else {
+    patch = { on: on.checked };
+  }
+  on.disabled = true; radius.disabled = true;
+  const why = await writeClockLocation(db, patch);
+  // Read back whatever happened, so the boxes show what is stored.
+  await loadClockLocation();
+  if (on.disabled) return;
+  const kept = what === 'radius' ? radius.dataset.stored === String(patch.radiusFt) : on.checked === patch.on;
+  if (why || !kept) return msg('clockLocMsg', tr('cls_save_failed', plainError(why) || tr('errNetwork')), 'err');
+  msg('clockLocMsg', tr('cls_saved'), 'ok');
 }
 
 async function loadPaymentMethods(){
@@ -38761,6 +38856,7 @@ function switchTab(name){
   // when what is stored cannot be read, and that must not depend on the
   // business-settings load beside it succeeding.
   if(name==='settings') loadCrewView().catch(e=>console.error('loadCrewView threw:', e));
+  if(name==='settings') loadClockLocation().catch(e=>console.error('loadClockLocation threw:', e));
   if(name==='settings') loadPaymentMethods().catch(e=>console.error('loadPaymentMethods threw:', e));
   if(name==='settings') loadJobPayments().catch(e=>console.error('loadJobPayments threw:', e));
   if(name==='settings') loadLeadRange().catch(e=>console.error('loadLeadRange threw:', e));
@@ -39328,6 +39424,8 @@ $('dkMintBtn').addEventListener('click', mintDeviceKey);
 // whole defect being fixed here.
 $('dkRequireKey')?.addEventListener('change', () => saveDeviceLock());
 Object.keys(CREW_VIEW).forEach(id => $(id)?.addEventListener('change', () => saveCrewView(id)));
+$('clockLocOn')?.addEventListener('change', () => saveClockLocation('on'));
+$('clockLocRadius')?.addEventListener('change', () => saveClockLocation('radius'));
 // Straight to the product-key panel. switchTab on its own lands at the top of
 // the Crew tab, where that panel is the fifth thing down -- which is the whole
 // reason the owner could not find it.

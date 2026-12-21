@@ -146,7 +146,17 @@ with (security_barrier = true) as
     case when public.is_my_shift(employee_sync_id) or public.has_permission('APPROVE_TIME') then clock_out_distance_ft end as clock_out_distance_ft,
     case when public.is_my_shift(employee_sync_id) or public.has_permission('APPROVE_TIME') then clock_out_fix end         as clock_out_fix
    FROM time_entries
-  WHERE company_id = current_company_id() AND NOT company_is_suspended();
+  WHERE company_id = current_company_id() AND NOT company_is_suspended()
+    -- THE ROW SCOPE OF supabase_crew_job_scope.sql PART 5 (LIVE since 6 Nov
+    -- 2026), written out as that file appends it. Without it this view handed
+    -- every crew phone every colleague's shift again, and that file's own
+    -- repair would not have put it back: it looks for the word is_my_shift,
+    -- which the ten CASEs above already contain. (Review, 21 Dec 2026.)
+    -- BEFORE RUNNING: compare with pg_get_viewdef('public.time_entries_crew')
+    -- on the live database; the WHERE here must hold everything that one does.
+    AND ((SELECT public.sees_all_jobs())
+      OR (SELECT coalesce(public.has_permission('APPROVE_TIME'), false))
+      OR public.is_my_shift(employee_sync_id));
 
 grant select on public.time_entries_crew to authenticated;
 
@@ -186,10 +196,13 @@ $function$;
 create or replace function public.guard_clock_location_settings()
 returns trigger language plpgsql set search_path to 'public' as $fn$
 declare
-    was jsonb := case when tg_op = 'UPDATE' then old.settings else '{}'::jsonb end;
+    was jsonb := '{}'::jsonb;
     now_on jsonb := new.settings -> 'clock_location_enabled';
     now_r  jsonb := new.settings -> 'clock_location_radius_ft';
 begin
+    -- OLD is read only where there is one: save_company_settings is an
+    -- INSERT ... ON CONFLICT, so the INSERT firing runs on every save.
+    if tg_op = 'UPDATE' then was := coalesce(old.settings, '{}'::jsonb); end if;
     if now_on is not null and jsonb_typeof(now_on) <> 'boolean' then
         raise exception 'clock_location_enabled must be true or false' using errcode = '22023';
     end if;
@@ -231,6 +244,9 @@ union all
 select 'the crew view kept its first 23 positions',
        (select column_name from cols where ordinal_position = 1) = 'id'
    and (select column_name from cols where ordinal_position = 23) = 'break_ended_at'
+union all
+select 'crew still read only their own shifts (the row scope is in the view)',
+       position('sees_all_jobs' in pg_get_viewdef('public.time_entries_crew'::regclass, true)) > 0
 union all
 select 'no money column reached the crew view',
        not exists (select 1 from cols where column_name in ('hourly_rate', 'pay_type', 'per_foot_rate'))

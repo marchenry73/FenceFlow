@@ -616,9 +616,10 @@ console.log("\n20. SEVENTEEN HEADINGS BECOME SIX QUESTIONS");
      how a panel added next month announces itself here, and it did exactly
      that: it went red the moment the data-export panel landed. Was 10; the
      eleventh is data-set="alerts", the "& Data" half of that tab's name. The
-     fourteenth is what the crew sees on a job (a641). */
+     fourteenth is what the crew sees on a job (a641). The fifteenth is
+     location at clock in and out (a721), tagged "look" beside it. */
   ok("20a every settings panel is tagged with the group it belongs to",
-     panels.length === 14 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
+     panels.length === 15 && panels.every(a => /\bdata-set="(brand|look|est|pay|mail|alerts)"/.test(a)),
      `${panels.filter(a => !/data-set=/.test(a)).length} untagged of ${panels.length}`);
   ok("20b all six groups exist and each has at least one panel",
      ["brand", "look", "est", "pay", "mail", "alerts"].every(g =>

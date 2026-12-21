@@ -261,4 +261,71 @@ class ClockLocationTest {
             ClockLocation.mapLink(siteLat, siteLng)
         )
     }
+
+    // ---- review, 21 Dec 08:00: a punch that said yes must not read "no location" ----
+
+    @Test
+    fun `GPS is asked only with the precise permission, and the network beside it`() {
+        // "Approximate" chosen at Android's prompt: asking GPS throws, so only the network.
+        assertEquals(listOf(ClockLocation.NETWORK), ClockLocation.providersToAsk(precise = false, gpsOn = true, networkOn = true))
+        assertEquals(emptyList<String>(), ClockLocation.providersToAsk(precise = false, gpsOn = true, networkOn = false))
+        // Precise: both at once (GPS has no sky in a garage or a truck).
+        assertEquals(
+            listOf(ClockLocation.GPS, ClockLocation.NETWORK),
+            ClockLocation.providersToAsk(precise = true, gpsOn = true, networkOn = true)
+        )
+        assertEquals(listOf(ClockLocation.NETWORK), ClockLocation.providersToAsk(precise = true, gpsOn = false, networkOn = true))
+        assertEquals(listOf(ClockLocation.GPS), ClockLocation.providersToAsk(precise = true, gpsOn = true, networkOn = false))
+        // The names are Android's own.
+        assertEquals("gps", ClockLocation.GPS)
+        assertEquals("network", ClockLocation.NETWORK)
+    }
+
+    @Test
+    fun `the surer reading is kept, and a sure one ends the wait`() {
+        val rough = ClockLocation.Fix(39.0, -82.0, 900.0)
+        val sure = ClockLocation.Fix(39.0, -82.0, 12.0)
+        val blind = ClockLocation.Fix(39.0, -82.0, null)
+        assertEquals(sure, ClockLocation.better(rough, sure))
+        assertEquals(sure, ClockLocation.better(sure, rough))
+        assertEquals(rough, ClockLocation.better(null, rough))
+        assertEquals(rough, ClockLocation.better(rough, null))
+        assertEquals(rough, ClockLocation.better(blind, rough))
+        assertEquals(null, ClockLocation.better(null, null))
+        assertTrue(ClockLocation.goodEnough(sure))
+        assertTrue(ClockLocation.goodEnough(ClockLocation.Fix(39.0, -82.0, 100.0)))
+        assertFalse(ClockLocation.goodEnough(rough))
+        assertFalse(ClockLocation.goodEnough(blind))
+    }
+
+    @Test
+    fun `a last-known reading stands in from two minutes before the tap, and any time since`() {
+        val tap = 1_800_000_000_000L
+        assertTrue(ClockLocation.recentEnough(tap - 119_000, tap))
+        assertTrue(ClockLocation.recentEnough(tap - ClockLocation.RECENT_MS, tap))
+        assertFalse(ClockLocation.recentEnough(tap - ClockLocation.RECENT_MS - 1, tap))
+        // One that arrived during the ten-second wait was thrown away as "from the future".
+        assertTrue(ClockLocation.recentEnough(tap + 8_000, tap))
+    }
+
+    @Test
+    fun `a punch is seen through when the screen is left during the wait for the place`() {
+        val vm = java.io.File("src/main/java/com/fenceestimator/app/ui/crew/CrewJobViewModel.kt").readText()
+        assertTrue(vm.contains("viewModelScope.launch { withContext(NonCancellable) { tap() } }"))
+        // Every tap that waits for the place goes through it.
+        val waits = Regex("""place\(\)\)""").findAll(vm).map { it.range.first }.toList()
+        assertEquals(5, waits.size)
+        for (at in waits) {
+            val before = vm.substring(0, at)
+            assertTrue(
+                "the place() at $at is started by punch { }, not by a bare launch",
+                before.lastIndexOf("punch {") > before.lastIndexOf("viewModelScope.launch")
+            )
+        }
+        assertFalse(vm.contains("viewModelScope.launch { repository.clockOut("))
+        assertFalse(vm.contains("viewModelScope.launch { repository.switchClock("))
+        // A fresh reading that throws does not take the last-known one with it.
+        val phone = java.io.File("src/main/java/com/fenceestimator/app/ui/crew/PhoneLocation.kt").readText()
+        assertTrue(phone.contains("quietly { fresh(context) } ?: quietly { lastKnown(context, at) }"))
+    }
 }

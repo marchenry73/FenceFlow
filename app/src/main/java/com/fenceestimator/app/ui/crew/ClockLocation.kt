@@ -88,6 +88,46 @@ object ClockLocation {
     fun beforePunch(asks: Boolean, granted: Boolean, askedBefore: Boolean): BeforePunch =
         if (asks && !granted && !askedBefore) BeforePunch.EXPLAIN_THEN_ASK else BeforePunch.PUNCH
 
+    /** Android's two providers, by the names LocationManager gives them. */
+    const val GPS = "gps"
+    const val NETWORK = "network"
+
+    /** A reading this sure (metres) is taken at once; a rougher one waits for a better. */
+    const val GOOD_ACCURACY_M = 100.0
+
+    /** A last-known reading this long before the tap may stand in for a fresh one. */
+    const val RECENT_MS = 2 * 60_000L
+
+    /**
+     * Which providers one punch asks, both at once. GPS only with the precise
+     * permission: somebody who answered Android's prompt with "Approximate"
+     * holds the coarse one alone, and asking GPS then throws, which read as
+     * "no location" on every punch of a person who had said yes. The network
+     * is asked beside GPS, not instead of it: indoors or in the truck GPS has
+     * no sky and the whole wait ended in "no location".
+     */
+    fun providersToAsk(precise: Boolean, gpsOn: Boolean, networkOn: Boolean): List<String> =
+        listOfNotNull(GPS.takeIf { precise && gpsOn }, NETWORK.takeIf { networkOn })
+
+    /** The surer of two readings (the smaller accuracy; one without a figure loses). */
+    fun better(a: Fix?, b: Fix?): Fix? = when {
+        a == null -> b
+        b == null -> a
+        (b.accuracyM ?: Double.MAX_VALUE) < (a.accuracyM ?: Double.MAX_VALUE) -> b
+        else -> a
+    }
+
+    /** Sure enough to stop waiting for another provider. */
+    fun goodEnough(fix: Fix): Boolean = fix.accuracyM != null && fix.accuracyM <= GOOD_ACCURACY_M
+
+    /**
+     * May a last-known reading taken at [fixTime] stand in for a punch tapped
+     * at [tappedAt]? Up to [RECENT_MS] before the tap, or any time since it:
+     * one that arrived during the wait is the freshest there is (it used to
+     * be thrown away as "from the future").
+     */
+    fun recentEnough(fixTime: Long, tappedAt: Long): Boolean = fixTime >= tappedAt - RECENT_MS
+
     /** The radius to judge by: the company's, held to the allowed range. */
     fun radiusFt(companyRadius: Int?): Int =
         companyRadius?.coerceIn(MIN_RADIUS_FT, MAX_RADIUS_FT) ?: DEFAULT_RADIUS_FT

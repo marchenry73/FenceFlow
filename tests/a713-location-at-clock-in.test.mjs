@@ -144,6 +144,29 @@ test('r122: the columns, write-once, the private crew view, the two keys, owner 
   }
 });
 
+// Review, 21 Dec 08:00. The live view ends in the row scope that
+// supabase_crew_job_scope.sql part 5 appends (crew pull only their own
+// shifts). r122 rebuilt the view without it, and that file's repair looks for
+// the word is_my_shift, which r122's CASEs contain: applied as written, every
+// crew phone would have read every colleague's shifts again, for good.
+test('r122 keeps "crew pull only their own shifts": the rebuilt view ends in the live row scope', () => {
+  const sql = read('supabase_r122_clock_in_location.sql');
+  const scope = read('supabase_crew_job_scope.sql');
+  const where = sql.slice(sql.indexOf('FROM time_entries\n'), sql.indexOf('grant select on public.time_entries_crew'))
+    .replace(/--[^\n]*\n/g, '').replace(/\s+/g, ' ');
+  assert.match(where, /WHERE company_id = current_company_id\(\) AND NOT company_is_suspended\(\) AND \(\(SELECT public\.sees_all_jobs\(\)\) OR \(SELECT coalesce\(public\.has_permission\('APPROVE_TIME'\), false\)\) OR public\.is_my_shift\(employee_sync_id\)\);/);
+  // The same three doors, word for word, as the file that put them on the live view.
+  for (const door of ["(SELECT public.sees_all_jobs())", "(SELECT coalesce(public.has_permission(''APPROVE_TIME''), false))",
+    'public.is_my_shift(employee_sync_id))']) {
+    assert.ok(scope.includes(door), door);
+  }
+  assert.match(sql, /position\('sees_all_jobs' in pg_get_viewdef\('public\.time_entries_crew'::regclass, true\)\) > 0/,
+    'and the file checks it after running');
+  // The settings guard reads OLD only on an UPDATE (save_company_settings inserts on every save).
+  assert.match(sql, /if tg_op = 'UPDATE' then was := coalesce\(old\.settings, '\{\}'::jsonb\); end if;/);
+  assert.doesNotMatch(sql, /was jsonb := case when/);
+});
+
 test('the phone: database 64, the flag off until r122, nothing sent or asked while off', () => {
   const db = read('app/src/main/java/com/fenceestimator/app/data/AppDatabase.kt');
   assert.match(db, /version = 64,/);

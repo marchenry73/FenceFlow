@@ -16,6 +16,7 @@ import com.fenceestimator.app.data.PhotoKind
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -167,7 +169,7 @@ class CrewJobViewModel(
         // Never a permission: a real, signed-in crew member is never
         // guestDemo, so nothing here narrows what crew can already do.
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch {
+        punch {
             val result = ClockInIdentity.resolve(
                 employees = employees.value,
                 assignedEmployeeId = job.value?.assignedEmployeeId,
@@ -184,6 +186,16 @@ class CrewJobViewModel(
     }
 
     /**
+     * A tap on the clock, seen through even when the screen is left meanwhile.
+     * Reading the place can take ten seconds ([PhoneLocation]); cancelled with
+     * the screen during that wait, a Clock Out was never written and the shift
+     * ran on. [ClockInGate] already keeps its own part of a Clock In this way.
+     */
+    private fun punch(tap: suspend () -> Unit) {
+        viewModelScope.launch { withContext(NonCancellable) { tap() } }
+    }
+
+    /**
      * The Home "Today" card's Clock in (CrewToday), followed once this screen
      * opens. Read from the database itself, not from [employees] and
      * [timeEntries], which start empty: decided on that first frame, the
@@ -192,9 +204,9 @@ class CrewJobViewModel(
      */
     fun clockInOnArrival() {
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch {
+        punch {
             val staff = repository.observeEmployees().first()
-            val current = repository.observeJob(jobId).first() ?: return@launch
+            val current = repository.observeJob(jobId).first() ?: return@punch
             val entries = repository.observeTimeEntries(jobId).first()
             val profileId = SupabaseModule.currentUserId()
             val email = session.state.value.email
@@ -222,8 +234,8 @@ class CrewJobViewModel(
     fun clockInFor(employeeId: Long) {
         val now = session.state.value
         if (now.isGuestDemo || !now.canApproveTime) return
-        viewModelScope.launch {
-            val person = employees.value.firstOrNull { it.id == employeeId } ?: return@launch
+        punch {
+            val person = employees.value.firstOrNull { it.id == employeeId } ?: return@punch
             startOrAsk(person.id, person.hourlyRate, place = place())
         }
     }
@@ -314,7 +326,7 @@ class CrewJobViewModel(
     fun endOtherAndStart() {
         val asked = clockInGate.answered() ?: return
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate, place()) }
+        punch { repository.switchClock(jobId, asked.employeeId, asked.hourlyRate, place()) }
     }
 
     /** The answer "leave it": the other clock keeps running and none starts here. */
@@ -325,7 +337,7 @@ class CrewJobViewModel(
     /** Ends shift [entryId] -- the one shown beside the button, never "whichever runs on this job". */
     fun clockOut(entryId: Long) {
         if (session.state.value.isGuestDemo) return
-        viewModelScope.launch { repository.clockOut(entryId, place()) }
+        punch { repository.clockOut(entryId, place()) }
     }
 
     /** Starts the unpaid break on the running shift [entryId]. */

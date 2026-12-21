@@ -802,6 +802,39 @@ async function pageFigures(admin: ReturnType<typeof createClient>, job: QuoteJob
 type QuoteOption = { label: string; total: number; current?: true; token?: string };
 type OptionsRead = { options: QuoteOption[] | null; chosen: { label: string; token: string } | null };
 const NO_OPTIONS: OptionsRead = { options: null, chosen: null };
+type OptionRow = QuoteJob & {
+  id: unknown; quote_token?: string | null; option_label?: string | null; quote_sent_at?: string | null;
+  status?: string | null; phone?: string | null;
+};
+
+/**
+ * This option is the one she said yes to: approved online or signed in person,
+ * and not declined since (the page treats an approval later marked Declined as
+ * dead -- declinedAfterYes -- so it must not hold the other options shut for
+ * good). An approval the office's change withdrew (reapproval_required_at,
+ * which clears quote_approved_at) still counts: that job may hold her deposit
+ * and is waiting for her new yes, so the choice does not reopen under it.
+ */
+function optionAgreed(r: OptionRow): boolean {
+  return !!(r.quote_approved_at || r.signed_at || r.reapproval_required_at) && r.status !== "DECLINED";
+}
+
+/**
+ * May `r` be shown, with its link, on the page of `mine`? Every job has a
+ * quote_token from the moment it is made, so without this a copy the office
+ * was still pricing showed on the customer's open quote with a working link.
+ * Only a quote that was SENT: the status every way of sending sets, or the
+ * office's own stamp. Never a declined or finished one.
+ * And only with the same phone check as the page she is on: the check is per
+ * job, so a link to an option with no phone (or another one) would let whoever
+ * holds this link approve there without the digits this one asks for.
+ */
+function optionOffered(r: OptionRow, mine: OptionRow): boolean {
+  const sent = r.status === "SENT" || (r.status === "DRAFT" && !!r.quote_sent_at);
+  if (!sent) return false;
+  const a = phoneLast4s(r.phone).slice().sort().join(","), b = phoneLast4s(mine.phone).slice().sort().join(",");
+  return a === b;
+}
 
 /**
  * GOOD / BETTER / BEST (plan item A4, supabase_r123_quote_options.sql).
@@ -826,21 +859,22 @@ async function readOptions(admin: ReturnType<typeof createClient>, job: { id: un
     const group = (me as { option_group?: string | null } | null)?.option_group;
     if (error || !group) return NO_OPTIONS;
     const { data: rows, error: groupError } = await admin.from("jobs")
-      .select(`${JOB_COLUMNS}, ${ACCEPTANCE_COLUMNS}, quote_token, option_label`)
+      .select(`${JOB_COLUMNS}, ${ACCEPTANCE_COLUMNS}, quote_token, option_label, quote_sent_at`)
       .eq("company_id", job.company_id).eq("option_group", group)
       .is("deleted_at", null).is("cancelled_at", null);
     if (groupError || !Array.isArray(rows)) return NO_OPTIONS;
-    type Row = QuoteJob & { id: unknown; quote_token?: string | null; option_label?: string | null };
-    const all = rows as Row[];
-    const label = (r: Row) => String(r.option_label ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    const all = rows as OptionRow[];
+    const label = (r: OptionRow) => String(r.option_label ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
     const isToken = (t: unknown) => typeof t === "string" && /^[0-9a-f-]{36}$/.test(t);
-    const agreed = (r: Row) => !!(r.quote_approved_at || r.signed_at);
-    const other = all.find((r) => r.id !== job.id && agreed(r) && isToken(r.quote_token));
+    const mine = all.find((r) => r.id === job.id);
+    const other = all.find((r) => r.id !== job.id && optionAgreed(r) && isToken(r.quote_token));
     if (other) return { options: null, chosen: { label: label(other), token: String(other.quote_token) } };
-    if (all.some((r) => r.id === job.id && agreed(r))) return NO_OPTIONS;
-    const priced = await Promise.all(all.map(async (r) => ({ r, f: await pageFigures(admin, r) })));
+    if (!mine || optionAgreed(mine)) return NO_OPTIONS;
+    const listed = all.filter((r) => r === mine || (isToken(r.quote_token) && optionOffered(r, mine)));
+    if (listed.length < 2) return NO_OPTIONS;
+    const priced = await Promise.all(listed.map(async (r) => ({ r, f: await pageFigures(admin, r) })));
     const options = priced
-      .filter(({ r, f }) => f.ok && f.serverPriced && (r.id === job.id || isToken(r.quote_token)))
+      .filter(({ f }) => f.ok && f.serverPriced)
       .sort((a, b) => a.f.total - b.f.total)
       .map(({ r, f }): QuoteOption => r.id === job.id
         ? { label: label(r), total: f.total, current: true }
