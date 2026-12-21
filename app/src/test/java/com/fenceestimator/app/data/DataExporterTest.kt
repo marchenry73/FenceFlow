@@ -53,6 +53,17 @@ class DataExporterTest {
     }
 
     @Test
+    fun `a refund's negative figure stays a number a spreadsheet adds up`() {
+        // Every cell goes through escape(), the money columns too: "-500.00"
+        // went out as text, and payments.csv overstated money collected.
+        assertEquals("-500.00", DataExporter.escape("-500.00"))
+        assertEquals("-12", DataExporter.escape("-12"))
+        // Anything more than a plain number is still defused.
+        for (v in listOf("-1+1", "-500.00 refund", "-A1", "-1.2.3", "-", "-.5", "-1e9", "-1,000.00"))
+            assertEquals(v, true, DataExporter.escape(v).trimStart('"').startsWith("'"))
+    }
+
+    @Test
     fun `ordinary text is left completely alone`() {
         assertEquals("Smith", DataExporter.escape("Smith"))
         assertEquals("6ft cedar privacy", DataExporter.escape("6ft cedar privacy"))

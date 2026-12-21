@@ -189,6 +189,7 @@ object DataExporter {
     private fun dateOrBlank(millis: Long?) = millis?.let { date(it) }.orEmpty()
     private fun stampOrBlank(millis: Long?) = millis?.let { stamp(it) }.orEmpty()
     private fun money(value: Double) = String.format(Locale.US, "%.2f", value)
+    private val PLAIN_NEGATIVE = Regex("""-\d+(\.\d+)?""")
 
     /**
      * A pay figure, or [hiddenLabel] in its place when [maySeePay] is false.
@@ -211,10 +212,17 @@ object DataExporter {
      * the contractor's spreadsheet when they open their own export. Prefixing a
      * single quote makes the cell literal text; the quote is not shown by the
      * spreadsheet and does not change what the value reads as.
+     *
+     * Except a plain negative number. Every cell comes through here, the
+     * [money] columns too, so a refund's "-500.00" in payments.csv became the
+     * text '-500.00: a spreadsheet does not add it up, and the file overstated
+     * the money collected by every refund. A minus, digits and at most one
+     * decimal point cannot be a formula, so it stays a number.
      */
     internal fun escape(value: String): String {
         val defused =
-            if (value.isNotEmpty() && value.first() in charArrayOf('=', '+', '-', '@', '\t', '\r')) "'$value"
+            if (value.isNotEmpty() && value.first() in charArrayOf('=', '+', '-', '@', '\t', '\r') &&
+                !PLAIN_NEGATIVE.matches(value)) "'$value"
             else value
         return if (defused.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
             "\"" + defused.replace("\"", "\"\"") + "\""
