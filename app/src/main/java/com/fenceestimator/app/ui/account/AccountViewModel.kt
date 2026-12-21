@@ -215,6 +215,9 @@ class AccountViewModel(
         val repo = repository ?: throw UiMessageException(UiMessage(R.string.vm_something_went_wrong))
         val companyId = _state.value.profile?.companyId
             ?: throw UiMessageException(UiMessage(R.string.vm_something_went_wrong))
+        if (dataOwnership?.mayExchangeWith(companyId) == false) {
+            throw UiMessageException(UiMessage(R.string.vm_something_went_wrong))
+        }
         // recalculate_my_job_totals already no-ops for a non-SEE_MONEY caller
         // server-side; asked here too so JobSync/PaymentLedgerSync route the
         // same way a manual tap on this button as the background sync does.
@@ -228,6 +231,8 @@ class AccountViewModel(
         val repo = repository ?: return
         val companyId = _state.value.profile?.companyId ?: return
         viewModelScope.launch {
+            // Another company's work is on this phone (DataOwnership).
+            if (dataOwnership?.mayExchangeWith(companyId) == false) return@launch
             _state.value = _state.value.copy(busy = true, message = null)
             val result = JobSync.sync(repo, companyId, askMoneyScope())
             _state.value = _state.value.copy(

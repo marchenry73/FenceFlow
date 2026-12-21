@@ -363,6 +363,12 @@ class AutoSync(
             }
         }
 
+        // The moment another company's data has been cleared off this phone:
+        // every pass until then was refused (see runSync), so ask now.
+        scope.launch {
+            session.wipedForNewAccount.collect { wiped -> if (wiped) requestSync() }
+        }
+
         // The moment the sign-in is LOST, not at the next heartbeat. Until this,
         // a phone that lost its sign-in learned it from the next sync pass --
         // up to a minute later with the app open, fifteen in a pocket -- and
@@ -609,6 +615,15 @@ class AutoSync(
             )
             return
         }
+        // Not while this phone still holds another company's work. The company
+        // id is published before the ownership check has run, and a refused wipe
+        // leaves both in place, so without this one company's unsent jobs were
+        // offered to the other. The held-work screen is what the person sees.
+        if (session.dataOwnership?.mayExchangeWith(companyId) == false) {
+            _state.value = _state.value.copy(phase = SyncPhase.IDLE, hasUnsyncedWork = true)
+            return
+        }
+
         // A trigger arriving mid-sync is remembered, not thrown away. It used to
         // be dropped on the grounds that the running pass was already doing the
         // work -- but that pass may have started before the change that

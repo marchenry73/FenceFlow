@@ -13,6 +13,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -188,9 +189,18 @@ object SettingsSync {
      */
     val writing = Mutex()
 
+    /**
+     * Whether this phone's data belongs to the company named, or to the one
+     * signed in when none is ([DataOwnership.mayExchangeWith]). Set at launch.
+     */
+    @Volatile
+    var mayExchange: suspend (companyId: String?) -> Boolean = { true }
+
     // Read here and not handed in: a save that waited its turn behind a pull
     // carried the markup from before it, and sent that back.
     private suspend fun send(store: SettingsStore): Result<Unit> = runCatching {
+        // Left unsent, not lost: it goes up when its own company signs in.
+        check(mayExchange(null)) { "These settings belong to another company" }
         val mine = companySnapshot(store.profile.first())
         val base = decodeBase(store.companyBase())
         val changed = settingsToPush(mine, base)
@@ -220,6 +230,7 @@ object SettingsSync {
 
     private suspend fun take(store: SettingsStore, companyId: String): Result<Boolean> =
         runCatching {
+            if (!mayExchange(companyId)) return@runCatching false
             // company_settings carries labor_rate, markup and min_job_charge --
             // the INPUTS a price is built from -- so the whole row is now hidden
             // from a member without SEE_MONEY
@@ -291,9 +302,16 @@ internal fun companySnapshot(profile: BusinessProfile): JsonObject =
  * The settings in [mine] that differ from what the cloud is known to hold.
  * Null [base]: not known, so all of them, as every push used to. A setting the
  * cloud has never had differs, and goes.
+ *
+ * An empty one goes only when the cloud is known to hold something there: that
+ * is somebody clearing it. A phone that never read the company's phone number
+ * cannot have cleared it, on its first push or on any after.
  */
 internal fun settingsToPush(mine: JsonObject, base: JsonObject?): JsonObject =
-    if (base == null) mine else JsonObject(mine.filter { (key, value) -> base[key] != value })
+    JsonObject(mine.filter { (key, value) ->
+        val held = base?.get(key)
+        held != value && !(held == null && value == JsonPrimitive(""))
+    })
 
 /** What a pull leaves on the phone, and what it then knows the cloud holds. */
 internal class PulledSettings(val profile: BusinessProfile, val base: JsonObject)

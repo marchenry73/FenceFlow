@@ -128,6 +128,19 @@ class DataOwnership(
         if (currentOwner() == GUEST_DEMO_OWNER) setOwner(null)
     }
 
+    /**
+     * Whether this phone may send to, or take from, [companyId] right now.
+     *
+     * Asked by every path that moves data (AutoSync, SettingsSync, the Account
+     * screen's own sync buttons). While a wipe is being held back the phone is
+     * signed in as one company and holding another's unsent work, and nothing
+     * asked: the background sync offered the old company's jobs to the new one,
+     * and its unsent settings went up over the new company's phone, email and
+     * licence (seen 21 Dec 2026).
+     */
+    suspend fun mayExchangeWith(companyId: String?): Boolean =
+        phoneMayExchange(currentOwner(), companyId)
+
     /** Which company the data currently on this phone belongs to, if any. */
     suspend fun currentOwner(): String? =
         context.ownershipStore.data.map { it[companyKey] }.first()
@@ -372,3 +385,11 @@ class DataOwnership(
         _heldWork.value = null
     }
 }
+
+/**
+ * The rule behind [DataOwnership.mayExchangeWith]. Work nobody has claimed yet
+ * ([owner] null) may go: that is somebody who tried the app before making an
+ * account. Any other owner, the guest demo's stamp included, may not.
+ */
+internal fun phoneMayExchange(owner: String?, companyId: String?): Boolean =
+    companyId != null && (owner == null || owner == companyId)

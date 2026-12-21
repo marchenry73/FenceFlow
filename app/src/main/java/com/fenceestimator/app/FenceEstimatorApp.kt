@@ -212,6 +212,9 @@ class FenceEstimatorApp : Application() {
         session.pushTokenProvider = { PushTokenStore.cached(this) }
         session.settingsStore = settingsStore
         session.dataOwnership = dataOwnership
+        com.fenceestimator.app.cloud.SettingsSync.mayExchange = { company ->
+            dataOwnership.mayExchangeWith(company ?: session.state.value.companyId)
+        }
         // So the app knows who it belongs to before it can reach the network.
         session.appContext = applicationContext
 
