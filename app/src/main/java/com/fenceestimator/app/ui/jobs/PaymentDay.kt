@@ -16,17 +16,46 @@ import java.util.TimeZone
  * all go by this date, and none of them saw the money. Now the whole box must
  * be a real year-month-day, and the year a sane one; anything else is null,
  * which turns the box red and keeps the Add button dead.
+ *
+ * The office's rules for the same box (dashboard.html handPaymentOf), so one
+ * payment lands on one day whichever side wrote it down:
+ *  - today is NOW, another day is its NOON. Midnight here is still yesterday
+ *    evening for an office one time zone west, which moved a payment typed on
+ *    the 1st into the month before.
+ *  - a day that has not come yet is refused ([notYet]). "2027-01-05" typed in
+ *    January 2026 counted as collected this month, every month for a year:
+ *    the month totals take everything from the 1st on.
  */
 internal object PaymentDay {
     private const val FIRST_YEAR = 2000
 
+    /** The moment to file the payment at, or null when the box cannot be used. */
     fun parse(
         text: String,
         now: Long = System.currentTimeMillis(),
         zone: TimeZone = TimeZone.getDefault(),
     ): Long? {
+        val midnight = dayStart(text, zone) ?: return null
+        if (midnight > now) return null
+        val day = Calendar.getInstance(zone).apply { timeInMillis = midnight }
+        val today = Calendar.getInstance(zone).apply { timeInMillis = now }
+        val isToday = day.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+            day.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)
+        if (isToday) return now
+        return day.apply { set(Calendar.HOUR_OF_DAY, 12) }.timeInMillis
+    }
+
+    /** A real day, but one after today: the box says so instead of "wrong format". */
+    fun notYet(
+        text: String,
+        now: Long = System.currentTimeMillis(),
+        zone: TimeZone = TimeZone.getDefault(),
+    ): Boolean = dayStart(text, zone)?.let { it > now } == true
+
+    /** The typed day's local midnight; null unless the whole box is a real day in a sane year. */
+    private fun dayStart(text: String, zone: TimeZone): Long? {
         val typed = text.trim()
-        if (!Regex("""\d{4}-\d{1,2}-\d{1,2}""").matches(typed)) return null
+        if (!Regex("""[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}""").matches(typed)) return null
         val format = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             isLenient = false
             timeZone = zone
@@ -35,9 +64,7 @@ internal object PaymentDay {
         val day = format.parse(typed, at) ?: return null
         if (at.index != typed.length) return null
         val year = Calendar.getInstance(zone).apply { time = day }.get(Calendar.YEAR)
-        val thisYear = Calendar.getInstance(zone).apply { timeInMillis = now }.get(Calendar.YEAR)
-        // Next year is allowed: a cheque dated 2 January typed on 31 December.
-        if (year < FIRST_YEAR || year > thisYear + 1) return null
+        if (year < FIRST_YEAR) return null
         return day.time
     }
 

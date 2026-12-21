@@ -183,6 +183,20 @@ test("the rule itself", () => {
     ["1 (555) 010-4567", ["4567"]],
     ["010-4567 010-9999", ["4567", "9999"]],
     ["555-010-4567 555-010-4567", ["4567"]],
+    // A short number with a bare extension, and a one-digit extension (review 21 Dec).
+    ["555-4567 12", ["4567"]],
+    ["555-4567 x12", ["4567"]],
+    ["555-010-4567 2", ["4567"]],
+    ["1-555-010-4567", ["4567"]],
+    ["+1 555 010 4567", ["4567"]],
+    ["15550104567", ["4567"]],
+    // A typographic dash from a phone keyboard or a paste.
+    ["555–010–4567 ext 12", ["4567"]],
+    ["555‑010‑4567", ["4567"]],
+    // Eight, nine or eleven digits in no shape known here: one number, as before.
+    ["5512 3456", ["3456"]],
+    ["612 345 678", ["5678"]],
+    ["55 11 91234 5678", ["5678"]],
     // Not a shape known here: the old rule, the last four of every digit.
     ["4567", ["4567"]],
     ["ext 12345", ["2345"]],

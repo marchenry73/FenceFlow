@@ -111,8 +111,8 @@ internal const val REVIEW_MAX_AGE_DAYS = 30
  * Says ByHand whenever the server would not send: switches off, no link, no
  * email on the job, cancelled or declined, finished too long ago, a wait
  * longer than that window, or a finished job with no completion stamp (jobs
- * finished before r47, and one just finished here until the sync brings the
- * server's stamp back). What the phone cannot see (the customer opted out,
+ * finished before r47; one finished here carries this phone's stamp until the
+ * sync brings the server's, see finishStamp). What the phone cannot see (the customer opted out,
  * the daily cap, quiet hours) can only make it later or not at all, which is
  * why the card keeps the hand-written request one tap away.
  */
@@ -121,9 +121,12 @@ internal fun reviewAsk(job: Job, settings: ReviewSettings?, now: Long): ReviewAs
     if (settings == null || !settings.autoOn || settings.link.isBlank()) return ReviewAsk.ByHand
     if (settings.afterDays !in 0..REVIEW_MAX_AGE_DAYS) return ReviewAsk.ByHand
     if (job.email.isBlank() || job.cancelledAt != null || job.status == JobStatus.DECLINED) return ReviewAsk.ByHand
+    // Asked before the status: a job reopened keeps its FIRST finish (r47), so
+    // one first finished outside the window is never asked, finished again or not.
+    val done = job.completedAt
+    if (done != null && now - done > REVIEW_MAX_AGE_DAYS * DAY_MS) return ReviewAsk.ByHand
     if (job.status != JobStatus.COMPLETED) return ReviewAsk.AfterFinish(settings.afterDays)
-    val done = job.completedAt ?: return ReviewAsk.ByHand
-    if (now - done > REVIEW_MAX_AGE_DAYS * DAY_MS) return ReviewAsk.ByHand
+    if (done == null) return ReviewAsk.ByHand
     return ReviewAsk.GoesOn(done + settings.afterDays * DAY_MS)
 }
 

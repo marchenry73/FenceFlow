@@ -897,6 +897,7 @@
     <string name="jd_check_number">Número de cheque</string>
     <string name="jd_date_received">Fecha de recepción (AAAA-MM-DD)</string>
     <string name="jd_date_format_hint">Usa AAAA-MM-DD para que caiga en el mes correcto.</string>
+    <string name="jd_date_not_yet">Ese día todavía no ha llegado. Revisa la fecha.</string>
     <string name="jd_duplicate_payment">Ya hay un pago de %1$s en este trabajo cerca de esa fecha. Si el cliente pagó con el enlace de tarjeta, se registró solo -- agregarlo otra vez cuenta el dinero dos veces.</string>
     <string name="jd_payment_adds_note">Esto se suma a lo ya pagado, no lo reemplaza. Los pagos con tarjeta se registran aquí solos.</string>
     <string name="jd_add_anyway">Agregar de todos modos</string>
@@ -1240,6 +1241,10 @@
     <string name="est2_is_teardown_hint">Se está retirando — no se cobran materiales por ella; su metraje alimenta el cargo de retiro, y el 3D la muestra deteriorada hasta que el cliente la quite.</string>
     <string name="jd_send_quote_short">Enviar presupuesto</string>
     <string name="jd_open_quote_page">Abrir presupuesto</string>
+    <string name="jd_send_quote_text">Enlace por SMS</string>
+    <string name="jd_send_quote_share">Compartir enlace</string>
+    <string name="jd_send_quote_shown">Opciones a la vista</string>
+    <string name="jd_send_quote_hidden">Opciones ocultas</string>
     <string name="jd_crew_view_short">Vista de cuadrilla</string>
     <string name="jd_inventory_short">Inventario</string>
     <string name="home_quote_approved">%1$s aprobó el presupuesto de %2$s 🎉 — hora de agendarlo</string>
@@ -2487,7 +2492,7 @@
     <string name="jd_review_auto_sent">Solicitud de reseña enviada %1$s</string>
     <string name="jd_review_auto_sent_note">Enviada automáticamente al cliente con tu enlace de reseñas. No hay nada más que hacer aquí.</string>
     <string name="jd_review_auto_hint">Si las solicitudes de reseña están activadas en la oficina, esto se envía solo unos días después de marcar el trabajo como completado.</string>
-    <string name="jd_review_auto_goes_on">La solicitud de reseña se envía sola por correo el %1$s.</string>
+    <string name="jd_review_auto_goes_on">La solicitud de reseña se envía sola por correo a partir del %1$s.</string>
     <string name="jd_review_auto_due">La solicitud de reseña ya debe enviarse sola por correo. Todavía no ha salido.</string>
     <plurals name="jd_review_auto_after_finish">
         <item quantity="one">La solicitud de reseña se envía sola por correo %1$d día después de marcar el trabajo como completado.</item>

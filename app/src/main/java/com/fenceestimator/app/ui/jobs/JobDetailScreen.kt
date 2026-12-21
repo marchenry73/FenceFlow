@@ -423,6 +423,12 @@ fun JobDetailScreen(
         if (selectedTab == null && openingTab != null) selectedTab = openingTab
     }
     val wantedTab = selectedTab ?: openingTab ?: JobTab.QUOTE
+    // The send choices under the one "Send quote" button (product plan S1):
+    // shut when a job opens, kept across a trip to the drawing and back.
+    var sendOpen by rememberSaveable(currentJob.syncId) { mutableStateOf(false) }
+    // True while the quote email is on its way. Up here, not in the list item:
+    // an item scrolled off the screen forgets its state while the send goes on.
+    var quoteEmailBusy by remember(currentJob.syncId) { mutableStateOf(false) }
     val tabs = remember(sectionOrder) { tabsWorthShowing(sectionOrder) }
     // A tab this account has nothing on is absent, so the remembered choice can
     // name a tab that is not there -- a crew account on a job whose Money tab
@@ -444,7 +450,14 @@ fun JobDetailScreen(
         val target = tab ?: activeTab
         val index = sectionsOnTab(sectionOrder, target).indexOf(key)
         if (index < 0) return
-        if (tab != null && tab != activeTab) selectedTab = tab
+        // Set even when that tab is already showing: on a finished job the
+        // tab is undecided until its balance is read, and a tap here must not
+        // be followed by the screen moving to Money by itself.
+        if (tab != null) selectedTab = tab
+        // Brought to the send section, its choices are shown (showing them
+        // sends nothing), so the bar's Send quote does not land on a shut
+        // "Send quote" button that wants a second tap.
+        if (key == SECTION_SEND_QUOTE) sendOpen = true
         scope.launch {
             // Wait a frame before scrolling. When the line above has just
             // changed tabs, the LazyColumn has not been rebuilt yet and still
@@ -579,7 +592,8 @@ fun JobDetailScreen(
         // Send quote SCROLLS to the quote section rather than sending: the
         // send flow mints a payment link and watches the share sheet for an
         // answer, and a second copy of that started from a bar is how one
-        // balance comes to have two payment links.
+        // balance comes to have two payment links. (scrollTo also shows the
+        // send choices once there; showing them sends nothing.)
         bottomBar = {
             JobQuickActions(
                 canSeeMoney = session.canSeeMoney,
@@ -856,6 +870,15 @@ fun JobDetailScreen(
                 val signedOutMsg = stringResource(R.string.jd_quote_link_signed_out)
                 val chooser = stringResource(R.string.jd_send_quote_chooser)
                 val bodyTemplate = stringResource(R.string.jd_quote_link_body)
+                // ONE SEND BUTTON (product plan S1). Text the link, open the
+                // quote page, email it and send it later were four buttons in
+                // a row on the Quote tab; they are now one, which opens them
+                // all here. The code under each is unchanged. What the quote
+                // has done already -- "emailed on", "waiting for signal" --
+                // stays on show with the choices folded away.
+                SendQuoteToggle(open = sendOpen, onToggle = { sendOpen = !sendOpen })
+                if (sendOpen) {
+                Spacer(Modifier.height(Space.sm))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(
                     onClick = {
@@ -972,8 +995,12 @@ fun JobDetailScreen(
                     // text. The icon now says so, and it sits directly above
                     // the email button so the two ways of sending a quote read
                     // as the pair they are.
+                    // With no phone on the job it opens the share sheet, so
+                    // it does not say "text".
                     Icon(Icons.Filled.Sms, contentDescription = null)
-                    Text("  " + stringResource(R.string.jd_send_quote_short))
+                    Text("  " + stringResource(
+                        if (j.phone.isBlank()) R.string.jd_send_quote_share else R.string.jd_send_quote_text
+                    ))
                 }
                 OutlinedButton(
                     onClick = {
@@ -1011,6 +1038,7 @@ fun JobDetailScreen(
                     // buttons away from "View in 3D", and opened the quote.
                     Icon(Icons.Filled.Receipt, contentDescription = null)
                     Text("  " + stringResource(R.string.jd_open_quote_page))
+                }
                 }
                 }
             }
@@ -1173,8 +1201,16 @@ fun JobDetailScreen(
                         !session.email.isNullOrBlank() && j.email.isNotBlank()
                     val online by app.connectivity.online.collectAsState()
                     val justWentMsg = stringResource(R.string.quote_outbox_just_went)
-                    OutlinedButton(
+                    if (sendOpen) OutlinedButton(
+                        // ONE PRESS, ONE LETTER. The send asks for the quote
+                        // link, mints a payment link and then mails: seconds
+                        // on a weak signal with nothing moving on screen. A
+                        // second press in that time sent the customer two
+                        // letters with two payment links for one balance.
+                        enabled = !quoteEmailBusy,
                         onClick = {
+                            if (quoteEmailBusy) return@OutlinedButton
+                            quoteEmailBusy = true
                             // What was on screen when he pressed, not later.
                             val waitingAtPress = queuedHere
                             scope.launch {
@@ -1314,12 +1350,13 @@ fun JobDetailScreen(
                                         }
                                     }
                                 }
-                            }
+                            }.invokeOnCompletion { quoteEmailBusy = false }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Filled.Email, contentDescription = null)
-                        Text("  " + stringResource(R.string.jd_send_quote_short) + " · " + stringResource(R.string.field_email))
+                        Text("  " + if (quoteEmailBusy) stringResource(R.string.jd_sending)
+                            else stringResource(R.string.jd_send_quote_short) + " · " + stringResource(R.string.field_email))
                     }
                     if (queuedHere != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1490,7 +1527,7 @@ fun JobDetailScreen(
                             datePicker.minDate = System.currentTimeMillis() - 1000L
                         }.show()
                     }
-                    OutlinedButton(
+                    if (sendOpen) OutlinedButton(
                         onClick = { scheduleOpen = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {

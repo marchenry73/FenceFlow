@@ -189,7 +189,8 @@ object DataExporter {
     private fun dateOrBlank(millis: Long?) = millis?.let { date(it) }.orEmpty()
     private fun stampOrBlank(millis: Long?) = millis?.let { stamp(it) }.orEmpty()
     private fun money(value: Double) = String.format(Locale.US, "%.2f", value)
-    private val PLAIN_NEGATIVE = Regex("""-\d+(\.\d+)?""")
+    // No leading zeros: a check reference typed "-0012" is text, not minus twelve.
+    private val PLAIN_NEGATIVE = Regex("""-(0|[1-9]\d*)(\.\d+)?""")
 
     /**
      * A pay figure, or [hiddenLabel] in its place when [maySeePay] is false.

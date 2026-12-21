@@ -270,6 +270,18 @@ test("a150 a cancelled job is never asked for a review", () => {
   assert.equal(dueFollowUp(job, reviewSettings(), NOW), null);
 });
 
+test("a150 a reopened job is not asked for a review until it is complete again", () => {
+  // completed_at is the first completion and stays when the status goes back
+  // (r47): a job marked complete by mistake, or reopened to fix a gate, was
+  // asked for a review with the work unfinished.
+  for (const status of ["ACCEPTED", "SENT", "DRAFT"]) {
+    const reopened = doneJob({ status });
+    assert.notEqual(dueFollowUp(reopened, reviewSettings(), NOW)?.kind, "job_done_review", status);
+    assert.notEqual(office.dueFollowUp(reopened, reviewSettings(), NOW)?.kind, "job_done_review", `office copy, ${status}`);
+  }
+  assert.equal(dueFollowUp(doneJob({ status: "COMPLETED" }), reviewSettings(), NOW)?.kind, "job_done_review");
+});
+
 test("a150 no review link means no request -- not a letter with a dead button", () => {
   assert.equal(dueFollowUp(doneJob(), reviewSettings({ review_url: "" }), NOW), null);
   assert.equal(dueFollowUp(doneJob(), reviewSettings({ review_url: "   " }), NOW), null);
@@ -354,6 +366,7 @@ test("a151 both copies decide every case identically", () => {
     ["done, already asked", doneJob({ review_email_sent_at: daysAgo(1) })],
     ["done then cancelled", doneJob({ cancelled_at: daysAgo(1) })],
     ["done long ago", doneJob({ completed_at: daysAgo(90) })],
+    ["done, then reopened", doneJob({ status: "ACCEPTED" })],
     ["done AND owing a deposit", doneJob({
       quote_approved_at: daysAgo(9), deposit_amount: 400, amount_paid: 0,
     })],

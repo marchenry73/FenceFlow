@@ -58,6 +58,10 @@ class DataExporterTest {
         // went out as text, and payments.csv overstated money collected.
         assertEquals("-500.00", DataExporter.escape("-500.00"))
         assertEquals("-12", DataExporter.escape("-12"))
+        assertEquals("-0.50", DataExporter.escape("-0.50"))
+        // A typed reference with leading zeros keeps them: it stays text.
+        assertEquals("'-0012", DataExporter.escape("-0012"))
+        assertEquals("'-007.50", DataExporter.escape("-007.50"))
         // Anything more than a plain number is still defused.
         for (v in listOf("-1+1", "-500.00 refund", "-A1", "-1.2.3", "-", "-.5", "-1e9", "-1,000.00"))
             assertEquals(v, true, DataExporter.escape(v).trimStart('"').startsWith("'"))

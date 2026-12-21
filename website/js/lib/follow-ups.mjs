@@ -94,6 +94,7 @@ export function dueFollowUp(job, settings, now, untold = null, owed = null) {
   if (
     settings.job_done_review_enabled &&
     (settings.review_url || "").trim() !== "" &&
+    job.status === "COMPLETED" &&
     job.completed_at &&
     !job.review_email_sent_at &&
     !job.cancelled_at &&

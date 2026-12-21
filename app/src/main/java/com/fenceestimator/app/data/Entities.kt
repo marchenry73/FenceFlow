@@ -506,7 +506,8 @@ data class Job(
      * never sends them: completed_at is stamped by a trigger wherever the
      * status changes, so all three surfaces agree without any of them
      * remembering to, and review_email_sent_at is written by send-follow-ups
-     * at the moment the email leaves.
+     * at the moment the email leaves. A job finished on this phone holds the
+     * phone's own time here (finishStamp) until a pull brings the server's.
      *
      * Null in completedAt does NOT mean "not finished" for a job completed
      * before 2026-10-29 -- r47 deliberately did not backfill, because

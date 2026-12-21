@@ -1600,7 +1600,12 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
         // on screen.
         val isOverpayment = amount > owed + 0.005
         var overpayAcknowledged by remember(amountText) { mutableStateOf(false) }
-        val parsedDate = remember(dateText) { PaymentDay.parse(dateText) }
+        // Read for the screen when the box changes, and again at the press:
+        // "today" is filed at the moment of the press, not when the box was
+        // opened, and a box left open over midnight is judged by the new day.
+        val readDate = { PaymentDay.parse(dateText) }
+        val parsedDate = remember(dateText) { readDate() }
+        val dateNotYet = remember(dateText) { PaymentDay.notYet(dateText) }
 
         // The same money, twice. A card payment posts itself through the
         // webhook, and the natural next move is to also write it down by hand
@@ -1667,8 +1672,10 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
                         onValueChange = { dateText = it },
                         label = { Text(stringResource(R.string.jd_date_received)) },
                         isError = parsedDate == null,
+                        // A day still to come is a real date, so it gets its own
+                        // words rather than "use YYYY-MM-DD" (the office's rule).
                         supportingText = if (parsedDate == null) {
-                            { Text(stringResource(R.string.jd_date_format_hint)) }
+                            { Text(stringResource(if (dateNotYet) R.string.jd_date_not_yet else R.string.jd_date_format_hint)) }
                         } else null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1702,7 +1709,7 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
                         viewModel.recordPayment(
                             amount = amount,
                             method = method,
-                            receivedAt = parsedDate ?: System.currentTimeMillis(),
+                            receivedAt = readDate() ?: parsedDate ?: System.currentTimeMillis(),
                             reference = reference.trim(),
                             note = ""
                         )
@@ -1736,7 +1743,7 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
                             viewModel.recordPayment(
                                 amount = amount,
                                 method = method,
-                                receivedAt = parsedDate ?: System.currentTimeMillis(),
+                                receivedAt = readDate() ?: parsedDate ?: System.currentTimeMillis(),
                                 reference = reference.trim(),
                                 note = ""
                             )

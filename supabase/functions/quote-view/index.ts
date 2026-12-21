@@ -1275,18 +1275,22 @@ async function readCancelRequest(
  * (four digits or more), not here.
  */
 function phoneLast4s(text: unknown): string[] {
-  const box = String(text ?? "");
+  // A phone's keyboard or a pasted number can hold a typographic dash.
+  const box = String(text ?? "").replace(/[‐-―−]/g, "-");
   const only = (s: string) => s.replace(/\D/g, "");
   const found: string[] = [];
   for (const run of box.match(/\+?\(?\d[\d\s().-]{5,}\d/g) ?? []) {
     const n = only(run).length;
     if (n < 7) continue;
-    // One number: up to 11 digits, or one written with another country's code.
-    if (n <= 11 || /^\+(?!1)/.test(run)) { found.push(only(run).slice(-4)); continue; }
+    // One number: seven or ten digits, eleven with the 1 in front, or one
+    // written with another country's code.
+    const whole = n === 7 || n === 10 || (n === 11 && /^\+?\(?1/.test(run));
+    if (whole || /^\+(?!1)/.test(run)) { found.push(only(run).slice(-4)); continue; }
     // Several in one run (only spaces or dashes between them), or a number
-    // with its extension: read from the start as North American numbers, or
-    // else as local ones. A few digits left over at the end are an extension;
-    // a run that does not read that way keeps the old rule.
+    // with its extension ("555-4567 12" is nine digits, "555-010-4567 2"
+    // eleven): read from the start as North American numbers, or else as
+    // local ones. A few digits left over at the end are an extension; a run
+    // that does not read that way keeps the old rule.
     const split = (one: RegExp): string[] | null => {
       const parts: string[] = [];
       let at = 0;

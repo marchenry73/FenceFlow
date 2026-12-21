@@ -935,6 +935,7 @@
     <string name="jd_check_number">Check number</string>
     <string name="jd_date_received">Date received (YYYY-MM-DD)</string>
     <string name="jd_date_format_hint">Use YYYY-MM-DD so it lands in the right month.</string>
+    <string name="jd_date_not_yet">That day has not come yet. Check the date.</string>
     <string name="jd_duplicate_payment">A payment of %1$s is already on this job around that date. If the customer paid by card link, it recorded itself -- adding it again counts the money twice.</string>
     <string name="jd_payment_adds_note">This is added to what has already been paid, not typed over it. Card payments post here by themselves.</string>
     <string name="jd_add_anyway">Add anyway</string>
@@ -1280,6 +1281,10 @@
     <string name="est2_is_teardown_hint">Being removed — no materials are billed for it; its footage feeds the teardown charge, and the 3D shows it weathered until the customer removes it.</string>
     <string name="jd_send_quote_short">Send quote</string>
     <string name="jd_open_quote_page">Open quote page</string>
+    <string name="jd_send_quote_text">Text the link</string>
+    <string name="jd_send_quote_share">Share the link</string>
+    <string name="jd_send_quote_shown">Choices shown</string>
+    <string name="jd_send_quote_hidden">Choices hidden</string>
     <string name="jd_crew_view_short">Crew view</string>
     <string name="jd_inventory_short">Inventory</string>
     <string name="home_quote_approved">%1$s approved the quote for %2$s 🎉 — time to schedule it</string>
@@ -2565,7 +2570,7 @@
     <string name="jd_review_auto_sent">Review request emailed %1$s</string>
     <string name="jd_review_auto_sent_note">Sent automatically to the customer with your review link. Nothing more to do here.</string>
     <string name="jd_review_auto_hint">When review requests are switched on in the office, this goes out on its own a few days after the job is marked complete.</string>
-    <string name="jd_review_auto_goes_on">The review request goes out by email on its own on %1$s.</string>
+    <string name="jd_review_auto_goes_on">The review request goes out by email on its own on or after %1$s.</string>
     <string name="jd_review_auto_due">The review request is due to go out by email on its own. It has not gone yet.</string>
     <plurals name="jd_review_auto_after_finish">
         <item quantity="one">The review request goes out by email on its own %1$d day after the job is marked complete.</item>

@@ -201,10 +201,16 @@ export function dueFollowUp(
          also blocks a resend for this stage_key, but this guard survives a
          log cleanup and is what the job screen reads.
        - cancelled_at set: a job can be completed and then cancelled. Asking
-         that customer to review us publicly is the last thing to do. */
+         that customer to review us publicly is the last thing to do.
+     And the status must still say COMPLETED: completed_at is the FIRST
+     completion and is not cleared when a job is reopened (r47), so a job
+     marked complete by mistake, or reopened to fix a gate, was still asked
+     for a review three days later with the work unfinished. It is asked once
+     it is complete again, while the first completion is inside the window. */
   if (
     settings.job_done_review_enabled &&
     (settings.review_url || "").trim() !== "" &&
+    job.status === "COMPLETED" &&
     job.completed_at &&
     !job.review_email_sent_at &&
     !job.cancelled_at &&

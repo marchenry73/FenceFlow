@@ -71,6 +71,25 @@ internal fun jobHoldsUnpushedEdit(job: Job): Boolean =
 internal fun editClock(job: Job, now: Long = System.currentTimeMillis()): Long =
     clockAfter(maxOf(job.updatedAt, job.lastSyncedAt ?: 0L), now)
 
+/**
+ * When the job was finished, for an edit made here: the stamp [next] carries,
+ * else the one the stored row ([before]) holds, else [now] if this edit is the
+ * one that marks it COMPLETED.
+ *
+ * The server stamps completed_at itself (r47) and the phone never sends it,
+ * so a job finished on this phone had no stamp until some later pull brought
+ * one. In between, the review card could not tell it from a job finished
+ * before stamps existed and offered the hand-written request, while the
+ * office's automatic one was on its way: the customer was asked twice. The
+ * pull still takes the server's stamp over this one whenever it has one.
+ *
+ * A stamp already stored is never dropped: a screen's copy of the job can be
+ * older than the row, and the cloud never clears one either.
+ */
+internal fun finishStamp(next: Job, before: Job?, now: Long = System.currentTimeMillis()): Long? =
+    next.completedAt ?: before?.completedAt
+        ?: now.takeIf { next.status == JobStatus.COMPLETED && before != null && before.status != JobStatus.COMPLETED }
+
 /** [editClock]'s rule for anything else compared with the cloud by its clock: a fence, a tier, a price. */
 internal fun clockAfter(carried: Long, now: Long = System.currentTimeMillis()): Long = maxOf(now, carried + 1)
 
@@ -308,7 +327,10 @@ class Repository(private val db: AppDatabase) {
             }
         }
     suspend fun updateJob(job: Job) =
-        guardWrite("updateJob") { jobDao.update(job.copy(updatedAt = editClock(job))) }
+        guardWrite("updateJob") {
+            val before = if (job.completedAt == null) jobDao.getById(job.id) else null
+            jobDao.update(job.copy(updatedAt = editClock(job), completedAt = finishStamp(job, before)))
+        }
 
     /**
      * An edit made here, put on the job as it is at that moment, in one
@@ -318,7 +340,8 @@ class Repository(private val db: AppDatabase) {
      * old text of the last one back. [change] may return null to leave the job.
      */
     suspend fun editJob(jobId: Long, change: (Job) -> Job?): Job? = guardWrite("updateJob") {
-        updateJobAtomically(jobId) { now -> change(now)?.let { it.copy(updatedAt = editClock(now)) } }
+        updateJobAtomically(jobId) { now -> change(now)?.let { it.copy(updatedAt = editClock(now)) }
+            ?.let { it.copy(completedAt = finishStamp(it, now)) } }
     }
 
     /**

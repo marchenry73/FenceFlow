@@ -897,6 +897,7 @@
     <string name="jd_check_number">Numéro de chèque</string>
     <string name="jd_date_received">Date de réception (AAAA-MM-JJ)</string>
     <string name="jd_date_format_hint">Utilisez AAAA-MM-JJ pour qu\'il tombe dans le bon mois.</string>
+    <string name="jd_date_not_yet">Ce jour n\'est pas encore arrivé. Vérifiez la date.</string>
     <string name="jd_duplicate_payment">Un paiement de %1$s figure déjà sur ce chantier vers cette date. Si le client a payé par lien carte, il s\'est enregistré tout seul -- l\'ajouter à nouveau compte l\'argent deux fois.</string>
     <string name="jd_payment_adds_note">Ceci s\'ajoute à ce qui a déjà été payé, sans l\'écraser. Les paiements par carte s\'enregistrent ici tout seuls.</string>
     <string name="jd_add_anyway">Ajouter quand même</string>
@@ -1240,6 +1241,10 @@
     <string name="est2_is_teardown_hint">Elle est en cours de démolition — aucun matériau n\'est facturé pour elle; son métrage alimente les frais de démolition, et le 3D la montre dégradée jusqu\'à ce que le client la retire.</string>
     <string name="jd_send_quote_short">Envoyer le devis</string>
     <string name="jd_open_quote_page">Ouvrir le devis</string>
+    <string name="jd_send_quote_text">Lien par SMS</string>
+    <string name="jd_send_quote_share">Partager le lien</string>
+    <string name="jd_send_quote_shown">Choix affichés</string>
+    <string name="jd_send_quote_hidden">Choix masqués</string>
     <string name="jd_crew_view_short">Vue équipe</string>
     <string name="jd_inventory_short">Inventaire</string>
     <string name="home_quote_approved">%1$s a approuvé le devis de %2$s 🎉 — il est temps de le planifier</string>
@@ -2486,8 +2491,8 @@
     <string name="jd_type_other">Autre</string>
     <string name="jd_review_auto_sent">Avis: demande envoyée %1$s</string>
     <string name="jd_review_auto_sent_note">Envoyée automatiquement au client avec votre lien pour les avis. Rien de plus à faire ici.</string>
-    <string name="jd_review_auto_hint">Si les demandes sont activées au bureau, elle part toute seule quelques jours après que le chantier est marqué termine.</string>
-    <string name="jd_review_auto_goes_on">La demande d\'avis part toute seule par e-mail le %1$s.</string>
+    <string name="jd_review_auto_hint">Si les demandes sont activées au bureau, elle part toute seule quelques jours après que le chantier est marqué terminé.</string>
+    <string name="jd_review_auto_goes_on">La demande d\'avis part toute seule par e-mail à partir du %1$s.</string>
     <string name="jd_review_auto_due">La demande d\'avis doit partir toute seule par e-mail. Elle n\'est pas encore partie.</string>
     <plurals name="jd_review_auto_after_finish">
         <item quantity="one">La demande d\'avis part toute seule par e-mail %1$d jour après que le chantier est marqué terminé.</item>
