@@ -79,16 +79,18 @@ begin
     if current_user not in ('authenticated', 'anon') then
         return new;
     end if;
-    if    new.clock_in_lat          is distinct from old.clock_in_lat
-       or new.clock_in_lng          is distinct from old.clock_in_lng
-       or new.clock_in_accuracy_m   is distinct from old.clock_in_accuracy_m
-       or new.clock_in_distance_ft  is distinct from old.clock_in_distance_ft
-       or new.clock_in_fix          is distinct from old.clock_in_fix
-       or new.clock_out_lat         is distinct from old.clock_out_lat
-       or new.clock_out_lng         is distinct from old.clock_out_lng
-       or new.clock_out_accuracy_m  is distinct from old.clock_out_accuracy_m
-       or new.clock_out_distance_ft is distinct from old.clock_out_distance_ft
-       or new.clock_out_fix         is distinct from old.clock_out_fix then
+    -- Write ONCE: a place may be filled in when it is still empty (the clock-out place arrives on a
+    -- shift the phone already sent at clock in), but once there it never changes or goes away.
+    if    (old.clock_in_lat          is not null and new.clock_in_lat          is distinct from old.clock_in_lat)
+       or (old.clock_in_lng          is not null and new.clock_in_lng          is distinct from old.clock_in_lng)
+       or (old.clock_in_accuracy_m   is not null and new.clock_in_accuracy_m   is distinct from old.clock_in_accuracy_m)
+       or (old.clock_in_distance_ft  is not null and new.clock_in_distance_ft  is distinct from old.clock_in_distance_ft)
+       or (old.clock_in_fix          is not null and new.clock_in_fix          is distinct from old.clock_in_fix)
+       or (old.clock_out_lat         is not null and new.clock_out_lat         is distinct from old.clock_out_lat)
+       or (old.clock_out_lng         is not null and new.clock_out_lng         is distinct from old.clock_out_lng)
+       or (old.clock_out_accuracy_m  is not null and new.clock_out_accuracy_m  is distinct from old.clock_out_accuracy_m)
+       or (old.clock_out_distance_ft is not null and new.clock_out_distance_ft is distinct from old.clock_out_distance_ft)
+       or (old.clock_out_fix         is not null and new.clock_out_fix         is distinct from old.clock_out_fix) then
         raise exception
             'Where a clock in or out happened is recorded once, by the phone that punched, and cannot be changed.'
             using errcode = '42501';

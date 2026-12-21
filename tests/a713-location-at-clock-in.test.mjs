@@ -167,13 +167,23 @@ test('r122 keeps "crew pull only their own shifts": the rebuilt view ends in the
   assert.doesNotMatch(sql, /was jsonb := case when/);
 });
 
-test('the phone: database 64, the flag off until r122, nothing sent or asked while off', () => {
+test('a place is written ONCE: an empty clock-out place can be filled at clock out, nothing already there changes', () => {
+  const sql = read('supabase_r122_clock_in_location.sql');
+  const cols = ['clock_in_lat', 'clock_in_lng', 'clock_in_accuracy_m', 'clock_in_distance_ft', 'clock_in_fix',
+    'clock_out_lat', 'clock_out_lng', 'clock_out_accuracy_m', 'clock_out_distance_ft', 'clock_out_fix'];
+  for (const c of cols) {
+    assert.match(sql, new RegExp(`old\\.${c}\\s+is not null and new\\.${c}\\s+is distinct from old\\.${c}\\)`),
+      `${c}: a guard without "old is not null" refuses every clock out on a shift already sent at clock in`);
+  }
+});
+
+test('the phone: database 64, the flag on now r122 is live, nothing asked while the company setting is off', () => {
   const db = read('app/src/main/java/com/fenceestimator/app/data/AppDatabase.kt');
   assert.match(db, /version = 64,/);
   assert.match(db, /MIGRATION_62_63, MIGRATION_63_64\)/);
   const sync = read('app/src/main/java/com/fenceestimator/app/cloud/EntitySync.kt');
-  assert.match(sync, /internal const val CLOCK_LOCATION_COLUMNS_LIVE = false/,
-    'flip only with r122 applied: one unknown key fails every shift insert');
+  assert.match(sync, /internal const val CLOCK_LOCATION_COLUMNS_LIVE = true/,
+    'r122 is live: the columns exist, so the stamps travel');
   const manifest = read('app/src/main/AndroidManifest.xml').replace(/<!--[\s\S]*?-->/g, '');
   assert.match(manifest, /ACCESS_FINE_LOCATION/);
   assert.doesNotMatch(manifest, /ACCESS_BACKGROUND_LOCATION/, 'never background location');

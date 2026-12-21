@@ -131,8 +131,9 @@ class ClockLocationTest {
         assertFalse(ClockLocation.shouldAsk(companyRecords = false, columnsLive = true))
         assertFalse(ClockLocation.shouldAsk(companyRecords = true, columnsLive = false))
         assertTrue(ClockLocation.shouldAsk(companyRecords = true, columnsLive = true))
-        // This build: r122 is not applied, so nobody is asked.
-        assertFalse(ClockLocation.shouldAsk(true, CLOCK_LOCATION_COLUMNS_LIVE))
+        // This build: r122 is live, so a company that switched it on is asked, and no other.
+        assertTrue(ClockLocation.shouldAsk(true, CLOCK_LOCATION_COLUMNS_LIVE))
+        assertFalse(ClockLocation.shouldAsk(null, CLOCK_LOCATION_COLUMNS_LIVE))
     }
 
     private fun stamped(): TimeEntry = TimeEntry(syncId = "s-1", jobId = 1, startedAt = 1_000L, endedAt = 2_000L)

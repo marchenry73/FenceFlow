@@ -1675,13 +1675,13 @@ data class CloudTimeEntry(
 /**
  * The location columns of time_entries (supabase_r122) exist in the cloud.
  *
- * FALSE until r122 is applied. One unknown key fails the whole insert, so
+ * TRUE since r122 went live (21 Dec 2026). One unknown key fails the whole insert, so
  * while this is false the stamps are left out of the push AND no phone asks
  * for a location at all (ClockLocation.shouldAsk): a stamp that cannot travel
  * would be a promise to the crew line that the office sees it. Flip it in the
  * same change that applies r122.
  */
-internal const val CLOCK_LOCATION_COLUMNS_LIVE = false
+internal const val CLOCK_LOCATION_COLUMNS_LIVE = true
 
 /**
  * What a phone sends for a shift the first time -- the insert-only pass of
