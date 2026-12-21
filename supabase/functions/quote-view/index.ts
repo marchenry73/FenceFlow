@@ -1442,6 +1442,34 @@ function phoneLast4s(text: unknown): string[] {
 }
 
 /**
+ * Spend one of the phone check's tries (quote_phone_try). "ok": a try was
+ * spent and the digits may be compared; "locked": inside a lockout, or this try
+ * started one; "refused": anything else, an error included (a counter that did
+ * not record the try must not hand out a free guess). r124 makes each lockout
+ * longer than the last and answers LOCKED_ALERT, once, on the try that starts
+ * the second (eight wrong answers since the last right one): the money phones
+ * are told, because only the office can ring the customer and ask.
+ */
+async function spendPhoneTry(
+  admin: ReturnType<typeof createClient>,
+  job: Record<string, unknown>,
+): Promise<"ok" | "locked" | "refused"> {
+  const gate = await admin.rpc("quote_phone_try", { jid: job.id });
+  if (!gate.error && gate.data === "OK") return "ok";
+  if (!gate.error && gate.data === "LOCKED_ALERT") {
+    const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
+    await alarmOffice(admin, job as { company_id: string; customer_name?: string | null }, false, {
+      title: "Wrong phone digits on a quote link",
+      body: `The quote link for ${who} has had 8 wrong answers to its phone check in a row. ` +
+        `It is locked for an hour now, and longer after each further miss. If it was not them, ` +
+        `the link may have been passed on: ring them before anything is signed.`,
+    });
+    return "locked";
+  }
+  return gate.data === "LOCKED" ? "locked" : "refused";
+}
+
+/**
  * The last four digits of the phone on the job, checked exactly as an approval
  * checks them and counted against the same five tries. null when they match or
  * when the job has no phone to check; otherwise the refusal to send.
@@ -1456,8 +1484,8 @@ async function refusedByPhone(
   const locked = () => json({ error: "Too many attempts. Try again in a few minutes." }, 429);
   const wrong = () => json({ code: "phone_mismatch", error: "Those last four digits don't match our records." }, 400);
   if (job.quote_phone_locked_until && Date.parse(String(job.quote_phone_locked_until)) > Date.now()) return locked();
-  const gate = await admin.rpc("quote_phone_try", { jid: job.id });
-  if (gate.error || gate.data !== "OK") return gate.data === "LOCKED" ? locked() : wrong();
+  const gate = await spendPhoneTry(admin, job);
+  if (gate !== "ok") return gate === "locked" ? locked() : wrong();
   const typed = String(phone4 ?? "").replace(/\D/g, "");
   if (typed.length !== 4 || !phoneLast4s(job.phone).includes(typed)) return wrong();
   await admin.rpc("quote_phone_clear", { jid: job.id });
@@ -2018,6 +2046,35 @@ Deno.serve(async (req) => {
     // is on the record.
     const justApproved = !job.quote_approved_at;
 
+    // The figure the page shows right now (pageFigures -- the same function
+    // the view below uses) is the price being agreed to, and it is recorded
+    // with the approval, in the same UPDATE, so there is never an approved
+    // quote without its price or a price without its approval.
+    //
+    // Read, and the stale-page check made, BEFORE the phone gate: after it, a
+    // right guess sent with a wrong total answered quote_changed and a wrong
+    // guess answered phone_mismatch, so the answer confirmed the digits without
+    // approving anything. Both are pure reads; nothing is written or sent.
+    let figures: Awaited<ReturnType<typeof pageFigures>> | null = null;
+    if (justApproved) {
+      figures = await pageFigures(admin, job);
+      if (!figures.ok) {
+        return json({ error: "We could not record your approval just now. Please try again in a moment." }, 500);
+      }
+      // A page may say which total it showed. If the contractor changed the
+      // quote while it sat open, approving must not record a price the
+      // homeowner never saw: they reload, see the new figure, and approve that.
+      // A page that does not send it (every page cached before this) is
+      // judged by the current figure, as before.
+      const seen = Number(body?.total);
+      if (body?.total != null && Number.isFinite(seen) && Math.abs(seen - figures.total) > 0.5) {
+        return json({
+          code: "quote_changed",
+          error: "This quote was updated after you opened it. Reload the page to see the current price, then approve.",
+        }, 409);
+      }
+    }
+
     // -------------------------------------------------- phone gate --------
     // A forwarded link lets anyone who has it -- a neighbour, a spouse who
     // was never the buyer, whoever the customer sent it to for an opinion --
@@ -2049,13 +2106,13 @@ Deno.serve(async (req) => {
         // bounded a burst -- and there are only ten thousand four-digit codes.
         // quote_phone_try() takes the row lock, so concurrent guesses queue up
         // instead of overlapping.
-        const gate = await admin.rpc("quote_phone_try", { jid: job.id });
-        if (gate.error || gate.data !== "OK") {
+        const gate = await spendPhoneTry(admin, job);
+        if (gate !== "ok") {
           // Anything that is not a clean OK is refused, an error included: a
           // counter that did not record the attempt must not hand out a free
           // guess. Only the lockout is told apart, and only by the status
           // code the caller already got for a lockout above.
-          if (gate.data === "LOCKED") {
+          if (gate === "locked") {
             return json({ error: "Too many attempts. Try again in a few minutes." }, 429);
           }
           return json({ code: "phone_mismatch", error: "Those last four digits don't match our records." }, 400);
@@ -2097,27 +2154,8 @@ Deno.serve(async (req) => {
     // The timestamp this request wrote, so the contract email names the same approval.
     let approvedAtIso = "";
     let approvedBy = job.quote_approved_name || name;
-    if (justApproved) {
-      // The figure the page shows right now (pageFigures -- the same function
-      // the view below uses) is the price being agreed to, and it is recorded
-      // with the approval, in the same UPDATE, so there is never an approved
-      // quote without its price or a price without its approval.
-      const figures = await pageFigures(admin, job);
-      if (!figures.ok) {
-        return json({ error: "We could not record your approval just now. Please try again in a moment." }, 500);
-      }
-      // A page may say which total it showed. If the contractor changed the
-      // quote while it sat open, approving must not record a price the
-      // homeowner never saw: they reload, see the new figure, and approve that.
-      // A page that does not send it (every page cached before this) is
-      // judged by the current figure, as before.
-      const seen = Number(body?.total);
-      if (body?.total != null && Number.isFinite(seen) && Math.abs(seen - figures.total) > 0.5) {
-        return json({
-          code: "quote_changed",
-          error: "This quote was updated after you opened it. Reload the page to see the current price, then approve.",
-        }, 409);
-      }
+    if (justApproved && figures) {
+      // figures: read before the phone gate, above.
       // THE PRICE HAS COLLAPSED BELOW SOMETHING SHE ALREADY AGREED TO.
       //
       // Refuse, write nothing, leave the earlier agreement exactly where it
