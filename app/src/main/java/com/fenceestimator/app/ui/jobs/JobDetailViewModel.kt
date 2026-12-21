@@ -123,6 +123,32 @@ class JobDetailViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), EMPTY_TOTALS)
 
     /**
+     * The job's balance ([JobMoney.balance]: owed to us, or negative if owed
+     * back), for choosing the tab the screen opens on ([startingTab]). NULL
+     * until the job, its lines, its sides and its change orders have all been
+     * read, which is the difference from reading [contractTotal] and
+     * [changeOrders]: both of those start from a stand-in (no totals, no
+     * orders), and a stand-in balance would open a finished job on the wrong
+     * tab and then hold it there. Same figure as the Money tab's "Still owed",
+     * except on a cancelled job nobody has said what was kept: the Money tab
+     * shows no balance there, and this counts it as keeping nothing, so a
+     * cancelled job that took money opens on Money, where that is settled.
+     */
+    val openingBalance: StateFlow<Double?> = combine(
+        repository.observeJob(jobId),
+        repository.observeLineItems(jobId),
+        repository.observeFenceRuns(jobId),
+        repository.observeChangeOrders(jobId)
+    ) { currentJob, items, runs, orders ->
+        currentJob?.let { j ->
+            val live = EstimateEngine.computeTotals(
+                j, items, EstimateEngine.linearFeet(j, runs), orders, runs
+            ).grandTotal
+            JobMoney.balance(j, JobMoney.owedAgainst(j, JobMoney.billableTotal(j, live, orders)))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /**
      * The figure this job is billed against: the price the customer accepted
      * (plus extra work signed since) once they have, the live estimate until
      * then -- see [JobMoney.billableTotal]. Every "still owed", payment request,

@@ -408,16 +408,26 @@ fun JobDetailScreen(
         }
     }
     // WHICH TAB IS SHOWING. Keyed on the job, like the rest of this screen's
-    // per-job state, so opening another job starts on Quote rather than
+    // per-job state, so opening another job starts on its own tab rather than
     // wherever the last one was left.
     // Saveable, so coming back from the drawing or the estimate lands on the
     // tab they were opened from.
-    var selectedTab by rememberSaveable(currentJob.syncId) { mutableStateOf(JobTab.QUOTE) }
+    // Null until decided: the job opens on the tab its stage calls for
+    // (startingTab), and that choice is then held, so recording the last
+    // payment on a finished job does not move the screen off Money under the
+    // person's thumb. Quote is shown while a finished job's balance is read.
+    var selectedTab by rememberSaveable(currentJob.syncId) { mutableStateOf<JobTab?>(null) }
+    val openingBalance by viewModel.openingBalance.collectAsState()
+    val openingTab = startingTab(currentJob, openingBalance)
+    LaunchedEffect(currentJob.syncId, openingTab) {
+        if (selectedTab == null && openingTab != null) selectedTab = openingTab
+    }
+    val wantedTab = selectedTab ?: openingTab ?: JobTab.QUOTE
     val tabs = remember(sectionOrder) { tabsWorthShowing(sectionOrder) }
     // A tab this account has nothing on is absent, so the remembered choice can
     // name a tab that is not there -- a crew account on a job whose Money tab
     // has gone. Fall back rather than show an empty list.
-    val activeTab = if (selectedTab in tabs) selectedTab else tabs.firstOrNull() ?: JobTab.QUOTE
+    val activeTab = if (wantedTab in tabs) wantedTab else tabs.firstOrNull() ?: JobTab.QUOTE
     val shownKeys = remember(sectionOrder, activeTab) { sectionsOnTab(sectionOrder, activeTab) }
 
     // The one question each emitter below asks. It reads the same sectionOrder

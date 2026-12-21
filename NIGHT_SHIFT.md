@@ -5,7 +5,7 @@
 **State at the start** (17269859, branch night-shift-2026-12-20, tree clean, 18:17)
 - LIVE: the website from main; SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1625 (this branch at e3e26003, phone database 63) for the owner's company only since 20 Dec 16:45, 1.1573 for every other company. NOT live: every website change on this branch, r121, and the functions create-checkout-session, quote-approval-email, quote-view, lead-intake as they stand here. The next app must have a version code above 1625.
 - **Next free: test a709, SQL r122, phone database 64.** (a708 used 20 Dec night: a failed 3D picture keeps the quote page.) (a707 used 20 Dec evening: the quote link's phone check.)
-- **20 Dec night cycle:** four items of section 1 done (a708, PaymentDay, payments.csv refunds, same-minute shift). Section 1 now holds only the phone-check lock (needs SQL) and owner items; next is the product plan item 1 (S2).
+- **20 Dec night cycle:** four items of section 1 done (a708, PaymentDay, payments.csv refunds, same-minute shift). Section 1 now holds only the phone-check lock (needs SQL) and owner items. Product plan item 1 (S2) done; next is item 2 (R1).
 - The owner's history file still ends at 12 Dec. Read in full again tonight by a second reader against the code, with the ideas list; what it found that the older inventories do not hold is marked "new" below.
 
 **Measured tonight, before any change**
@@ -50,7 +50,7 @@ The owner said, 20 Dec evening: work mostly on FenceFlow, do extraordinary work,
 - Every item ends with a "See it on screen" line in MORNING_REPORT.md (screen, what to tap, what to look for) and its tests. Strings in en, es and fr.
 
 ### Order for tonight (tick here when done, with the commit)
-- [ ] 1. S2 - A job opens on the tab that fits its stage: draft/sent on Quote, approved/scheduled on Build, finished with a balance on Money. Pure function in ui/jobs/JobDetailTabs.kt, used at JobDetailScreen.kt:~415, unit test. (S)
+- [x] 1. S2 - A job opens on the tab that fits its stage: draft/sent on Quote, approved/scheduled on Build, finished with a balance on Money. Pure function in ui/jobs/JobDetailTabs.kt, used at JobDetailScreen.kt:~415, unit test. (S) Done (JobStartingTabTest): `startingTab(job, balance)`; also cancelled with money either way -> Money, reapproval -> Quote, finished and square -> Quote. The view model's `openingBalance` is null until the job, lines, sides and change orders are read, so a finished job waits (shows Quote) rather than opening wrong; the first decided tab is held (a payment recorded on Money does not move the screen). A crew login still falls back to the first tab it has. Needs an app build.
 - [ ] 2. R1 - Hide the manual Review card (JobDetailScreen.kt:~1837, ReviewRequestFields) when the automatic review email is on; show one line "Review email sent / goes on <date>". (S)
 - [ ] 3. S1 - One "Send quote" button opening one sheet: Email, Text the link, Send later, Preview. Same code paths underneath; extract JobDetailScreen.kt:~840-1547 into ui/jobs/SendQuoteSheet.kt. "Waiting for signal" line must still show. (M)
 - [ ] 4. R2 - More tab: top group of 5 (Customers, Hours To Approve, Crew & Employees, Business Reports, Settings); the rest under a collapsed "Less used" row. NavGraph.kt JobsMoreEntry / JobsMoreSection in JobsListScreen.kt; keep JobsBottomNavTest reachability. (S)

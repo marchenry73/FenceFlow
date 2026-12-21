@@ -11,6 +11,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.fenceestimator.app.R
+import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.JobStatus
+import kotlin.math.abs
 
 /**
  * The four groups the job screen's sections are shown in.
@@ -121,6 +124,38 @@ internal fun sectionsOnTab(order: List<String>, tab: JobTab): List<String> =
  */
 internal fun tabsWorthShowing(order: List<String>): List<JobTab> =
     JobTab.values().toList().filter { tab -> order.any { SECTION_TABS[it] == tab } }
+
+/**
+ * The tab a job opens on, from where the job stands (product plan S2).
+ *
+ * A quote still being written or waiting on an answer opens on Quote; a job
+ * the customer agreed to and that is still to be built opens on Build; a
+ * finished or cancelled job with money still to settle either way (owed to
+ * us, or owed back) opens on Money. A finished job that is square opens on
+ * Quote, the job's overview, as every job did before this.
+ *
+ * A job needing reapproval opens on Quote whatever its status: the next thing
+ * to do is send the new price.
+ *
+ * [balance] is [JobMoney.balance] against what the job is owed against, or
+ * null while it is still being worked out. The answer is null only when the
+ * balance is what decides it (finished or cancelled) and is not known yet, so
+ * the screen can wait for it instead of opening on one tab and jumping to
+ * another. Whether the tab exists for this account (Money is absent for a
+ * crew login) is the screen's fallback, not this function's.
+ */
+internal fun startingTab(job: Job, balance: Double?): JobTab? {
+    if (job.reapprovalRequiredAt != null) return JobTab.QUOTE
+    val settled = job.cancelledAt != null || job.status == JobStatus.COMPLETED
+    if (settled) {
+        val b = balance ?: return null
+        return if (abs(b) > 0.005) JobTab.MONEY else JobTab.QUOTE
+    }
+    return when (job.status) {
+        JobStatus.ACCEPTED -> JobTab.BUILD
+        JobStatus.DRAFT, JobStatus.SENT, JobStatus.DECLINED, JobStatus.COMPLETED -> JobTab.QUOTE
+    }
+}
 
 /**
  * The tab strip, pinned above the cards.
