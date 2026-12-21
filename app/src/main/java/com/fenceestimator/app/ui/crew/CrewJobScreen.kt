@@ -100,6 +100,14 @@ fun CrewJobScreen(
         }
     )
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    // Home's Today card pressed Clock in for this job: followed once, here,
+    // by the one clock-in this screen has (CrewToday.arrival decides).
+    LaunchedEffect(jobId) {
+        if (CrewToday.clockInRequested.value == jobId) {
+            CrewToday.clockInRequested.value = null
+            viewModel.clockInOnArrival()
+        }
+    }
     LaunchedEffect(Unit) {
         viewModel.message.collect {
             snackbarHostState.showSnackbar(context.getString(it.textRes, *it.args.toTypedArray()))

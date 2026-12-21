@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crew "Today" card at the top of crew Home (ui/crew/CrewToday.kt). Button words: short, they sit three in a row. -->
+<resources>
+    <string name="crew_today_title">Today</string>
+    <string name="crew_today_clock_in">Clock in</string>
+    <string name="crew_today_on_the_clock">On the clock</string>
+    <string name="crew_today_on_my_way">On my way</string>
+    <!-- Always 2 or more. Tapping it opens the schedule. -->
+    <string name="crew_today_more">%1$d jobs today: see them all</string>
+</resources>

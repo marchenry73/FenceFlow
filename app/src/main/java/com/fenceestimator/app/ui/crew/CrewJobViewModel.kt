@@ -178,6 +178,38 @@ class CrewJobViewModel(
     }
 
     /**
+     * The Home "Today" card's Clock in (CrewToday), followed once this screen
+     * opens. Read from the database itself, not from [employees] and
+     * [timeEntries], which start empty: decided on that first frame, the
+     * shift could be put on the job's assignee instead of the person holding
+     * the phone, or a second shift started beside a running one.
+     */
+    fun clockInOnArrival() {
+        if (session.state.value.isGuestDemo) return
+        viewModelScope.launch {
+            val staff = repository.observeEmployees().first()
+            val current = repository.observeJob(jobId).first() ?: return@launch
+            val entries = repository.observeTimeEntries(jobId).first()
+            val profileId = SupabaseModule.currentUserId()
+            val email = session.state.value.email
+            val identity = ClockInIdentity.resolve(staff, current.assignedEmployeeId, profileId, email)
+            when (
+                CrewToday.arrival(
+                    kept = current.accessEndedAt != null,
+                    mayClockIn = ClockInIdentity.canClockIn(staff, profileId, email),
+                    identity = identity,
+                    entries = entries
+                )
+            ) {
+                CrewToday.Arrival.CLOCK_IN -> (identity as? ClockInIdentity.Result.Resolved)
+                    ?.let { startOrAsk(it.employeeId, it.hourlyRate, staff) }
+                CrewToday.Arrival.NO_IDENTITY -> _message.tryEmit(UiMessage(R.string.crew_clock_in_no_identity))
+                CrewToday.Arrival.NOTHING -> Unit
+            }
+        }
+    }
+
+    /**
      * Clocks in somebody else by name: a foreman starting the crew's day from
      * one phone. Needs the right to sign off hours, the same as changing them.
      */
@@ -214,9 +246,9 @@ class CrewJobViewModel(
      * Starts the clock, unless this person is still on it at another job. Two
      * open shifts are the same hours paid twice, so that one is asked about.
      */
-    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double) = clockInGate.enter(employeeId) { someoneThere ->
+    private suspend fun startOrAsk(employeeId: Long, hourlyRate: Double, staff: List<com.fenceestimator.app.data.Employee> = employees.value) = clockInGate.enter(employeeId) { someoneThere ->
         val elsewhere = repository.runningElsewhere(employeeId, jobId)
-        val person = employees.value.firstOrNull { it.id == employeeId }
+        val person = staff.firstOrNull { it.id == employeeId }
         val remote = if (elsewhere.isEmpty() && person != null) clockOnAnotherPhone(person.syncId) else null
         // With nobody left to ask, the clock starts, as it does without a
         // signal: hours on two phones show in the office, lost ones nowhere.

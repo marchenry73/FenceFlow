@@ -83,6 +83,7 @@ import com.fenceestimator.app.R
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.PaymentStatus
+import com.fenceestimator.app.data.crewSeesPhone
 import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.Money
@@ -370,6 +371,28 @@ fun JobsListScreen(
         if (crewAttentionViewModel != null) crewAttentionViewModel.items.collectAsState().value
         else emptyList()
     val keptJobIds = heldJobs.map { it.id }.toSet()
+    // The crew's Today card (CrewToday): today's job and its three buttons,
+    // above the attention list, which then drops its own "today" row for it.
+    val runningTimers by remember { app.repository.observeRunningTimers() }
+        .collectAsState(initial = emptyList())
+    val todayStaff by remember { app.repository.observeEmployees() }
+        .collectAsState(initial = emptyList())
+    val crewToday = if (isCrewRole && tab == JobsTab.HOME) {
+        com.fenceestimator.app.ui.crew.CrewToday.card(
+            jobs = jobs,
+            now = System.currentTimeMillis(),
+            guestDemo = session.isGuestDemo,
+            timeAndCrew = ent.timeAndCrew,
+            mayClockIn = com.fenceestimator.app.cloud.ClockInIdentity.canClockIn(
+                todayStaff, com.fenceestimator.app.cloud.SupabaseModule.currentUserId(), session.email
+            ),
+            crewSeesPhone = profile.crewSeesPhone,
+            running = runningTimers,
+            employees = todayStaff,
+            signedInProfileId = com.fenceestimator.app.cloud.SupabaseModule.currentUserId(),
+            signedInEmail = session.email
+        )
+    } else null
     // An `if`, not `?.takeIf { }?.let { }`, for the reason spelled out above
     // crewAttentionItems: this block holds a rememberCoroutineScope, a
     // remember and a dialog with composable lambdas in it, so it is the
@@ -970,6 +993,23 @@ fun JobsListScreen(
                         }
                     }
                 }
+                // The crew's Today card (CrewToday), first of the crew's own cards.
+                if (crewToday != null) {
+                    item {
+                        com.fenceestimator.app.ui.crew.CrewTodayCard(
+                            card = crewToday,
+                            onOpenJob = onOpenJob,
+                            onOpenCrewJob = onOpenCrewJob,
+                            // Asked of the crew screen, which clocks in on
+                            // arrival with its own rules; nothing starts here.
+                            onClockIn = { id ->
+                                com.fenceestimator.app.ui.crew.CrewToday.clockInRequested.value = id
+                                onOpenCrewJob(id)
+                            },
+                            onOpenSchedule = onOpenSchedule
+                        )
+                    }
+                }
                 // Crew's own view of "what is waiting on me" -- see
                 // ui/crew/CrewAttention.kt for why this is a closed, separate
                 // list rather than a filtered slice of the office dashboard
@@ -987,7 +1027,7 @@ fun JobsListScreen(
                     item {
                         val sync by app.autoSync.state.collectAsState()
                         com.fenceestimator.app.ui.crew.CrewAttentionSection(
-                            items = crewAttentionItems,
+                            items = com.fenceestimator.app.ui.crew.CrewToday.withoutCardRow(crewAttentionItems, crewToday),
                             online = online,
                             lastSyncedAt = sync.lastSyncedAt,
                             // A kept job opens where a kept job opens (see

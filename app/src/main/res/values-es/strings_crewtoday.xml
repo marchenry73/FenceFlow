@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crew_today_title">Hoy</string>
+    <string name="crew_today_clock_in">Marcar entrada</string>
+    <string name="crew_today_on_the_clock">Ya en turno</string>
+    <string name="crew_today_on_my_way">Voy en camino</string>
+    <string name="crew_today_more">%1$d trabajos hoy: verlos todos</string>
+</resources>
