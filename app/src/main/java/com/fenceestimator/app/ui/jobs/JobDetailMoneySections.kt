@@ -1577,8 +1577,7 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
         var amountText by remember { mutableStateOf(if (owed > 0.005) "%.2f".format(java.util.Locale.US, owed) else "") }
         var method by remember { mutableStateOf(com.fenceestimator.app.data.PaymentMethod.CASH) }
         var reference by remember { mutableStateOf("") }
-        val dayFormat = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US) }
-        var dateText by remember { mutableStateOf(dayFormat.format(java.util.Date())) }
+        var dateText by remember { mutableStateOf(PaymentDay.today()) }
         val amount = com.fenceestimator.app.ui.components.typedAmount(amountText) ?: 0.0
         // MORE THAN THE BALANCE.
         //
@@ -1601,9 +1600,7 @@ internal fun RecordPaymentControl(job: Job, contractTotal: Double, viewModel: Jo
         // on screen.
         val isOverpayment = amount > owed + 0.005
         var overpayAcknowledged by remember(amountText) { mutableStateOf(false) }
-        val parsedDate = remember(dateText) {
-            runCatching { dayFormat.parse(dateText)?.time }.getOrNull()
-        }
+        val parsedDate = remember(dateText) { PaymentDay.parse(dateText) }
 
         // The same money, twice. A card payment posts itself through the
         // webhook, and the natural next move is to also write it down by hand
