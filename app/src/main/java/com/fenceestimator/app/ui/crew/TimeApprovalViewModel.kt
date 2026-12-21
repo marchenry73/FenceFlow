@@ -48,6 +48,23 @@ fun shiftTimesMoved(entry: TimeEntry, newStartedAt: Long?, newEndedAt: Long?): B
         minute(newEndedAt) != minute(entry.endedAt)
 }
 
+/**
+ * Whether the review dialog's times may be approved.
+ *
+ * A finish after the start, as before -- or the times left as recorded. Both
+ * boxes are read to the minute, so a shift clocked in and out inside one
+ * minute (a tap by mistake, a crew member who clocked straight back out) read
+ * 07:00 to 07:00 untouched, was "times invalid" and could only be rejected or
+ * retyped. Untouched, [TimeApprovalViewModel.approve] sends the recorded
+ * times, not these, so they are what is judged.
+ */
+fun reviewTimesValid(entry: TimeEntry, newStart: Long?, newEnd: Long?): Boolean {
+    if (newStart == null || newEnd == null) return false
+    if (newEnd > newStart) return true
+    val recordedEnd = entry.endedAt ?: return false
+    return !shiftTimesMoved(entry, newStart, newEnd) && recordedEnd > entry.startedAt
+}
+
 /** "15:30" on the day of [sameDayAs], or null when [text] is not a time of day. */
 fun timeOnDay(text: String, sameDayAs: Long): Long? {
     val (hour, minute) = hourAndMinute(text) ?: return null

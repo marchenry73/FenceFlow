@@ -690,10 +690,12 @@ private fun ReviewShiftDialog(
 
     val newStart = timeOnDay(startText, entry.startedAt)
     val newEnd = correctedEnd(entry, newStart, endText)
-    val timesValid = newStart != null && newEnd != null && newEnd > newStart
+    val timesValid = reviewTimesValid(entry, newStart, newEnd)
     // Priced by the shift's own rule, so a recorded break comes off here as it
-    // does on the card and in the pay.
-    val corrected = if (timesValid) entry.copy(startedAt = newStart!!, endedAt = newEnd) else entry
+    // does on the card and in the pay. Untouched, that is the recorded shift.
+    val corrected = if (timesValid && shiftTimesMoved(entry, newStart, newEnd)) {
+        entry.copy(startedAt = newStart!!, endedAt = newEnd)
+    } else entry
     // A correction is a different act from an approval: it goes to the server
     // through correct_time_entry, it is recorded against the person who made
     // it, and the crew member reads the reason. So the note stops being

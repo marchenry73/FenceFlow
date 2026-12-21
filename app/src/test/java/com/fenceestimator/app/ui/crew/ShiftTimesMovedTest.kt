@@ -81,4 +81,38 @@ class ShiftTimesMovedTest {
         val entry = shift()
         assertTrue(shiftTimesMoved(entry, null, toTheMinute(entry.endedAt!!)))
     }
+
+    @Test
+    fun `a shift clocked in and out inside one minute can be approved untouched`() {
+        // 18:00:37 to 18:00:52: both boxes read 18:00, which was "times invalid".
+        val entry = shift(ended = clockIn + 15_000L)
+        val start = toTheMinute(entry.startedAt)
+        val end = toTheMinute(entry.endedAt!!)
+        assertTrue(start == end)
+        assertTrue(reviewTimesValid(entry, start, end))
+    }
+
+    @Test
+    fun `typed times that end at or before the start are still refused`() {
+        val entry = shift()
+        val start = toTheMinute(entry.startedAt)
+        assertFalse(reviewTimesValid(entry, start, start))
+        assertFalse(reviewTimesValid(entry, start, start - 60_000L))
+        // A one-minute shift whose start was retyped onto its end is a change, judged as typed.
+        val short = shift(ended = clockIn + 15_000L)
+        assertFalse(reviewTimesValid(short, toTheMinute(short.startedAt) + 60_000L, toTheMinute(short.endedAt!!)))
+    }
+
+    @Test
+    fun `an ordinary day, a missing time and an open shift`() {
+        val entry = shift()
+        assertTrue(reviewTimesValid(entry, toTheMinute(entry.startedAt), toTheMinute(entry.endedAt!!)))
+        assertFalse(reviewTimesValid(entry, null, toTheMinute(entry.endedAt!!)))
+        assertFalse(reviewTimesValid(entry, toTheMinute(entry.startedAt), null))
+        val open = shift(ended = null)
+        assertFalse(reviewTimesValid(open, toTheMinute(open.startedAt), toTheMinute(open.startedAt)))
+        // A recorded finish equal to the start is no shift at all.
+        val zero = shift(ended = clockIn)
+        assertFalse(reviewTimesValid(zero, toTheMinute(clockIn), toTheMinute(clockIn)))
+    }
 }
