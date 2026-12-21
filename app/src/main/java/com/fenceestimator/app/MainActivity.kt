@@ -770,10 +770,16 @@ class MainActivity : FragmentActivity() {
         if (!settling) noteChatToOpen(intent)
     }
 
-    /** A tapped chat alert. The nav host goes there once the app is past its lock screen. */
+    /**
+     * A tapped chat alert, or a long-press shortcut on the app icon. The nav
+     * host goes there once the app is past its lock screen.
+     */
     private fun noteChatToOpen(intent: android.content.Intent?) {
         com.fenceestimator.app.cloud.CrewChat.keyOrNull(intent?.getStringExtra(Notifications.EXTRA_CHAT))
             ?.let { (application as FenceEstimatorApp).crewChat.requestedChat.value = it }
+        com.fenceestimator.app.ui.nav.AppShortcuts.kindOrNull(
+            intent?.getStringExtra(com.fenceestimator.app.ui.nav.AppShortcuts.EXTRA)
+        )?.let { com.fenceestimator.app.ui.nav.AppShortcuts.requested.value = it }
     }
 
     override fun onRestart() {
@@ -1278,6 +1284,14 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onBack = { navController.popBackStack() }
             )
         }
+    }
+
+    // A shortcut on the app icon. Back to Home, which follows it once the
+    // sign-in and the job list are read (AppShortcuts.resolve); a stack
+    // without Home leaves it waiting for Home.
+    val requestedShortcut by com.fenceestimator.app.ui.nav.AppShortcuts.requested.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(requestedShortcut) {
+        if (requestedShortcut != null) navController.popBackStack(Routes.JOBS, inclusive = false)
     }
 
     // A tapped chat alert. Cleared first, so it is followed once.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon (ui/nav/AppShortcuts.kt). Short label: about 10 characters; long: about 25. -->
+<resources>
+    <string name="shortcut_new_job">New job</string>
+    <string name="shortcut_new_job_long">Start a new job</string>
+    <string name="shortcut_clock_in">Clock in</string>
+    <string name="shortcut_clock_in_long">Clock in on today’s job</string>
+    <string name="shortcut_today">Today</string>
+    <string name="shortcut_today_long">Today’s schedule</string>
+</resources>

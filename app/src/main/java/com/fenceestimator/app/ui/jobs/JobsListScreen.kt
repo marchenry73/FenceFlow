@@ -224,6 +224,45 @@ fun JobsListScreen(
             onOpenAccess != null,
     )
 
+    // LONG-PRESS SHORTCUTS ON THE APP ICON (AppShortcuts). Put on the
+    // launcher for this login, in the app's language; a shortcut tapped there
+    // is followed here once what it depends on is read.
+    val shortcutContext = androidx.compose.ui.platform.LocalContext.current
+    val shortcutKinds = com.fenceestimator.app.ui.nav.AppShortcuts.offered(
+        resolved = session.resolved, guestDemo = session.isGuestDemo,
+        canEditJobs = session.canEditJobs, timeAndCrew = ent.timeAndCrew
+    )
+    androidx.compose.runtime.LaunchedEffect(shortcutKinds, loadedProfile?.language) {
+        val language = loadedProfile?.language ?: return@LaunchedEffect
+        if (!session.resolved) return@LaunchedEffect
+        com.fenceestimator.app.ui.nav.AppShortcuts.publish(shortcutContext.applicationContext, language, shortcutKinds)
+    }
+    val requestedShortcut by com.fenceestimator.app.ui.nav.AppShortcuts.requested.collectAsState()
+    // Null until the database answers, unlike `jobs` (which starts empty).
+    val shortcutJobs by remember { app.repository.observeJobs() }
+        .collectAsState(initial = null)
+    androidx.compose.runtime.LaunchedEffect(
+        requestedShortcut, session.resolved, session.canEditJobs, ent.timeAndCrew, loadedProfile != null, shortcutJobs
+    ) {
+        val kind = requestedShortcut ?: return@LaunchedEffect
+        val step = com.fenceestimator.app.ui.nav.AppShortcuts.resolve(
+            kind, resolved = session.resolved, guestDemo = session.isGuestDemo,
+            canEditJobs = session.canEditJobs, timeAndCrew = ent.timeAndCrew,
+            profileLoaded = loadedProfile != null, jobs = shortcutJobs, now = System.currentTimeMillis()
+        )
+        if (step == com.fenceestimator.app.ui.nav.AppShortcuts.Step.Wait) return@LaunchedEffect
+        // Cleared before acting, so it is followed once.
+        com.fenceestimator.app.ui.nav.AppShortcuts.requested.value = null
+        when (step) {
+            com.fenceestimator.app.ui.nav.AppShortcuts.Step.NewJob ->
+                loadedProfile?.let { p -> viewModel.createJob(p) { id -> onOpenJob(id) } }
+            is com.fenceestimator.app.ui.nav.AppShortcuts.Step.OpenCrewJob -> onOpenCrewJob(step.jobId)
+            com.fenceestimator.app.ui.nav.AppShortcuts.Step.Schedule -> onOpenSchedule()
+            com.fenceestimator.app.ui.nav.AppShortcuts.Step.Home,
+            com.fenceestimator.app.ui.nav.AppShortcuts.Step.Wait -> tab = JobsTab.HOME
+        }
+    }
+
     // Shown once, on the first open. Covers only the things that are not
     // guessable and cost money when found out late.
     val tourScope = rememberCoroutineScope()
