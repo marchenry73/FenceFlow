@@ -92,10 +92,11 @@ test("the panels under the picture are drawn after a picture that fails", async 
      function renderChangeOrders(){ drawn.push('changeOrders'); }
      function renderProgress(){ drawn.push('progress'); }
      function renderTrust(){ drawn.push('trust'); }
+     function renderAgreement(){ drawn.push('agreement'); }
      ${fn("load")}
      return load;`)($, "en", {}, async () => ({ ok: true, status: 200, json: async () => ({ runs: RUNS }) }), drawn);
   await load();
-  assert.deepEqual(drawn, ["cancel", "decline", "changeOrders", "progress", "trust"]);
+  assert.deepEqual(drawn, ["cancel", "decline", "changeOrders", "progress", "trust", "agreement"]);
   assert.match(els.stage.innerHTML, /<svg data-flat>/);
 });
 

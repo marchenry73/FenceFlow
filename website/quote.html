@@ -280,6 +280,13 @@
                  background:rgba(255,255,255,.06);color:#fff;font-size:16.5px;
                  margin:10px 0 14px;font-family:inherit}
   .approve input::placeholder{color:#8593A8}
+  /* What you are agreeing to (renderAgreement): a short list between the
+     lead and the name box, in the lead's colour so the button stays loudest. */
+  .approve .agree{margin:4px 0 6px;padding:12px 14px;border:1px solid #3A4A63;border-radius:9px;
+                  font-size:14px;line-height:1.45;color:#D5DDE8}
+  .approve .agree h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#AEBBCC}
+  .approve .agree ul{margin:0;padding-left:18px}
+  .approve .agree li+li{margin-top:4px}
   .approve input:focus{outline:none;border-color:var(--orange);
                        box-shadow:0 0 0 3px rgba(255,90,31,.22)}
 
@@ -511,6 +518,12 @@ const L = {
     trustWarrantyOne: '1-year workmanship warranty',
     trustWarranty: '%s-year workmanship warranty',
     trustReviews: 'Read our reviews',
+    agreeHead: 'What you are agreeing to',
+    agreeWork: 'The fence shown on this page, for %s in total.',
+    agreeDeposit: 'A deposit of %s, asked for once you approve.',
+    agreeRest: 'The rest, %s, asked for when the work is finished.',
+    agreeUntil: 'This price holds until %s.',
+    agreeChanges: 'If the fence is changed later, you will be asked to approve it again.',
     readyHead: 'Ready to go ahead?',
     leadPlain: 'Type your name and press approve — that tells us to put you on the schedule. You’ll get a copy of everything.',
     leadPay: 'Type your name to approve. We’ll take you straight to the deposit payment, and you’ll get a copy of everything.',
@@ -709,6 +722,12 @@ const L = {
     trustWarrantyOne: 'Garantía de mano de obra de 1 año',
     trustWarranty: 'Garantía de mano de obra de %s años',
     trustReviews: 'Lea nuestras reseñas',
+    agreeHead: 'Lo que está aceptando',
+    agreeWork: 'La cerca que se muestra en esta página, por %s en total.',
+    agreeDeposit: 'Un depósito de %s, que se pide en cuanto apruebe.',
+    agreeRest: 'El resto, %s, que se pide cuando el trabajo esté terminado.',
+    agreeUntil: 'Este precio es válido hasta el %s.',
+    agreeChanges: 'Si la cerca cambia más adelante, se le pedirá que la apruebe de nuevo.',
     readyHead: '¿Listo para seguir adelante?',
     leadPlain: 'Escriba su nombre y pulse aprobar — con eso le ponemos en el calendario. Recibirá copia de todo.',
     leadPay: 'Escriba su nombre para aprobar. Le llevamos directo al pago del depósito y recibirá copia de todo.',
@@ -890,6 +909,12 @@ const L = {
     trustWarrantyOne: 'Garantie main-d’œuvre de 1 an',
     trustWarranty: 'Garantie main-d’œuvre de %s ans',
     trustReviews: 'Lire nos avis',
+    agreeHead: 'Ce que vous acceptez',
+    agreeWork: 'La clôture présentée sur cette page, pour %s au total.',
+    agreeDeposit: 'Un acompte de %s, demandé dès votre validation.',
+    agreeRest: 'Le reste, %s, demandé une fois les travaux terminés.',
+    agreeUntil: 'Ce prix est valable jusqu’au %s.',
+    agreeChanges: 'Si la clôture change par la suite, on vous demandera de la valider à nouveau.',
     readyHead: 'Prêt à lancer les travaux ?',
     leadPlain: 'Saisissez votre nom et validez — cela nous dit de vous mettre au planning. Vous recevrez une copie de tout.',
     leadPay: 'Saisissez votre nom pour valider. Nous vous emmenons directement au paiement de l’acompte, et vous recevrez une copie de tout.',
@@ -1199,6 +1224,7 @@ function setLang(code) {
       <h2 data-t="readyHead">Ready to go ahead?</h2>
       <p style="font-size:14px;color:#AEBBCC" id="approveLead" data-t="leadPlain">Type your name and press approve &mdash; that tells
         us to put you on the schedule. You&rsquo;ll get a copy of everything.</p>
+      <div id="agreeList" class="agree" style="display:none"></div>
       <input id="signName" placeholder="Your full name" data-t="namePlaceholder" autocomplete="name">
       <!-- Shown only once the server (quote-view GET, signatureCaptureReady)
            says it can actually store a drawing -- never a control that looks
@@ -1361,6 +1387,40 @@ async function load(){
   renderChangeOrders();
   renderProgress();
   renderTrust();
+  renderAgreement();
+}
+
+/* WHAT YOU ARE AGREEING TO (plan item A3), above the name box: [key, ...args]
+   lines. Only facts this page already shows (the total, the deposit, the
+   date the price holds to) and rules the product keeps (a material change to
+   the drawing re-opens the approval -- docs/REAPPROVAL_RULE.md; the balance
+   is asked for once the work is finished -- workFinished). Never a term only
+   the contractor's own contract can set: no cancellation fee, no schedule.
+   Empty whenever the approve box is not drawn (render()'s branches). */
+function agreementLines(q){
+  if(!q || q.cancelledAt || q.approvedAt || q.approvalBlocked || (q.workFinished && q.signedAt)) return [];
+  const total=Number(q.total)||0;
+  if(!(total>0.005)) return [];
+  const out=[['agreeWork', money(total)]];
+  const deposit=Number(q.deposit)||0;
+  if(deposit>0.005){
+    out.push(['agreeDeposit', money(deposit)]);
+    if(total-deposit>0.005) out.push(['agreeRest', money(total-deposit)]);
+  }
+  if(validUntilText(q)) out.push(['agreeUntil', validUntilText(q)]);
+  out.push(['agreeChanges']);
+  return out;
+}
+
+/* Draws agreementLines into #agreeList. From load() after render(), which is
+   left alone (tests run it with fixed helper lists). */
+function renderAgreement(){
+  const el=$('agreeList');
+  const rows=agreementLines(quote);
+  el.style.display=rows.length?'':'none';
+  el.innerHTML=rows.length
+    ? '<h3>'+esc(tr('agreeHead'))+'</h3><ul>'+rows.map(r=>'<li>'+esc(tr.apply(null, r))+'</li>').join('')+'</ul>'
+    : '';
 }
 
 /* WHY TO TRUST THIS CONTRACTOR (plan item A2): "In business since 2009",
