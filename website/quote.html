@@ -505,6 +505,7 @@ const L = {
     gate: 'gate', gates: 'gates',
     earthHint: 'Drag to move · pinch or scroll to zoom',
     earthAround: 'See all around',
+    flatPlanNote: 'This browser can’t show the 3D preview, so here is the plan.',
     dragHint: 'Drag to look around · two fingers to move · pinch to zoom',
     showOld: 'Show the old fence',
     quoteUnavailable: 'That quote is no longer available.',
@@ -686,6 +687,7 @@ const L = {
     gate: 'portón', gates: 'portones',
     earthHint: 'Arrastre para moverse · pellizque o use la rueda para acercar',
     earthAround: 'Ver alrededor',
+    flatPlanNote: 'Este navegador no puede mostrar la vista en 3D, así que aquí está el plano.',
     dragHint: 'Arrastre para mirar alrededor · dos dedos para desplazarse · pellizque para acercar',
     showOld: 'Mostrar la cerca vieja',
     quoteUnavailable: 'Ese presupuesto ya no está disponible.',
@@ -850,6 +852,7 @@ const L = {
     gate: 'portail', gates: 'portails',
     earthHint: 'Glissez pour vous déplacer · pincez ou utilisez la molette pour zoomer',
     earthAround: 'Voir tout autour',
+    flatPlanNote: 'Ce navigateur ne peut pas afficher la vue en 3D, voici donc le plan.',
     dragHint: 'Faites glisser pour regarder autour · deux doigts pour déplacer · pincez pour zoomer',
     showOld: 'Afficher l’ancienne clôture',
     quoteUnavailable: 'Ce devis n’est plus disponible.',
@@ -1689,7 +1692,7 @@ function render(){
 
   if((q.runs||[]).length){
     $('stage').style.display='';
-    build3D(q.runs);
+    showFence(q.runs);
     // The address puts the fence in the real yard. The a= override exists so
     // a demo can stand any drawing on any address; the imagery is the same
     // public imagery any web map serves.
@@ -3488,7 +3491,7 @@ function renderFlatPlan(runs, stageEl){
   stageEl.innerHTML =
     '<div style="padding:16px">'
     +'<p style="font-size:13px;color:var(--muted);margin-bottom:10px">'
-    +'This browser can’t show the 3D preview, so here is the plan.</p>'
+    +esc(tr('flatPlanNote'))+'</p>'
     +sceneFlatPlanSVG(runs, 720, 380)
     +'</div>';
 }
@@ -4218,6 +4221,23 @@ function sceneMeanColour(data){
   return [Math.round(r/n), Math.round(g/n), Math.round(b/n)];
 }
 
+/* The picture is drawn inside render(), and load() draws the cancel, decline
+   and change-order panels and the call/text/email row only after render()
+   returns. build3D() throws when three.min.js did not load or the WebGL
+   renderer will not start although sceneWebglAvailable() said yes, and that
+   throw took every one of those panels with it. A picture that fails is now
+   the flat plan, and never anything more. */
+function showFence(runs,attempt){
+  try{ build3D(runs,attempt); }
+  catch(e){
+    // A half-built scene may already have published its hooks; the map
+    // attach in render() must not reach into it.
+    window.__fence=null;
+    const stage=$('stage');
+    try{ renderFlatPlan(runs, stage); }catch(e2){ stage.style.display='none'; }
+  }
+}
+
 function build3D(runs,attempt){
   const stage=$('stage');
   // The stage was display:none a moment ago and layout may not have settled,
@@ -4228,7 +4248,7 @@ function build3D(runs,attempt){
     // setTimeout, not requestAnimationFrame: a link opened in a background
     // tab never gets an animation frame, so an rAF retry loop simply never
     // ran and the fence was never built at all.
-    if((attempt||0)<60) setTimeout(()=>build3D(runs,(attempt||0)+1),50);
+    if((attempt||0)<60) setTimeout(()=>showFence(runs,(attempt||0)+1),50);
     return;
   }
 
