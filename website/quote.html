@@ -216,6 +216,22 @@
      specific promise the product can't keep. */
   #nextSteps:not(:empty){font-size:14.5px;color:var(--ok-dk);margin-top:10px;padding-top:12px;
              border-top:1px solid var(--ok-line)}
+  /* Where the job stands (progressSteps): five marks in one row, each a
+     fifth of the strip, so at 360px a label wraps under its dot rather than
+     the row scrolling. */
+  #progressSteps{list-style:none;margin:14px 0 0;padding:0;display:flex;gap:6px}
+  #progressSteps .ps{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;
+             text-align:center;font-size:12.5px;line-height:1.25;color:var(--muted)}
+  #progressSteps .ps-dot{width:24px;height:24px;border-radius:50%;box-sizing:border-box;margin-bottom:6px;
+             border:2px solid var(--ok-line);background:var(--paper);
+             display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  #progressSteps .ps-done{color:var(--ok-dk)}
+  #progressSteps .ps-done .ps-dot{background:var(--ok-dk);border-color:var(--ok-dk);color:var(--paper)}
+  #progressSteps .ps-now{color:var(--text);font-weight:600}
+  #progressSteps .ps-now .ps-dot{border-color:var(--ok-dk);border-width:3px}
+  #progressSteps .ps-name,#progressSteps .ps-when{overflow-wrap:anywhere}
+  #progressSteps .ps-when{font-weight:400;color:var(--muted);margin-top:2px}
+  #progressSteps .ps-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
   /* ------- how to pay -------
      Read with a thumb at about 390px. The method's name sits ABOVE its value
@@ -472,6 +488,16 @@ const L = {
     nextStepsPaid: 'Your deposit has been received. Next, the contractor will be in touch to confirm a schedule.',
     nextStepsReady: 'Next, the contractor will be in touch to schedule the work.',
     nextStepsFinished: 'The work is finished.',
+    nextStepsBooked: 'Your fence is on the schedule. The steps below show where it stands.',
+    stepsLabel: 'Where your job stands',
+    stepApproved: 'Approved',
+    stepDepositDue: 'Deposit due',
+    stepDepositPaid: 'Deposit paid',
+    stepScheduled: 'Scheduled',
+    stepDateToCome: 'Date to come',
+    stepBuilding: 'Building',
+    stepDone: 'Done',
+    stepIsDone: 'done',
     readyHead: 'Ready to go ahead?',
     leadPlain: 'Type your name and press approve — that tells us to put you on the schedule. You’ll get a copy of everything.',
     leadPay: 'Type your name to approve. We’ll take you straight to the deposit payment, and you’ll get a copy of everything.',
@@ -655,6 +681,16 @@ const L = {
     nextStepsPaid: 'Se recibió su depósito. Siguiente paso: el contratista se pondrá en contacto para confirmar una fecha.',
     nextStepsReady: 'Siguiente paso: el contratista se pondrá en contacto para programar el trabajo.',
     nextStepsFinished: 'El trabajo está terminado.',
+    nextStepsBooked: 'Su cerca ya está en el calendario. Los pasos de abajo muestran cómo va.',
+    stepsLabel: 'Cómo va su trabajo',
+    stepApproved: 'Aprobado',
+    stepDepositDue: 'Depósito pendiente',
+    stepDepositPaid: 'Depósito pagado',
+    stepScheduled: 'Programado',
+    stepDateToCome: 'Fecha por fijar',
+    stepBuilding: 'En obra',
+    stepDone: 'Terminado',
+    stepIsDone: 'hecho',
     readyHead: '¿Listo para seguir adelante?',
     leadPlain: 'Escriba su nombre y pulse aprobar — con eso le ponemos en el calendario. Recibirá copia de todo.',
     leadPay: 'Escriba su nombre para aprobar. Le llevamos directo al pago del depósito y recibirá copia de todo.',
@@ -821,6 +857,16 @@ const L = {
     nextStepsPaid: 'Votre acompte a été reçu. Prochaine étape : l’entreprise vous contactera pour confirmer une date.',
     nextStepsReady: 'Prochaine étape : l’entreprise vous contactera pour planifier les travaux.',
     nextStepsFinished: 'Les travaux sont terminés.',
+    nextStepsBooked: 'Votre clôture est au planning. Les étapes ci-dessous montrent où elle en est.',
+    stepsLabel: 'Où en est votre chantier',
+    stepApproved: 'Validé',
+    stepDepositDue: 'Acompte à régler',
+    stepDepositPaid: 'Acompte réglé',
+    stepScheduled: 'Planifié',
+    stepDateToCome: 'Date à venir',
+    stepBuilding: 'En chantier',
+    stepDone: 'Terminé',
+    stepIsDone: 'fait',
     readyHead: 'Prêt à lancer les travaux ?',
     leadPlain: 'Saisissez votre nom et validez — cela nous dit de vous mettre au planning. Vous recevrez une copie de tout.',
     leadPay: 'Saisissez votre nom pour valider. Nous vous emmenons directement au paiement de l’acompte, et vous recevrez une copie de tout.',
@@ -1036,6 +1082,7 @@ function setLang(code) {
       <img id="approvedSignatureImg" style="display:none;max-width:260px;width:100%;margin-top:12px;
            background:#fff;border:1px solid var(--ok-line);border-radius:8px;padding:6px">
       <div id="nextSteps"></div>
+      <ol id="progressSteps" style="display:none"></ol>
     </div>
 
     <div class="panel">
@@ -1289,6 +1336,7 @@ async function load(){
   renderCancelAsk();
   renderDecline();
   renderChangeOrders();
+  renderProgress();
 }
 
 /* The fence type in the reader's language: [on its own, after "Cerca de" /
@@ -1347,11 +1395,70 @@ function installTotals(runs, pxPerFoot){
 function nextStepsKey(q){
   // Nothing left to schedule.
   if(q.workFinished) return 'nextStepsFinished';
+  // A day is on the calendar: "will be in touch to schedule" is no longer
+  // true. The strip under the sentence (progressSteps) shows the day and
+  // whether a deposit is still owed.
+  if(q.scheduledDate && !isNaN(new Date(q.scheduledDate).getTime())) return 'nextStepsBooked';
   if(q.deposit>0.005){
     const due=(q.depositDue!=null)?q.depositDue:q.deposit;
     return (due>0.005) ? 'nextStepsPending' : 'nextStepsPaid';
   }
   return 'nextStepsReady';
+}
+
+/* WHERE THE JOB STANDS, once she said yes (plan item A1): Approved, the
+   deposit (only when one was asked), Scheduled, Building, Done. Each mark is
+   'done', 'now' (what is being waited on) or 'todo'. Pure, `now` passed in,
+   so a714 can call it. Built only from what quote-view already sends, plus
+   scheduledDate, which it sends only after an approval or a signing.
+   Nothing on a cancelled job, a job declined after the yes, before she
+   agreed, or while she has asked to cancel: none has a next step to show. */
+function progressSteps(q, now){
+  if(!q || q.cancelledAt || q.paymentsStopped) return [];
+  if(q.cancelRequest && q.cancelRequest.askedAt) return [];
+  if(!q.approvedAt && !(q.workFinished && q.signedAt)) return [];
+  const finished=!!q.workFinished;
+  const start=q.scheduledDate ? new Date(q.scheduledDate).getTime() : NaN;
+  const booked=!isNaN(start);
+  const steps=[{key:'stepApproved', state:'done'}];
+  let owed=false;
+  if(Number(q.deposit)>0.005){
+    // nextStepsKey's own reading: under a cent is paid.
+    const due=(q.depositDue!=null)?Number(q.depositDue):Number(q.deposit);
+    owed=!finished && due>0.005;
+    steps.push({key:'stepDeposit', state:owed?'now':'done'});
+  }
+  steps.push({key:'stepScheduled', state:(finished||booked)?'done':owed?'todo':'now', date:booked?q.scheduledDate:null});
+  steps.push({key:'stepBuilding', state:finished?'done':(booked && start<=now)?'now':'todo'});
+  steps.push({key:'stepDone', state:finished?'done':'todo'});
+  return steps;
+}
+
+/* Draws progressSteps into the thank-you strip. Called by load() after
+   render(), by markApproved(), and taken down by renderCancelAsk(); render()
+   itself is left alone (several tests run it with a fixed set of helpers). */
+function renderProgress(){
+  const el=$('progressSteps');
+  const steps=progressSteps(quote, Date.now());
+  el.style.display=steps.length?'':'none';
+  el.innerHTML='';
+  if(!steps.length) return;
+  el.setAttribute('aria-label', tr('stepsLabel'));
+  let current=false;
+  el.innerHTML=steps.map(s=>{
+    const name=s.key==='stepDeposit' ? (s.state==='done'?'stepDepositPaid':'stepDepositDue') : s.key;
+    const when=s.key==='stepScheduled'
+      ? (s.date ? new Date(s.date).toLocaleDateString(LANG) : (s.state==='done' ? '' : tr('stepDateToCome')))
+      : '';
+    // One mark is "the step" for a screen reader, the first one open.
+    const here=s.state==='now' && !current; if(here) current=true;
+    return '<li class="ps ps-'+s.state+'"'+(here?' aria-current="step"':'')+'>'
+      +'<span class="ps-dot" aria-hidden="true">'+(s.state==='done'?'&#10003;':'')+'</span>'
+      +'<span class="ps-name">'+esc(tr(name))+'</span>'
+      +(when?'<span class="ps-when">'+esc(when)+'</span>':'')
+      +(s.state==='done'?'<span class="ps-sr"> ('+esc(tr('stepIsDone'))+')</span>':'')
+      +'</li>';
+  }).join('');
 }
 
 /* MAY THE CUSTOMER KEEP A COPY OF THIS QUOTE?
@@ -2241,6 +2348,7 @@ function markApproved(name){
   $('approvedText').textContent=tr('approvedThanks', name,
     quote.company.name||tr('yourContractor'));
   $('nextSteps').textContent=tr(nextStepsKey(quote));
+  renderProgress();
   // An approved quote no longer expires, here or in the copy she keeps.
   const until=document.querySelector('#totals [data-valid-until]');
   if(until) until.remove();
@@ -2839,6 +2947,7 @@ function renderCancelAsk(){
   $('coSign').style.display='none';
   // Nor is the next step a deposit and a date for the work.
   $('nextSteps').textContent='';
+  $('progressSteps').innerHTML=''; $('progressSteps').style.display='none';
   if(!quote.cancelledAt) return;
   // Cancelled from this page a moment ago: what render() leaves out of a
   // cancelled job's page comes off this one too.

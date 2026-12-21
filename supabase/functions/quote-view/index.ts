@@ -74,7 +74,10 @@ const JOB_COLUMNS = "id, sync_id, company_id, customer_name, address, phone, sta
   "quote_viewed_at, quote_approved_at, quote_approved_name, calibration_pixels_per_foot, " +
   "quote_phone_attempts, quote_phone_locked_until, reapproval_required_at, reapproval_reason, " +
   // Cancelling leaves the status alone (r45), so this date is the only sign of it.
-  "cancelled_at";
+  "cancelled_at, " +
+  // The day the work is booked for (supabase_schema.sql), told to the page
+  // only once she agreed: see scheduledDate in the answer.
+  "scheduled_date";
 
 /** The answer to approving a cancelled job. The page has its own words for the code. */
 const jobCancelled = () =>
@@ -2447,6 +2450,12 @@ Deno.serve(async (req) => {
     ...(declinedAfterYes ? { paymentsStopped: true } : {}),
     // Only when true: the page's pay button then asks for balanceDue.
     ...(workFinished ? { workFinished } : {}),
+    // The day the work is booked for, for the page's "where your job stands"
+    // strip. Only once she agreed (online or signed in person) and while the
+    // job still stands: a quote she has not said yes to has no booking to
+    // tell her about, and a cancelled or declined job has none left.
+    ...(job.scheduled_date && !closed && !declinedAfterYes && (job.quote_approved_at || signedContract)
+      ? { scheduledDate: job.scheduled_date } : {}),
     // Only on a finished job signed in person: the page says so instead of
     // asking her to approve a fence that is already standing.
     ...(workFinished && signedContract ? { signedAt: job.signed_at } : {}),
