@@ -30,7 +30,8 @@ const trFor = (c) => (key, ...args) => {
 };
 const esc = (s) => String(s);
 
-const NAMES = line('const WIZ_STEP_NAMES = ');
+// Since a722 (S3 piece 2) Who and Build are one screen too: five steps shown.
+const NAMES = line('const WIZ_STEP_NAMES = ') + line('const WIZ_STEP_STARTS = ') + take('wizShownStep');
 const RATES = line('const WIZ_RATE_BOXES = ') + line('const wizBoxValue = ');
 const RATE_IDS = ['wz_tax', 'wz_markup', 'wz_discount', 'wz_labor_ft', 'wz_labor_flat', 'wz_min_charge',
   'wz_min_labor_charge', 'wz_waste', 'wz_gate_rate', 'wz_teardown_on', 'wz_teardown_feet', 'wz_teardown_flat',
@@ -66,40 +67,40 @@ function screen({ saveOk = true, outOfRange = false, priced = { status: 200, bod
 }
 const type = (s, id, v) => { s.els[id].value = v; (s.els[id].listeners.input || []).forEach((f) => f()); };
 
-test('the frame counts six steps, and rates and estimate are both "Price"', () => {
+test('the frame counts five steps, and rates and estimate are both "Price"', () => {
   const paint = take('wizPaintFrame');
   const label = (c, step) => {
     const els = { wizStepTitle: {}, wizStepLabel: {}, wizNext: {} };
     new Function('wiz', 'tr', '$', `${NAMES}\n${paint}\nwizPaintFrame();`)({ step, job: {} }, trFor(c), (id) => els[id]);
     return els.wizStepLabel.textContent;
   };
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((s) => label('en', s)), ['Step 1 of 6 — Who', 'Step 2 of 6 — Build',
-    'Step 3 of 6 — Fence line & gates', 'Step 4 of 6 — Price', 'Step 4 of 6 — Price', 'Step 5 of 6 — Schedule & paperwork',
-    'Step 6 of 6 — Send']);
-  assert.equal(label('es', 5), 'Paso 4 de 6 — Precio');
-  assert.equal(label('fr', 4), 'Étape 4 sur 6 — Prix');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((s) => label('en', s)), ['Step 1 of 5 — Who & build', 'Step 1 of 5 — Who & build',
+    'Step 2 of 5 — Fence line & gates', 'Step 3 of 5 — Price', 'Step 3 of 5 — Price', 'Step 4 of 5 — Schedule & paperwork',
+    'Step 5 of 5 — Send']);
+  assert.equal(label('es', 5), 'Paso 3 de 5 — Precio');
+  assert.equal(label('fr', 4), 'Étape 3 sur 5 — Prix');
   for (const c of ['en', 'es', 'fr']) for (let s = 1; s <= 7; s++) assert.ok(!/\?|undefined/.test(label(c, s)), `${c} ${s}: ${label(c, s)}`);
 });
 
-test('the rail has six marks with the Price mark lit on both stored steps', () => {
+test('the rail has five marks with the Price mark lit on both stored steps', () => {
   const rail = (step) => new Function('wiz', `${NAMES}\n${take('wizRailHtml')}\nreturn wizRailHtml();`)({ step });
-  for (const [step, at] of [[1, 0], [4, 3], [5, 3], [6, 4], [7, 5]]) {
+  for (const [step, at] of [[1, 0], [2, 0], [3, 1], [4, 2], [5, 2], [6, 3], [7, 4]]) {
     const segs = rail(step).match(/class="seg [a-z]*"/g);
-    assert.equal(segs.length, 6);
+    assert.equal(segs.length, 5);
     assert.equal(segs.findIndex((s) => s.includes('now')), at, `step ${step}`);
     assert.equal(segs.filter((s) => s.includes('done')).length, at, `step ${step}`);
   }
 });
 
-test('the Send step offers five "Change" buttons, each opening the stored step it names', () => {
+test('the Send step offers four "Change" buttons, each opening the stored step it names', () => {
   const html = new Function('wiz', 'zeroQuoteBlockedOn', 'runs', 'esc', 'tr', 'quoteLinkFor', 'd', 'dateLocale',
     `${NAMES}\n${take('wizStepSendHtml')}\nreturn wizStepSendHtml();`)(
     { job: {} }, () => false, [], esc, trFor('en'), () => 'https://example.invalid/q', (v) => new Date(v), () => 'en-US');
   const buttons = [...html.matchAll(/data-wiz-goto="(\d)">([^<]*)</g)].map((m) => [+m[1], m[2]]);
   const tr = trFor('en');
-  assert.deepEqual(buttons, [[1, 'wizStepWho'], [2, 'wizStepBuild'], [3, 'wizStepRuns'], [4, 'wizStepPrice'],
+  assert.deepEqual(buttons, [[1, 'wizStepWhoBuild'], [3, 'wizStepRuns'], [4, 'wizStepPrice'],
     [6, 'wizStepSchedule']].map(([n, key]) => [n, tr('wizChangeStepBtn', tr(key))]));
-  assert.ok(buttons[3][1].includes('Price') && buttons[4][1].includes('Schedule'));
+  assert.ok(buttons[2][1].includes('Price') && buttons[3][1].includes('Schedule'));
 });
 
 test('one Price screen: stored 5 opens it too, Next is hidden, and pricing starts after the boxes are noted', () => {

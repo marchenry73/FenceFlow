@@ -635,19 +635,20 @@ test("GAP (pinned): the New client wizard's send step applies no unverified-pric
   office.load(catalog, items);
   assert.ok(office.unverifiedPricesOn(job).length >= 5, "control: this job would be blocked at the job sheet");
   assert.match(grabFn(DASH, "renderQuoteBlock"), /unverifiedPricesOn\(/, "control: the job sheet's quote block asks");
-  const wizStep = new Function("wiz", "zeroQuoteBlockedOn", "runs", "esc", "tr", "quoteLinkFor", "d", "WIZ_STEP_NAMES",
+  // (WIZ_STEP_STARTS since a722: the stored step each "Change" button opens.)
+  const wizStep = new Function("wiz", "zeroQuoteBlockedOn", "runs", "esc", "tr", "quoteLinkFor", "d", "WIZ_STEP_NAMES", "WIZ_STEP_STARTS",
     grabFn(DASH, "wizStepSendHtml") + "\nreturn wizStepSendHtml;")(
     { job: { ...job, quote_sent_at: null } }, () => false, [], (s) => String(s), (k) => k, () => "https://example.invalid/q", (v) => new Date(v),
-    ["a", "b", "c", "d", "e", "f"]);
+    ["a", "b", "c", "d", "e"], [1, 3, 4, 6, 7]);
   const html = wizStep();
   const disabled = (id) => new RegExp('id="' + id + '"[^>]*\\bdisabled\\b').test(html);
   for (const id of ["wz_q_copy", "wz_q_open", "wz_q_sent"]) assert.ok(html.includes('id="' + id + '"'), "control: " + id + " is rendered");
   for (const id of ["wz_q_copy", "wz_q_open", "wz_q_sent"]) assert.equal(disabled(id), false, id + " is enabled with unchecked prices on the quote");
   // Teeth: the same renderer with the zero-quote gate ON does disable them, so the check can see a disabled button.
-  const gated = new Function("wiz", "zeroQuoteBlockedOn", "runs", "esc", "tr", "quoteLinkFor", "d", "WIZ_STEP_NAMES",
+  const gated = new Function("wiz", "zeroQuoteBlockedOn", "runs", "esc", "tr", "quoteLinkFor", "d", "WIZ_STEP_NAMES", "WIZ_STEP_STARTS",
     grabFn(DASH, "wizStepSendHtml") + "\nreturn wizStepSendHtml;")(
     { job: { ...job, quote_sent_at: null } }, () => true, [], (s) => String(s), (k) => k, () => "https://example.invalid/q", (v) => new Date(v),
-    ["a", "b", "c", "d", "e", "f"])();
+    ["a", "b", "c", "d", "e"], [1, 3, 4, 6, 7])();
   assert.ok(new RegExp('id="wz_q_copy"[^>]*\\bdisabled\\b').test(gated), "control: a gated step disables Copy link");
 });
 

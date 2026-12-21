@@ -48,7 +48,9 @@ const stripHtmlComments = (src) => src.replace(/<!--[\s\S]*?-->/g, "");
 const fn = (head) => region(head, "\n}\n") + "\n}";
 
 const frameMarkup = stripHtmlComments(region('<div class="overlay" id="wizOverlay">', "\n</div></div>\n"));
-const namesSrc = region("const WIZ_STEP_NAMES = ", "\n");
+// The names, the stored step each opens on, and the shown-step count (a722).
+const namesSrc = region("const WIZ_STEP_NAMES = ", "\nfunction wizShownStep") + "\n" + fn("function wizShownStep(step){");
+const stepConsts = vm.runInNewContext(namesSrc + "\n;({ WIZ_STEP_NAMES, WIZ_STEP_STARTS })");
 const paintSrc = code(fn("function wizPaintFrame(){"));
 const renderSrc = code(fn("async function wizRenderStep(){"));
 const whoSrc = code(fn("function wizStepWhoHtml(){"));
@@ -80,11 +82,12 @@ test("the frame's buttons carry a data-t, and wizPaintFrame reads in each langua
     vm.runInContext(namesSrc + "\n" + paintSrc + "\nwizPaintFrame();", ctx);
     return [els.wizStepTitle.textContent, els.wizStepLabel.textContent, els.wizNext.textContent];
   };
-  // Six steps shown since Pricing and Estimate became one Price screen (a711);
-  // wiz.step still counts seven, so step 7 is shown as 6.
-  assert.deepEqual(run("en", { step: 3, job: {} }), ["New client", "Step 3 of 6 — Fence line & gates", "Next"]);
-  assert.deepEqual(run("es", { step: 3, job: {} }), ["Cliente nuevo", "Paso 3 de 6 — Cerca y portones", "Siguiente"]);
-  assert.deepEqual(run("fr", { step: 7, job: { customer_name: "Dupont" } }), ["Dupont", "Étape 6 sur 6 — Envoi", "Terminer"]);
+  // Five steps shown since Pricing and Estimate became one Price screen (a711)
+  // and Who and Build one screen (a722); wiz.step still counts seven, so
+  // step 7 is shown as 5.
+  assert.deepEqual(run("en", { step: 3, job: {} }), ["New client", "Step 2 of 5 — Fence line & gates", "Next"]);
+  assert.deepEqual(run("es", { step: 3, job: {} }), ["Cliente nuevo", "Paso 2 de 5 — Cerca y portones", "Siguiente"]);
+  assert.deepEqual(run("fr", { step: 7, job: { customer_name: "Dupont" } }), ["Dupont", "Étape 5 sur 5 — Envoi", "Terminer"]);
   assert.equal(run("es", { step: 2, revisit: true, job: {} })[2], "Guardar y volver");
   // Closed wizard: nothing to paint, and no throw (setLang calls it regardless).
   assert.deepEqual(run("en", null), ["", "", ""]);
@@ -106,9 +109,9 @@ test("the frame, Who and Send code has none of the old English", () => {
 
 test("the Send step, rendered for real in Spanish, has no English left", () => {
   const render = (c, job) => new Function("wiz", "zeroQuoteBlockedOn", "runs", "esc", "tr", "quoteLinkFor", "d",
-    "WIZ_STEP_NAMES", "dateLocale", fn("function wizStepSendHtml(){") + "\nreturn wizStepSendHtml;")(
+    "WIZ_STEP_NAMES", "WIZ_STEP_STARTS", "dateLocale", fn("function wizStepSendHtml(){") + "\nreturn wizStepSendHtml;")(
     { job }, () => false, [], esc, trFor(c), () => "https://example.invalid/q", (v) => new Date(v),
-    vm.runInNewContext(namesSrc.replace(/^const WIZ_STEP_NAMES = /, "").replace(/;\s*$/, "")),
+    stepConsts.WIZ_STEP_NAMES, stepConsts.WIZ_STEP_STARTS,
     () => ({ es: "es-US", fr: "fr-CA" })[c] || "en-US")();
   const es = render("es", { quote_approved_at: "2026-12-01T12:00:00Z", quote_approved_name: "Ana" });
   for (const s of [lang.es.jobSecQuotePage, lang.es.jobPreviewBtn, lang.es.wizMarkSentBtn, lang.es.wizAllSetHead,
@@ -116,8 +119,10 @@ test("the Send step, rendered for real in Spanish, has no English left", () => {
     assert.ok(es.includes(esc(s)), `missing in es: ${s}`);
   }
   for (const s of ["Change ", "Preview it", "Mark as sent", "Approved by", "Everything"]) assert.ok(!es.includes(s), `English in es: ${s}`);
-  // Five "Change" buttons: every shown step but Send itself (a711: one Price step).
-  assert.equal((es.match(/data-wiz-goto="/g) || []).length, 5);
+  // Four "Change" buttons: every shown step but Send itself (a711: one Price
+  // step; a722: one Who & build step).
+  assert.equal((es.match(/data-wiz-goto="/g) || []).length, 4);
+  assert.ok(es.includes(esc("Cambiar: " + lang.es.wizStepWhoBuild)));
   assert.ok(!es.includes("Cambiar: Envío"));
   assert.ok(render("fr", {}).includes(esc(lang.fr.qStatusNotSent)));
   assert.ok(render("en", { quote_approved_at: "2026-12-01T12:00:00Z" }).includes("Approved by the customer on "));
@@ -130,8 +135,9 @@ test("every key the wizard frame, Who and Send use exists in en/es/fr with the s
     for (const m of src.matchAll(/\btr\(\s*'([A-Za-z0-9_]+)'/g)) used.add(m[1]);
     for (const m of src.matchAll(/'(wiz\w+Btn)'/g)) used.add(m[1]);
   }
-  // Six shown steps since Pricing and Estimate became one Price step (a711).
-  assert.equal([...used].filter((k) => k.startsWith("wizStep") && k !== "wizStepOf").length, 6);
+  // Five shown steps since Pricing and Estimate became one Price step (a711)
+  // and Who and Build one step (a722).
+  assert.equal([...used].filter((k) => k.startsWith("wizStep") && k !== "wizStepOf").length, 5);
   assert.ok(used.size >= 40, `expected 40+ keys, found ${used.size}`);
   const count = (s) => (s.match(/%s/g) || []).length;
   for (const key of used) {
@@ -140,7 +146,7 @@ test("every key the wizard frame, Who and Send use exists in en/es/fr with the s
       assert.equal(count(lang[c][key]), count(lang.en[key]), `${c}.${key} has the wrong number of %s`);
     }
   }
-  const NEW = ["wizNewClient", "wizStepOf", "wizStepWho", "wizStepBuild", "wizStepRuns", "wizStepPrice",
+  const NEW = ["wizNewClient", "wizStepOf", "wizStepWhoBuild", "wizStepRuns", "wizStepPrice",
     "wizStepSchedule", "wizStepSend", "wizBackBtn", "wizNextBtn", "wizFinishBtn",
     "wizSaveReturnBtn", "wizAddrFound", "wizAddrUpdated", "wizMarkSentBtn", "wizAllSetHead", "wizAllSetBody",
     "wizChangeStepBtn"];

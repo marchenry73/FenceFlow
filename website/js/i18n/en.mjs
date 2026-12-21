@@ -2471,7 +2471,7 @@ hoaMaybeSentMsg:'No clear answer came back, so the letter to %s may have gone. C
     // own lines. Those steps otherwise reuse the job sheet's job*/addr*/qStatus*.
     wizNewClient:'New client', wizStepOf:'Step %s of %s — %s',
     wizStepWho:'Who', wizStepBuild:'Build', wizStepRuns:'Fence line & gates', wizStepPricing:'Pricing',
-    wizStepEstimate:'Estimate', wizStepSchedule:'Schedule & paperwork', wizStepSend:'Send', wizStepPrice:'Price',
+    wizStepEstimate:'Estimate', wizStepSchedule:'Schedule & paperwork', wizStepSend:'Send', wizStepPrice:'Price', wizStepWhoBuild:'Who & build',
     wizBackBtn:'Back', wizNextBtn:'Next', wizFinishBtn:'Finish', wizSaveReturnBtn:'Save and return',
     wizAddrFound:'Found: %s.', wizAddrUpdated:'Address updated.',
     wizMarkSentBtn:'Mark as sent', wizAllSetHead:'Everything\'s set',

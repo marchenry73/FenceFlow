@@ -28704,10 +28704,15 @@ function wizTemplateGroups(templates){
 // Translation keys, not names: read through tr() at the moment they're shown,
 // so the step label and the Send step's "Change …" buttons follow the office's
 // language (they were English on a Spanish or French page).
-// Six steps are SHOWN; wiz.step and jobs.wizard_step still count seven, as the
-// live jobs and older pages do: 4 (rates) and 5 (estimate) are one Price
-// screen, so shown = step - 1 from 5 on. Plan item S3 piece 1.
-const WIZ_STEP_NAMES = ['wizStepWho','wizStepBuild','wizStepRuns','wizStepPrice','wizStepSchedule','wizStepSend'];
+// Five steps are SHOWN; wiz.step and jobs.wizard_step still count seven, as the
+// live jobs and older pages do: 1 (who) and 2 (build) are one screen, and so
+// are 4 (rates) and 5 (estimate). WIZ_STEP_STARTS is the stored step each shown
+// one opens on. Plan item S3 pieces 1 and 2.
+const WIZ_STEP_NAMES = ['wizStepWhoBuild','wizStepRuns','wizStepPrice','wizStepSchedule','wizStepSend'];
+const WIZ_STEP_STARTS = [1, 3, 4, 6, 7];
+function wizShownStep(step){
+  return WIZ_STEP_STARTS.filter(s => s <= step).length || 1;
+}
 const WIZ_FENCE_TYPES = ['VINYL','WOOD','CHAIN_LINK','ALUMINUM','ORNAMENTAL_IRON','SPLIT_RAIL','COMPOSITE'];
 function wizFenceTypeLabel(t){
   return { WOOD:tr('fenceTypeWood'), VINYL:tr('fenceTypeVinyl'), CHAIN_LINK:tr('fenceTypeChainLink'),
@@ -28911,7 +28916,7 @@ function wizRefreshJob(){
 /* ---------- rendering ---------- */
 
 function wizRailHtml(){
-  const segs=[], shown = wiz.step >= 5 ? wiz.step - 1 : wiz.step;
+  const segs=[], shown = wizShownStep(wiz.step);
   for(let i=1;i<=WIZ_STEP_NAMES.length;i++){
     segs.push('<div class="seg ' + (i<shown?'done':(i===shown?'now':'')) + '"></div>');
   }
@@ -28923,21 +28928,47 @@ async function wizRenderStep(){
   // The estimate is the lower half of the Price screen (a job paused there, or
   // a re-rate that moved the price, lands on 5).
   if(wiz.step === 5) wiz.step = 4;
+  // The build is the lower half of the Who screen (a job paused there, or Back
+  // from the fence line, lands on 2).
+  if(wiz.step === 2) wiz.step = 1;
+  // A redraw asked for by the build half (a template picked, the fence type
+  // changed, the list read again) redraws that half only. Drawing the whole
+  // screen again would refill the customer boxes from the saved row and throw
+  // away what was typed in them (a722).
+  if(wiz.step === 1 && wiz.drawn === 1 && wiz.buildShown && $('wizBuildPart')){
+    $('wizBuildPart').innerHTML = wizStepBuildHtml(); wizWireBuild();
+    return;
+  }
   $('wizRail').innerHTML = wizRailHtml();
   wizPaintFrame();
   $('wizMsg').className='msg'; $('wizMsg').textContent='';
   // Its copy in the corner is about the step being left.
   [...($('toasts')?.children || [])].forEach(x => { if((x.dataset.from || '').startsWith('wizMsg|')) x.remove(); });
+  // A copy gets its build from the job it copies, so its first screen is Who
+  // only; once its fence is in (Back from the fence line) the build shows too.
+  wiz.buildShown = wiz.step === 1 && (!wiz.copyOf || !!wiz.copied);
+  wiz.buildTouched = false;
   // Templates are loaded once and cached for the session -- needed by both
-  // step 2 (the picker) and step 3 (create_run_from_template needs a
-  // template id whether or not the office ever revisited step 2).
-  if(wiz.step >= 2 && !wiz.templates.length){
+  // the build half of step 1 (the picker) and step 3 (create_run_from_template
+  // needs a template id whether or not the office ever touched the build).
+  // Not for a copy's Who screen: the spec they start would not hold the
+  // copied fence's build (wizLoadTemplates adds that only once it is read).
+  if((wiz.step >= 2 || wiz.buildShown) && !wiz.templates.length){
     await wizLoadTemplates();
   }
+  if(!wiz) return;   // closed while the list was read
   const body=$('wizBody');
   switch(wiz.step){
-    case 1: body.innerHTML = wizStepWhoHtml(); wizWireWho(); break;
-    case 2: body.innerHTML = wizStepBuildHtml(); wizWireBuild(); break;
+    case 1: body.innerHTML = wizStepWhoHtml()
+        + (wiz.buildShown ? '<div id="wizBuildPart">' + wizStepBuildHtml() + '</div>' : '');
+      wizWireWho();
+      if(wiz.buildShown){
+        wizWireBuild();
+        // Kept on the box, which a half redraw does not replace: on a "Change"
+        // visit from Send, an untouched build is not saved again.
+        for(const ev of ['input', 'change']) $('wizBuildPart').addEventListener(ev, () => { if(wiz) wiz.buildTouched = true; });
+      }
+      break;
     case 3: body.innerHTML = wizStepRunsHtml(); wizWireRuns(); break;
     case 4: body.innerHTML = wizStepPricingHtml(); wizWirePricing();
       body.insertAdjacentHTML('beforeend', wizStepEstimateHtml()); wizWatchRates(); break;
@@ -28949,6 +28980,7 @@ async function wizRenderStep(){
   body.querySelectorAll('input,select,textarea').forEach(el => {
     el.filledWith = el.type === 'checkbox' ? el.checked : el.value;
   });
+  wiz.drawn = wiz.step;
   $('wizBack').style.display = wiz.step>1 ? '' : 'none';
   // The Price screen commits through its own "Looks right" button inside the
   // estimate panel (the same pattern as the job sheet's keepOfficePrice) so a
@@ -28967,7 +28999,7 @@ async function wizRenderStep(){
 function wizPaintFrame(){
   if(!wiz) return;
   $('wizStepTitle').textContent = (wiz.job && wiz.job.customer_name) || tr('wizNewClient');
-  const shown = wiz.step >= 5 ? wiz.step - 1 : wiz.step;
+  const shown = wizShownStep(wiz.step);
   $('wizStepLabel').textContent = tr('wizStepOf', shown, WIZ_STEP_NAMES.length, tr(WIZ_STEP_NAMES[shown-1]));
   $('wizNext').textContent = tr(wiz.revisit ? 'wizSaveReturnBtn' : (wiz.step===7 ? 'wizFinishBtn' : 'wizNextBtn'));
 }
@@ -28975,7 +29007,6 @@ function wizPaintFrame(){
 function wizBack(){
   if(!wiz || wiz.step<=1) return;
   // Going back is not throwing away: keep what was typed for the way forward.
-  if(wiz.step===2) wizSyncSpecFromDom();
   if(wiz.step===3) wizSyncRunFieldsFromDom();
   wiz.step -= 1;
   wizRenderStep();
@@ -28986,14 +29017,16 @@ async function wizNext(){
   const btn=$('wizNext'); btn.disabled=true;
   try{
     let ok=true;
-    if(wiz.step===1) ok = await wizSaveWho() && (!wiz?.copyOf || await wizCopyFence());
-    else if(wiz.step===2) ok = await wizSaveBuild();
+    // Who first (a new client's job is made there), then the build under it.
+    // On a "Change" visit from Send an untouched build is left as it is.
+    if(wiz.step===1) ok = await wizSaveWho() && (!wiz?.copyOf || await wizCopyFence())
+      && (!wiz?.buildShown || (wiz.revisit && !wiz.buildTouched) || await wizSaveBuild());
     else if(wiz.step===3) ok = await wizSaveRunsStep();
     else if(wiz.step===4) ok = !outOfRange(['wz_tax','wz_markup','wz_discount','wz_labor_ft','wz_waste','wz_gate_rate'], 'wizMsg')
       && await wizSavePricing();
     else if(wiz.step===6) ok = await wizSaveSchedule();
     else if(wiz.step===7) ok = await wizFinish();
-    if(!ok) return;
+    if(!ok || !wiz) return;   // (closed while saving)
     if(wiz.revisit && wiz.step!==7){
       // Straight back to Send, unless the change moved the price: then through
       // the estimate, whose "Looks right" saves the new total and returns here.
@@ -29002,8 +29035,9 @@ async function wizNext(){
       await wizRenderStep(); return;
     }
     if(wiz.step===7){ wizClose(); await loadAll(); return; }
-    // A copy has its build already, so it goes on to the fence line.
-    wiz.step = wiz.step===1 && wiz.copyOf ? 3 : wiz.step + 1;
+    // Who and build are one screen (a copy has its build already): on to the
+    // fence line.
+    wiz.step = wiz.step===1 ? 3 : wiz.step + 1;
     await wizRenderStep();
   } finally {
     if(btn) btn.disabled=false;
@@ -29246,6 +29280,7 @@ function wizPickTemplate(syncId){
   // start from whatever was half-edited on screen a moment ago, the same as
   // clicking a different preset anywhere else discards the last one's tweaks.
   wizPickTemplateSilently(syncId);
+  wiz.buildTouched = true;
   wizRenderStep();
 }
 
@@ -30333,7 +30368,7 @@ function wizStepSendHtml(){
       <p class="sub">${esc(tr('wizAllSetBody'))}</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         ${WIZ_STEP_NAMES.slice(0,-1).map((key,i)=>
-          `<button class="btn btn-sm btn-grey" type="button" data-wiz-goto="${i<4?i+1:i+2}">${esc(tr('wizChangeStepBtn', tr(key)))}</button>`).join('')}
+          `<button class="btn btn-sm btn-grey" type="button" data-wiz-goto="${WIZ_STEP_STARTS[i]}">${esc(tr('wizChangeStepBtn', tr(key)))}</button>`).join('')}
       </div>
     </div>`;
 }

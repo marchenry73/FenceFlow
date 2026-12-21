@@ -131,6 +131,8 @@ function office({ source = {}, runs = [run("r1"), run("r2")], lines = [line("l1"
     companySettingsRow: async () => ({ ok: true, settings: {} }), settingOr: (_s, _k, d) => d, outOfRange: () => false,
     loadAll: async () => {}, wizRefreshJob() {}, wizClose() {}, wizPatchJob: async () => ({}), wizSaveEdited: async () => true,
     pagedRows: async (build) => build(), wizRenderStep: async () => rendered.push(wiz.step),
+    // Who & build are one screen since a722: the build half is saved on the same Next.
+    wizSaveBuild: async () => (rendered.push("build saved"), true),
     db: { from: (t) => ({
       insert: (row) => ({ select: () => ({ maybeSingle: async () => { const r = { id: "row-" + row.sync_id, ...row }; tables[t].push(r); return { data: r, error: null }; } }) }),
       upsert: async (rows, o) => {
@@ -200,11 +202,20 @@ test("going back and on again does not copy again; deleted sides stay behind", a
   assert.deepEqual([o.made("fence_runs").length, o.wiz.step], [1, 3]);
 });
 
-test("an ordinary new client still goes from step 1 to step 2", async () => {
+test("an ordinary new client saves who and the build on one Next, then goes to the fence line", async () => {
   const o = office();
   o.wiz.copyOf = null;
+  o.wiz.buildShown = true;   // as wizRenderStep draws step 1 for a new client
   await o.next();
-  assert.deepEqual([o.wiz.step, o.tables.jobs[1].wizard_step, o.made("fence_runs").length], [2, 2, 0]);
+  // The insert says 2; the build's own save (stubbed here) moves it to 3.
+  assert.deepEqual([o.wiz.step, o.tables.jobs[1].wizard_step, o.made("fence_runs").length], [3, 2, 0]);
+  assert.deepEqual(o.rendered, ["build saved", 3]);
+});
+
+test("a copy's first screen has no build to save", async () => {
+  const o = office();
+  await o.next();
+  assert.ok(!o.rendered.includes("build saved"));
 });
 
 test("the button is for who may edit, asks about unsaved changes, and the boxes open empty", async () => {
