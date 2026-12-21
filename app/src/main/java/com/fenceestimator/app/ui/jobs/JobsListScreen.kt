@@ -102,6 +102,9 @@ import com.fenceestimator.app.cloud.loginNotice
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.text.NumberFormat
 import java.util.Calendar
@@ -1460,6 +1463,27 @@ private fun JobsMoreSection(
     onOpenMail: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // The five weekly screens first; the rest behind one "Less used" row
+    // (product plan R2). Folded each time More opens, kept across rotation.
+    val groups = JobsBottomNav.moreGroups(entries)
+    var lessUsedOpen by rememberSaveable { mutableStateOf(false) }
+    // Trash, Crew and Access are the optional callbacks. An entry only
+    // reaches this list when it is wired (see the gates built for
+    // JobsBottomNav.moreEntries), so the elvis is unreachable rather
+    // than a silent no-op -- but it keeps the row from being a tap
+    // that does nothing if that ever stops being true.
+    fun onClickOf(entry: JobsMoreEntry): () -> Unit = when (entry) {
+        JobsMoreEntry.MAIL -> onOpenMail
+        JobsMoreEntry.CUSTOMERS -> onOpenCustomers
+        JobsMoreEntry.HOURS -> onOpenHours
+        JobsMoreEntry.CREW -> onOpenCrew ?: {}
+        JobsMoreEntry.ACCESS -> onOpenAccess ?: {}
+        JobsMoreEntry.PIPELINE -> onOpenPipeline
+        JobsMoreEntry.REPORTS -> onOpenReports
+        JobsMoreEntry.CATALOG -> onOpenCatalog
+        JobsMoreEntry.SETTINGS -> onOpenSettings
+        JobsMoreEntry.TRASH -> onOpenTrash ?: {}
+    }
     LazyColumn(
         modifier = modifier,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(Space.screen)
@@ -1472,74 +1496,95 @@ private fun JobsMoreSection(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
         }
-        items(entries, key = { it.name }) { entry ->
-            // Each row's words are the SAME resource the icon it replaces used
-            // for its contentDescription, and the same one the screen it opens
-            // titles itself with -- one word per thing, in one place.
-            val label = when (entry) {
-                JobsMoreEntry.MAIL -> stringResource(R.string.mail_title)
-                JobsMoreEntry.CUSTOMERS -> stringResource(R.string.misc_customers_title)
-                JobsMoreEntry.HOURS -> stringResource(R.string.time_hours_to_approve)
-                JobsMoreEntry.CREW -> stringResource(R.string.emp_title)
-                JobsMoreEntry.ACCESS -> stringResource(R.string.acct_who_can_do_what)
-                JobsMoreEntry.PIPELINE -> stringResource(R.string.misc_pipeline_title)
-                JobsMoreEntry.REPORTS -> stringResource(R.string.reports_title)
-                JobsMoreEntry.CATALOG -> stringResource(R.string.jobs_materials_catalog)
-                JobsMoreEntry.SETTINGS -> stringResource(R.string.jobs_settings)
-                JobsMoreEntry.TRASH -> stringResource(R.string.acct_deleted_items)
-            }
-            val icon = when (entry) {
-                JobsMoreEntry.MAIL -> Icons.Filled.Email
-                JobsMoreEntry.CUSTOMERS -> Icons.Filled.People
-                JobsMoreEntry.HOURS -> Icons.Filled.Schedule
-                JobsMoreEntry.CREW -> Icons.Filled.Groups
-                JobsMoreEntry.ACCESS -> Icons.Filled.ManageAccounts
-                JobsMoreEntry.PIPELINE -> Icons.Filled.ViewKanban
-                JobsMoreEntry.REPORTS -> Icons.Filled.BarChart
-                JobsMoreEntry.CATALOG -> Icons.Filled.Handyman
-                JobsMoreEntry.SETTINGS -> Icons.Filled.Settings
-                JobsMoreEntry.TRASH -> Icons.Filled.Delete
-            }
-            // Trash, Crew and Access are the optional callbacks. An entry only
-            // reaches this list when it is wired (see the gates built for
-            // JobsBottomNav.moreEntries), so the elvis is unreachable rather
-            // than a silent no-op -- but it keeps the row from being a tap
-            // that does nothing if that ever stops being true.
-            val onClick: () -> Unit = when (entry) {
-                JobsMoreEntry.MAIL -> onOpenMail
-                JobsMoreEntry.CUSTOMERS -> onOpenCustomers
-                JobsMoreEntry.HOURS -> onOpenHours
-                JobsMoreEntry.CREW -> onOpenCrew ?: {}
-                JobsMoreEntry.ACCESS -> onOpenAccess ?: {}
-                JobsMoreEntry.PIPELINE -> onOpenPipeline
-                JobsMoreEntry.REPORTS -> onOpenReports
-                JobsMoreEntry.CATALOG -> onOpenCatalog
-                JobsMoreEntry.SETTINGS -> onOpenSettings
-                JobsMoreEntry.TRASH -> onOpenTrash ?: {}
-            }
-            Column {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onClick)
-                        .padding(vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(icon, contentDescription = null)
-                    Spacer(Modifier.width(16.dp))
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Icon(
-                        Icons.Filled.ChevronRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        items(groups.top, key = { it.name }) { JobsMoreRow(it, onClickOf(it)) }
+        if (groups.lessUsed.isNotEmpty()) {
+            // Keyed so the fold row stays put while the rows under it come and
+            // go; it sits after the top five, above the less used rows.
+            item(key = "less_used") {
+                val state = stringResource(
+                    if (lessUsedOpen) R.string.jobs_nav_less_used_shown else R.string.jobs_nav_less_used_hidden
+                )
+                Column {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { lessUsedOpen = !lessUsedOpen }
+                            .semantics { stateDescription = state }
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(R.string.jobs_nav_less_used, groups.lessUsed.size),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            if (lessUsedOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
+        if (lessUsedOpen) items(groups.lessUsed, key = { it.name }) { JobsMoreRow(it, onClickOf(it)) }
+    }
+}
+
+/** One More row: the entry's icon and words, a chevron, a divider. */
+@Composable
+private fun JobsMoreRow(entry: JobsMoreEntry, onClick: () -> Unit) {
+    // Each row's words are the SAME resource the icon it replaces used
+    // for its contentDescription, and the same one the screen it opens
+    // titles itself with -- one word per thing, in one place.
+    val label = when (entry) {
+        JobsMoreEntry.MAIL -> stringResource(R.string.mail_title)
+        JobsMoreEntry.CUSTOMERS -> stringResource(R.string.misc_customers_title)
+        JobsMoreEntry.HOURS -> stringResource(R.string.time_hours_to_approve)
+        JobsMoreEntry.CREW -> stringResource(R.string.emp_title)
+        JobsMoreEntry.ACCESS -> stringResource(R.string.acct_who_can_do_what)
+        JobsMoreEntry.PIPELINE -> stringResource(R.string.misc_pipeline_title)
+        JobsMoreEntry.REPORTS -> stringResource(R.string.reports_title)
+        JobsMoreEntry.CATALOG -> stringResource(R.string.jobs_materials_catalog)
+        JobsMoreEntry.SETTINGS -> stringResource(R.string.jobs_settings)
+        JobsMoreEntry.TRASH -> stringResource(R.string.acct_deleted_items)
+    }
+    val icon = when (entry) {
+        JobsMoreEntry.MAIL -> Icons.Filled.Email
+        JobsMoreEntry.CUSTOMERS -> Icons.Filled.People
+        JobsMoreEntry.HOURS -> Icons.Filled.Schedule
+        JobsMoreEntry.CREW -> Icons.Filled.Groups
+        JobsMoreEntry.ACCESS -> Icons.Filled.ManageAccounts
+        JobsMoreEntry.PIPELINE -> Icons.Filled.ViewKanban
+        JobsMoreEntry.REPORTS -> Icons.Filled.BarChart
+        JobsMoreEntry.CATALOG -> Icons.Filled.Handyman
+        JobsMoreEntry.SETTINGS -> Icons.Filled.Settings
+        JobsMoreEntry.TRASH -> Icons.Filled.Delete
+    }
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null)
+            Spacer(Modifier.width(16.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        HorizontalDivider()
     }
 }

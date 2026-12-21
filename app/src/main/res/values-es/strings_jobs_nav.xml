@@ -7,4 +7,7 @@
     <string name="jobs_nav_schedule">Agenda</string>
     <string name="jobs_nav_more">Más</string>
     <string name="jobs_nav_more_heading">Todo lo demás</string>
+    <string name="jobs_nav_less_used">Menos usado (%1$d)</string>
+    <string name="jobs_nav_less_used_shown">A la vista</string>
+    <string name="jobs_nav_less_used_hidden">Oculto</string>
 </resources>

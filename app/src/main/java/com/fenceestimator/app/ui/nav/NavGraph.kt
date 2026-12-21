@@ -231,6 +231,9 @@ object TeamScreens {
     fun mayOpenAccess(canManageAccess: Boolean, signedIn: Boolean): Boolean = canManageAccess && signedIn
 }
 
+/** The More section's two groups: drawn at once, and folded under "Less used". */
+data class JobsMoreGroups(val top: List<JobsMoreEntry>, val lessUsed: List<JobsMoreEntry>)
+
 /** The jobs screen's bottom bar, as data, so a unit test can read it. */
 object JobsBottomNav {
 
@@ -265,6 +268,32 @@ object JobsBottomNav {
         // sign-out are behind Settings, and a crew phone needs all five.
         add(JobsMoreEntry.SETTINGS)
         if (gates.canDelete && gates.trashWired) add(JobsMoreEntry.TRASH)
+    }
+
+    /**
+     * The five an office opens week in, week out (product plan R2, 20 Dec):
+     * shown first, in this order. Everything else [moreEntries] offers folds
+     * under one "Less used" row -- folded, never removed.
+     */
+    val moreTop: List<JobsMoreEntry> = listOf(
+        JobsMoreEntry.CUSTOMERS,
+        JobsMoreEntry.HOURS,
+        JobsMoreEntry.CREW,
+        JobsMoreEntry.REPORTS,
+        JobsMoreEntry.SETTINGS,
+    )
+
+    /**
+     * [entries] (from [moreEntries]) split into the rows always drawn and the
+     * rows behind "Less used". Nothing is added or dropped: top + lessUsed
+     * holds exactly [entries]. A fold that would hide a single row is not
+     * worth the extra tap, so then everything is drawn and [JobsMoreGroups.lessUsed]
+     * is empty (no "Less used" row at all).
+     */
+    fun moreGroups(entries: List<JobsMoreEntry>): JobsMoreGroups {
+        val top = moreTop.filter { it in entries }
+        val rest = entries.filter { it !in moreTop }
+        return if (rest.size < 2) JobsMoreGroups(top + rest, emptyList()) else JobsMoreGroups(top, rest)
     }
 
     /**

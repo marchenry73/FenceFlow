@@ -29,4 +29,9 @@
     <string name="jobs_nav_more">More</string>
     <!-- Heading over the More section's list of screens. -->
     <string name="jobs_nav_more_heading">Everything else</string>
+    <!-- The More section's fold row over the screens opened less often; %1$d is how many. A row, not a tab: no length budget. -->
+    <string name="jobs_nav_less_used">Less used (%1$d)</string>
+    <!-- Spoken state of that row. -->
+    <string name="jobs_nav_less_used_shown">Shown</string>
+    <string name="jobs_nav_less_used_hidden">Hidden</string>
 </resources>
