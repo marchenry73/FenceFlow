@@ -2423,6 +2423,7 @@ hoaMaybeSentMsg:'No clear answer came back, so the letter to %s may have gone. C
     wizEstRetryBtn:'Try again', wizEstRerunning:'Re-running…',
     wizEstCatNamePh:'6 ft white privacy panel', wizEstAddCatBtn:'Add to catalog and re-price',
     wizEstLooksRightBtn:'Looks right', wizEstRerunBtn:'Re-run pricing',
+    wizPriceRatesChanged:'You changed a rate. Press Re-run pricing to see the new price, then Looks right.',
     wizSchedHead:'Schedule', wizDepositHead:'Deposit',
     wizDepositLbl:'Deposit ($) — leave blank to ask for nothing up front. Whatever you put here is what the quote page asks the customer to pay to begin.',
     // The wizard's "Fence line & gates" step: the run list, the Add a run form
@@ -2446,7 +2447,7 @@ hoaMaybeSentMsg:'No clear answer came back, so the letter to %s may have gone. C
     // own lines. Those steps otherwise reuse the job sheet's job*/addr*/qStatus*.
     wizNewClient:'New client', wizStepOf:'Step %s of %s — %s',
     wizStepWho:'Who', wizStepBuild:'Build', wizStepRuns:'Fence line & gates', wizStepPricing:'Pricing',
-    wizStepEstimate:'Estimate', wizStepSchedule:'Schedule & paperwork', wizStepSend:'Send',
+    wizStepEstimate:'Estimate', wizStepSchedule:'Schedule & paperwork', wizStepSend:'Send', wizStepPrice:'Price',
     wizBackBtn:'Back', wizNextBtn:'Next', wizFinishBtn:'Finish', wizSaveReturnBtn:'Save and return',
     wizAddrFound:'Found: %s.', wizAddrUpdated:'Address updated.',
     wizMarkSentBtn:'Mark as sent', wizAllSetHead:'Everything\'s set',
