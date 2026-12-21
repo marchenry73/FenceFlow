@@ -2487,6 +2487,13 @@
     <string name="jd_review_auto_sent">Solicitud de reseña enviada %1$s</string>
     <string name="jd_review_auto_sent_note">Enviada automáticamente al cliente con tu enlace de reseñas. No hay nada más que hacer aquí.</string>
     <string name="jd_review_auto_hint">Si las solicitudes de reseña están activadas en la oficina, esto se envía solo unos días después de marcar el trabajo como completado.</string>
+    <string name="jd_review_auto_goes_on">La solicitud de reseña se envía sola por correo el %1$s.</string>
+    <string name="jd_review_auto_due">La solicitud de reseña ya debe enviarse sola por correo. Todavía no ha salido.</string>
+    <plurals name="jd_review_auto_after_finish">
+        <item quantity="one">La solicitud de reseña se envía sola por correo %1$d día después de marcar el trabajo como completado.</item>
+        <item quantity="other">La solicitud de reseña se envía sola por correo %1$d días después de marcar el trabajo como completado.</item>
+    </plurals>
+    <string name="jd_review_ask_by_hand">Pedirla a mano</string>
     <string name="jd_photo_on_its_way">En camino</string>
     <string name="jsec_locate_not_required">No se necesita localización</string>
     <string name="jsec_locate_not_needed_toggle">Este trabajo no necesita localización</string>

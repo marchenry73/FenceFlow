@@ -2487,6 +2487,13 @@
     <string name="jd_review_auto_sent">Avis: demande envoyée %1$s</string>
     <string name="jd_review_auto_sent_note">Envoyée automatiquement au client avec votre lien pour les avis. Rien de plus à faire ici.</string>
     <string name="jd_review_auto_hint">Si les demandes sont activées au bureau, elle part toute seule quelques jours après que le chantier est marqué termine.</string>
+    <string name="jd_review_auto_goes_on">La demande d\'avis part toute seule par e-mail le %1$s.</string>
+    <string name="jd_review_auto_due">La demande d\'avis doit partir toute seule par e-mail. Elle n\'est pas encore partie.</string>
+    <plurals name="jd_review_auto_after_finish">
+        <item quantity="one">La demande d\'avis part toute seule par e-mail %1$d jour après que le chantier est marqué terminé.</item>
+        <item quantity="other">La demande d\'avis part toute seule par e-mail %1$d jours après que le chantier est marqué terminé.</item>
+    </plurals>
+    <string name="jd_review_ask_by_hand">Demander moi-même</string>
     <string name="jd_photo_on_its_way">En route</string>
     <string name="jsec_locate_not_required">Aucun repérage nécessaire</string>
     <string name="jsec_locate_not_needed_toggle">Ce chantier ne nécessite aucun repérage</string>

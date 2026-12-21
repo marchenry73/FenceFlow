@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -331,12 +332,16 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
     // the job record never will.
     var typed by remember(template, job.id) { mutableStateOf<String?>(null) }
     val session by currentApp().session.state.collectAsState()
-    var officeLink by remember(session.companyId) {
-        mutableStateOf(com.fenceestimator.app.cloud.ReviewLink.remembered(session.companyId))
+    // The office's review settings: its link, and whether the automatic
+    // request is on (product plan R1). Read from the row the link always came
+    // from, which every member of the company may read.
+    var reviewSettings by remember(session.companyId) {
+        mutableStateOf(com.fenceestimator.app.cloud.ReviewLink.rememberedSettings(session.companyId))
     }
+    val officeLink = reviewSettings?.link.orEmpty()
     var linkAsked by remember(session.companyId) { mutableStateOf(false) }
     LaunchedEffect(session.companyId) {
-        officeLink = com.fenceestimator.app.cloud.ReviewLink.fetch(session.companyId)
+        reviewSettings = com.fenceestimator.app.cloud.ReviewLink.fetchSettings(session.companyId)
         linkAsked = true
     }
     // The link may arrive after the screen is drawn. It fills the suggested
@@ -353,14 +358,18 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
     // The letter is read over before it leaves. False until the Email
     // button is pressed, and that press sends nothing by itself.
     var reviewing by remember(job.id) { mutableStateOf(false) }
+    // "Ask by hand instead" pressed while the automatic request is still to go.
+    var byHand by remember(job.id) { mutableStateOf(false) }
+
+    val ask = com.fenceestimator.app.cloud.reviewAsk(job, reviewSettings, System.currentTimeMillis())
 
     /* ALREADY ASKED. The server stamped review_email_sent_at when the
        automatic request left, so this is the marker he asked to be left
        behind -- and the whole composer below is skipped, because the one
        thing worse than not asking for a review is asking the same customer
        twice. */
-    val reviewSentAt = job.reviewEmailSentAt
-    if (reviewSentAt != null) {
+    if (ask is com.fenceestimator.app.cloud.ReviewAsk.Sent) {
+        val reviewSentAt = ask.at
         val stamp = remember(reviewSentAt) {
             SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.US)
                 .format(java.util.Date(reviewSentAt))
@@ -377,15 +386,43 @@ internal fun ReviewRequestFields(job: Job, profile: BusinessProfile, viewModel: 
         return
     }
 
+    /* GOES BY ITSELF (product plan R1). The office's automatic request will
+       ask this customer, so the composer below is folded away behind one
+       line: two ways of asking side by side is how a customer gets asked
+       twice. Folded, not removed: what the phone cannot see (the customer
+       opted out, the daily cap) can still stop the automatic one, and the
+       person may simply want to ask today. */
+    if (!byHand && ask !is com.fenceestimator.app.cloud.ReviewAsk.ByHand) {
+        val line = when (ask) {
+            is com.fenceestimator.app.cloud.ReviewAsk.GoesOn ->
+                if (ask.at > System.currentTimeMillis()) stringResource(
+                    R.string.jd_review_auto_goes_on,
+                    remember(ask.at) {
+                        java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(ask.at))
+                    }
+                ) else stringResource(R.string.jd_review_auto_due)
+            is com.fenceestimator.app.cloud.ReviewAsk.AfterFinish ->
+                androidx.compose.ui.res.pluralStringResource(R.plurals.jd_review_auto_after_finish, ask.days, ask.days)
+            else -> ""
+        }
+        Text(line, style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.material3.TextButton(
+            onClick = { byHand = true },
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) { Text(stringResource(R.string.jd_review_ask_by_hand)) }
+        return
+    }
+
     Text(
         stringResource(R.string.jd_review_send_when),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-    /* Deliberately does NOT promise the automatic one will fire. The app
-       cannot see follow_up_settings, so it says where the switch lives
-       instead of guessing which way it is set. */
+    /* Deliberately does NOT promise the automatic one will fire. Reaching
+       here means the phone could not read the settings (signed out, no
+       signal on first open), they are off, or this job will not be asked
+       automatically, so it says where the switch lives. */
     Text(
         stringResource(R.string.jd_review_auto_hint),
         style = MaterialTheme.typography.bodySmall,

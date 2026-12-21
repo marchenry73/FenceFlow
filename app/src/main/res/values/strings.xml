@@ -2565,6 +2565,13 @@
     <string name="jd_review_auto_sent">Review request emailed %1$s</string>
     <string name="jd_review_auto_sent_note">Sent automatically to the customer with your review link. Nothing more to do here.</string>
     <string name="jd_review_auto_hint">When review requests are switched on in the office, this goes out on its own a few days after the job is marked complete.</string>
+    <string name="jd_review_auto_goes_on">The review request goes out by email on its own on %1$s.</string>
+    <string name="jd_review_auto_due">The review request is due to go out by email on its own. It has not gone yet.</string>
+    <plurals name="jd_review_auto_after_finish">
+        <item quantity="one">The review request goes out by email on its own %1$d day after the job is marked complete.</item>
+        <item quantity="other">The review request goes out by email on its own %1$d days after the job is marked complete.</item>
+    </plurals>
+    <string name="jd_review_ask_by_hand">Ask by hand instead</string>
     <string name="jd_photo_on_its_way">On its way</string>
     <string name="jsec_locate_not_required">No locate needed</string>
     <string name="jsec_locate_not_needed_toggle">No locate needed on this job</string>
