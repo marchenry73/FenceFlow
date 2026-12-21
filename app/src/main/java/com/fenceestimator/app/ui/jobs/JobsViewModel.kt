@@ -304,19 +304,32 @@ class JobsViewModel(
     /**
      * Saves a Quick price as a job: the job, its one side and the lines it was
      * priced with, all or none (Repository.createJobCopy), so the job opens at
-     * the figure the sheet showed. [onCreated] gets the job id and the side's id.
+     * the figure the sheet showed. [onCreated] gets the job id and the side's id;
+     * [onFailed] is called when nothing was saved (a refused or failed write),
+     * so the sheet stays open and says so instead of the app closing.
+     * Returns false when another job is already being made (nothing started).
      */
-    fun saveQuickPrice(draft: QuickPrice.Draft, onCreated: (Long, Long?) -> Unit) {
-        if (creating) return // one tap, one job
+    fun saveQuickPrice(draft: QuickPrice.Draft, onCreated: (Long, Long?) -> Unit, onFailed: () -> Unit): Boolean {
+        if (creating) return false // one tap, one job
         creating = true
         viewModelScope.launch {
-            try {
-                val jobId = repository.createJobCopy(draft.job, listOf(draft.run), draft.lines.map { it to 0 })
-                onCreated(jobId, repository.getFenceRuns(jobId).firstOrNull()?.id)
+            // The write alone decides "failed": once the job is in, a trouble
+            // reading the side back or opening the job is not a reason to let
+            // the sheet save it again.
+            val jobId = try {
+                val saving = QuickPrice.stamped(draft, System.currentTimeMillis())
+                repository.createJobCopy(saving.job, listOf(saving.run), saving.lines.map { it to 0 })
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
             } finally {
                 creating = false
             }
+            if (jobId == null) onFailed()
+            else onCreated(jobId, runCatching { repository.getFenceRuns(jobId).firstOrNull()?.id }.getOrNull())
         }
+        return true
     }
 
     fun deleteJob(job: Job) {

@@ -14,6 +14,9 @@
     <string name="qp_fill_in">Tapez les pieds pour voir un prix.</string>
     <string name="qp_what_it_is">Un côté droit de %1$s pi à vos prix, taxe et marge comprises.</string>
     <string name="qp_no_materials">Votre catalogue n’a pas encore de prix pour cette clôture : ceci ne compte que la main-d’œuvre et les frais.</string>
+    <string name="qp_fix_boxes">Corrigez la case en rouge pour voir un prix.</string>
+    <string name="qp_parts_left_out">Certaines pièces de cette clôture n’ont pas de prix dans votre catalogue : ce prix ne les compte pas. Vérifiez le devis avant de l’envoyer.</string>
+    <string name="qp_save_failed">Le chantier n’a pas pu être enregistré. Réessayez.</string>
     <string name="qp_make_quote">Faire le devis</string>
     <string name="qp_draw">La dessiner pour de bon</string>
 </resources>

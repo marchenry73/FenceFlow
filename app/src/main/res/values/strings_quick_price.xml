@@ -18,6 +18,11 @@
     <!-- %1$s is the feet typed, e.g. 120. -->
     <string name="qp_what_it_is">One straight side of %1$s ft at your prices, tax and markup in.</string>
     <string name="qp_no_materials">Your catalog has no prices for this fence yet, so this is labour and charges only.</string>
+    <!-- Feet are typed but another box (height, gate width) is in red. -->
+    <string name="qp_fix_boxes">Fix the box in red to see a price.</string>
+    <!-- Some parts are priced and some are not: the figure is short by the missing ones. -->
+    <string name="qp_parts_left_out">Some parts of this fence have no price in your catalog, so this price leaves them out. Check the estimate before you send it.</string>
+    <string name="qp_save_failed">The job could not be saved. Try again.</string>
     <string name="qp_make_quote">Make the quote</string>
     <string name="qp_draw">Draw it properly</string>
 </resources>

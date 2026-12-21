@@ -78,6 +78,14 @@ object QuickPrice {
          * says so instead of showing it as the price of a fence.
          */
         val noMaterials: Boolean,
+        /**
+         * Some of the fence is priced and some is not: a part the side needs
+         * has no catalog row for this fence type, or its row is still at $0
+         * (BuiltItems.unmatchedRoles, zeroPricedNames -- what Suggest reports
+         * as "priced at $0"). [total] leaves those parts out, so the sheet
+         * says so before the figure becomes a quote.
+         */
+        val partsLeftOut: Boolean = false,
     )
 
     /**
@@ -162,20 +170,54 @@ object QuickPrice {
             gatesEncoded = FenceCodec.encodeGates(gates),
         )
 
-        val lines = linesFor(job, run, basis.catalog)
+        val built = linesFor(job, run, basis.catalog)
+        val lines = built?.items.orEmpty()
         val total = EstimateEngine.computeTotals(
             job, lines, EstimateEngine.linearFeet(job, listOf(run)), emptyList(), listOf(run)
         ).grandTotal
-        return Draft(job, run, lines, total, noMaterials = lines.none { it.lineTotal > 0.005 })
+        val noMaterials = lines.none { it.lineTotal > 0.005 }
+        return Draft(
+            job, run, lines, total,
+            noMaterials = noMaterials,
+            partsLeftOut = !noMaterials && built != null &&
+                (built.unmatchedRoles.isNotEmpty() || built.zeroPricedNames.isNotEmpty())
+        )
+    }
+
+    /**
+     * The job as it is saved: stamped at the moment of saving, not when the
+     * sheet was opened (a sheet left open over a phone call made a job twenty
+     * minutes old, sorted under the ones made since).
+     */
+    fun stamped(draft: Draft, now: Long): Draft =
+        draft.copy(job = draft.job.copy(createdAt = now, updatedAt = now))
+
+    /**
+     * ONE SHEET SAVES ONE JOB. A sheet's draft carries fixed identities (the
+     * job's, the side's, and the lines' made from the side's), so the same
+     * draft saved twice is two jobs on the phone sharing one cloud identity,
+     * each overwriting the other. The view model's own guard reopens the
+     * moment the save ends, a frame before the sheet has left the screen;
+     * this one stays shut until the save is known to have failed.
+     */
+    class SaveOnce {
+        var taken: Boolean = false
+            private set
+
+        /** True for the first caller only, until [release]. */
+        fun claim(): Boolean = if (taken) false else { taken = true; true }
+
+        /** The save failed: nothing was written, so the sheet may try again. */
+        fun release() { taken = false }
     }
 
     /**
      * TakeoffRefresher.refreshRun's pricing, for a side not saved yet: the
      * same refusals (no active row, no priced row) and the same calls.
      */
-    private fun linesFor(job: Job, run: FenceRun, catalog: List<MaterialItem>): List<EstimateLineItem> {
+    private fun linesFor(job: Job, run: FenceRun, catalog: List<MaterialItem>): EstimateEngine.BuiltItems? {
         val active = catalog.filter { it.isActive }
-        if (active.isEmpty() || active.none { it.unitPrice > 0.0 }) return emptyList()
+        if (active.isEmpty() || active.none { it.unitPrice > 0.0 }) return null
         val pixelsPerFoot = job.calibrationPixelsPerFoot ?: DrawingScale.PIXELS_PER_FOOT_GRID
         val joins = EstimateEngine.joinAdjustments(listOf(run), pixelsPerFoot)
         val suggestions = EstimateEngine.suggestQuantities(
@@ -191,7 +233,7 @@ object QuickPrice {
             suggestions = suggestions,
             catalog = active,
             preferredManufacturerId = job.preferredManufacturerId
-        ).items
+        )
     }
 
     /**

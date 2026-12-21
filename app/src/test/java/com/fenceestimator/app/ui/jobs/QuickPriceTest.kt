@@ -186,6 +186,84 @@ class QuickPriceTest {
         assertTrue(QuickPrice.draft(input(), basis(catalog = emptyList()))!!.noMaterials)
     }
 
+    // ---- Review, 21 Dec: a figure short by whole parts, and one draft saved twice ----
+
+    @Test
+    fun `a fence priced without one of its parts says so`() {
+        val full = SeedData.materialItems()
+        // The shipped catalog prices every part of every type: no warning.
+        for (type in buildable) for (gates in 0..1) {
+            val d = QuickPrice.draft(input(type = type, gates = gates), basis(catalog = full))!!
+            assertFalse("$type $gates", d.partsLeftOut)
+        }
+        // A catalog with panels but no line posts at all (no row to price them off).
+        val whole = QuickPrice.draft(input(), basis(catalog = full))!!
+        val noPosts = QuickPrice.draft(input(), basis(catalog = full.filter { it.role != MaterialRole.LINE_POST }))!!
+        if (noPosts.lines.none { it.role == MaterialRole.LINE_POST }) {
+            assertTrue("posts missing, nothing said", noPosts.partsLeftOut)
+            assertTrue("the figure is short by the posts", noPosts.total < whole.total)
+        }
+        assertFalse(noPosts.noMaterials)
+        // The post rows are there but still at $0.
+        val freePosts = QuickPrice.draft(
+            input(), basis(catalog = full.map { if (it.role == MaterialRole.LINE_POST) it.copy(unitPrice = 0.0) else it })
+        )!!
+        assertTrue("posts at \$0, nothing said", freePosts.partsLeftOut)
+        assertFalse(freePosts.noMaterials)
+        assertTrue(freePosts.total < whole.total)
+        // Nothing priced at all is the other sentence, not both.
+        val unpriced = QuickPrice.draft(input(), basis(catalog = full.map { it.copy(unitPrice = 0.0) }))!!
+        assertTrue(unpriced.noMaterials)
+        assertFalse(unpriced.partsLeftOut)
+    }
+
+    @Test
+    fun `the job is stamped when it is saved, not when the sheet was opened`() {
+        val d = QuickPrice.draft(input(gates = 1), basis())!!
+        val later = d.job.createdAt + 20 * 60_000L
+        val s = QuickPrice.stamped(d, later)
+        assertEquals(later, s.job.createdAt)
+        assertEquals(later, s.job.updatedAt)
+        // Nothing else moves: the same job, side, lines and figure.
+        assertEquals(d.job.copy(createdAt = later, updatedAt = later), s.job)
+        assertEquals(d.run, s.run)
+        assertEquals(d.lines, s.lines)
+        assertEquals(d.total, s.total, 0.0)
+    }
+
+    @Test
+    fun `one sheet saves one job, and may try again only after a failed save`() {
+        val once = QuickPrice.SaveOnce()
+        assertTrue(once.claim())
+        assertFalse("a second tap saved the same draft again", once.claim())
+        assertFalse(once.claim())
+        once.release()
+        assertTrue(once.claim())
+        assertFalse(once.claim())
+    }
+
+    @Test
+    fun `both buttons save through the one guard, and a failed save is caught and said`() {
+        val root = listOf(java.io.File("src/main"), java.io.File("app/src/main")).first { it.isDirectory }
+        val sheet = java.io.File(root, "java/com/fenceestimator/app/ui/jobs/QuickPriceSheet.kt").readText()
+        assertTrue(sheet.contains("if (!once.claim()) return"))
+        assertEquals("a button reaches the view model past the guard", 1, Regex("viewModel\\.saveQuickPrice\\(").findAll(sheet).count())
+        assertEquals(2, Regex("onClick = \\{ draft\\?\\.let \\{ d -> save\\(d\\)").findAll(sheet).count())
+        assertEquals(2, Regex("enabled = draft != null && !saving").findAll(sheet).count())
+        assertTrue(sheet.contains("once.release(); saving = false; saveFailed = true"))
+        val vm = java.io.File(root, "java/com/fenceestimator/app/ui/jobs/JobsViewModel.kt").readText()
+        val save = vm.substring(vm.indexOf("fun saveQuickPrice("), vm.indexOf("fun deleteJob("))
+        assertTrue(save.contains("QuickPrice.stamped(draft, System.currentTimeMillis())"))
+        assertTrue("a refused write closed the app", save.contains("catch (e: Exception)") && save.contains("onFailed()"))
+        // The words, in every language.
+        listOf("values", "values-es", "values-fr").forEach { dir ->
+            val xml = java.io.File(root, "res/$dir/strings_quick_price.xml").readText()
+            listOf("qp_parts_left_out", "qp_save_failed", "qp_fix_boxes").forEach {
+                assertTrue("$it missing in $dir", "name=\"$it\"" in xml)
+            }
+        }
+    }
+
     @Test
     fun `what cannot be priced is refused before any price is shown`() {
         val b = basis()

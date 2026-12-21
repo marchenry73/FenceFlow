@@ -671,8 +671,15 @@ fun JobsListScreen(
                                     showQuickPrice = true
                                 }
                             }
-                            is androidx.compose.foundation.interaction.PressInteraction.Release,
-                            is androidx.compose.foundation.interaction.PressInteraction.Cancel -> timer?.cancel()
+                            is androidx.compose.foundation.interaction.PressInteraction.Release -> timer?.cancel()
+                            // No tap follows a cancelled press (the sheet took
+                            // the touch): nothing left to swallow, so the next
+                            // activation without a press of its own (TalkBack,
+                            // a keyboard) is a new job again.
+                            is androidx.compose.foundation.interaction.PressInteraction.Cancel -> {
+                                timer?.cancel()
+                                heldForQuick = false
+                            }
                         }
                     }
                 }
@@ -1332,8 +1339,12 @@ fun JobsListScreen(
         }
     }
 
-    // Closed again if the right to price goes (signed out, role changed) while open.
-    if (showQuickPrice && com.fenceestimator.app.estimate.TakeoffRefresher.mayReprice(session) && session.canEditJobs) {
+    // Closed again if the right to price goes (signed out, role changed) while
+    // open -- closed, not only hidden: it must not come back by itself, empty,
+    // when the right returns.
+    val mayQuickPrice = com.fenceestimator.app.estimate.TakeoffRefresher.mayReprice(session) && session.canEditJobs
+    LaunchedEffect(mayQuickPrice) { if (!mayQuickPrice) showQuickPrice = false }
+    if (showQuickPrice && mayQuickPrice) {
         loadedProfile?.let { p ->
             QuickPriceSheet(
                 viewModel = viewModel,

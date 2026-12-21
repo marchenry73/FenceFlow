@@ -102,12 +102,30 @@ internal fun QuickPriceSheet(
     val draft = remember(basis, input) { basis?.let { QuickPrice.draft(input, it) } }
 
     val feetFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { feetFocus.requestFocus() } }
+
+    // One sheet saves one job (QuickPrice.SaveOnce). Read inside the click, not
+    // only through `enabled`: a dimmed button is one recomposition behind.
+    val once = remember { QuickPrice.SaveOnce() }
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
+    fun save(d: QuickPrice.Draft, then: (Long, Long?) -> Unit) {
+        if (!once.claim()) return
+        saving = true
+        saveFailed = false
+        val started = viewModel.saveQuickPrice(d, then, onFailed = {
+            once.release(); saving = false; saveFailed = true
+        })
+        // Another job was being made by the + button: nothing started here.
+        if (!started) { once.release(); saving = false }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
+        // Inside the sheet: its content is composed in its own window, after
+        // an effect outside it has already run and found no box to focus.
+        LaunchedEffect(Unit) { runCatching { feetFocus.requestFocus() } }
         Column(
             Modifier
                 .fillMaxWidth()
@@ -146,7 +164,8 @@ internal fun QuickPriceSheet(
             }
 
             if (type != FenceType.SPLIT_RAIL) {
-                val bad = QuickPrice.Problem.HEIGHT in problems
+                // Not red while the box is still waiting for its starting height.
+                val bad = heightSeededFor == type && QuickPrice.Problem.HEIGHT in problems
                 OutlinedTextField(
                     value = heightText,
                     onValueChange = { heightText = it },
@@ -203,8 +222,9 @@ internal fun QuickPriceSheet(
                         stringResource(R.string.qp_reading),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // Feet typed and still no price: the trouble is a box in red.
                     draft == null -> Text(
-                        stringResource(R.string.qp_fill_in),
+                        stringResource(if (feetText.isBlank()) R.string.qp_fill_in else R.string.qp_fix_boxes),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     else -> {
@@ -226,18 +246,32 @@ internal fun QuickPriceSheet(
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
+                        if (draft.partsLeftOut) {
+                            Text(
+                                stringResource(R.string.qp_parts_left_out),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
+                }
+                if (saveFailed) {
+                    Text(
+                        stringResource(R.string.qp_save_failed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             }
 
             Button(
-                onClick = { draft?.let { d -> viewModel.saveQuickPrice(d) { jobId, _ -> onMakeQuote(jobId) } } },
-                enabled = draft != null,
+                onClick = { draft?.let { d -> save(d) { jobId, _ -> onMakeQuote(jobId) } } },
+                enabled = draft != null && !saving,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { Text(stringResource(R.string.qp_make_quote)) }
             OutlinedButton(
-                onClick = { draft?.let { d -> viewModel.saveQuickPrice(d) { jobId, runId -> onDraw(jobId, runId) } } },
-                enabled = draft != null,
+                onClick = { draft?.let { d -> save(d) { jobId, runId -> onDraw(jobId, runId) } } },
+                enabled = draft != null && !saving,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) { Text(stringResource(R.string.qp_draw)) }
         }

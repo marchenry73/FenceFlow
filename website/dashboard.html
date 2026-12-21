@@ -28834,7 +28834,9 @@ async function wizRenderStep(){
   // dry_run never gets skipped by a slip onto the generic Next.
   $('wizNext').style.display = wiz.step===4 ? 'none' : '';
   // Priced after the boxes are noted: a rate typed while it runs is an edit.
-  if(wiz.step===4) await wizRunDryRun();
+  // Not awaited: Next (which draws this step) stayed dead until the price
+  // came back, also on the step somebody had gone Back to meanwhile.
+  if(wiz.step===4) wizRunDryRun().catch(e => console.warn('wizRunDryRun failed', e));
 }
 
 /** The words around the step: the title, "Step 3 of 6 — …" and the Next
@@ -29827,8 +29829,11 @@ function wizRatesEdited(){
 /** Saves typed rates before a re-price. True when there was nothing to save
     or it saved; false (and said why) when it did not, so nothing is priced. */
 async function wizSaveEditedRates(){
-  if(!wizRatesEdited()) return true;
+  // Judged whether or not a box was typed in, as the old Pricing step's Next
+  // did: a job that arrives with a rate outside its range (a copy, a phone's
+  // row) is not priced and kept on it.
   if(outOfRange(['wz_tax','wz_markup','wz_discount','wz_labor_ft','wz_waste','wz_gate_rate'], 'wizMsg')) return false;
+  if(!wizRatesEdited()) return true;
   const started = wiz;
   // What is being saved, read before the save: a box typed into meanwhile stays an edit.
   const saving = WIZ_RATE_BOXES.map(id => [$(id), $(id) && wizBoxValue($(id))]);
@@ -29838,16 +29843,40 @@ async function wizSaveEditedRates(){
   return true;
 }
 
+/** The Price screen's two buttons, from the facts alone: "Looks right" is dim
+    while a typed rate is not in the price shown, and both are dim while a
+    price is being worked out or kept. Never read off the words in the message
+    line: another message there, or a change of language, left "Looks right"
+    dimmed with nothing saying why. */
+function wizPaintPriceButtons(){
+  if(!wiz) return;
+  const busy = !!wiz.pricing || !!wiz.committing, lr = $('wizLooksRight'), again = $('wizReprice');
+  if(lr) lr.disabled = busy || wizRatesEdited();
+  if(again) again.disabled = busy;
+}
+
 /** Dims "Looks right" and says why while a typed rate is not in the price. */
 function wizPaintRatesStale(){
-  const said = tr('wizPriceRatesChanged'), lr = $('wizLooksRight');
+  if(!wiz) return;
+  wizPaintPriceButtons();
+  const box = $('wizEstMsg');
+  if(!box || wiz.pricing || wiz.committing) return;   // "Pricing…" stays up; said when it ends
   if(wizRatesEdited()){
-    if(lr) lr.disabled = true;
-    msg('wizEstMsg', said, 'info');
-  } else if($('wizEstMsg')?.textContent === said){
-    $('wizEstMsg').className = 'msg'; $('wizEstMsg').textContent = '';
-    if(lr) lr.disabled = false;
+    wiz.staleSaid = tr('wizPriceRatesChanged');
+    msg('wizEstMsg', wiz.staleSaid, 'info');
+  } else if(wiz.staleSaid && box.textContent === wiz.staleSaid){
+    box.className = 'msg'; box.textContent = '';
+    wiz.staleSaid = null;
   }
+}
+
+/** Nothing was priced and no price is on screen: one button to try again
+    (after a rate out of range is put right, or a save that did not go). */
+function wizOfferRetry(){
+  const r = $('wizEstResult');
+  if(!r || $('wizReprice')) return;
+  r.innerHTML = '<button class="btn btn-sm btn-grey" id="wizEstRetry" type="button">' + esc(tr('wizEstRetryBtn')) + '</button>';
+  $('wizEstRetry').addEventListener('click', wizRunDryRun);
 }
 
 function wizWatchRates(){
@@ -29860,20 +29889,46 @@ function wizWatchRates(){
 }
 
 async function wizRunDryRun(){
-  if(!await wizSaveEditedRates()) return;
-  msg('wizEstMsg', tr('wizEstPricing'), 'working');
-  const expectedUpdatedAt = wiz.job.updated_at;
-  const { status, body } = await callPriceJob(wiz.job.sync_id, 'dry_run');
-  if(status !== 200 || !body || !body.output){
-    msg('wizEstMsg', officePricingErrorMessage(status, body), 'err');
-    $('wizEstResult').innerHTML = '<button class="btn btn-sm btn-grey" id="wizEstRetry" type="button">' + esc(tr('wizEstRetryBtn')) + '</button>';
-    $('wizEstRetry').addEventListener('click', wizRunDryRun);
-    return;
+  if(!wiz) return;
+  // ONE ANSWER AT A TIME. The screen prices by itself on arrival and again on
+  // every Re-run, so two can be out at once, and the wizard can be left (Back,
+  // closed) while one is. Only the newest pricing of this wizard, still on
+  // its Price screen, may paint: an older answer landing last showed the
+  // price of rates no longer in the boxes, and an answer for a screen that
+  // had gone threw on the missing panel.
+  const started = wiz, turn = wiz.priceTurn = (wiz.priceTurn || 0) + 1;
+  const current = () => wiz === started && wiz.priceTurn === turn && !!$('wizEstMsg');
+  wiz.pricing = true;
+  wizPaintPriceButtons();
+  let priced = false;
+  try {
+    if(!await wizSaveEditedRates()){ if(current()) wizOfferRetry(); return; }
+    if(!current()) return;
+    msg('wizEstMsg', tr('wizEstPricing'), 'working');
+    const expectedUpdatedAt = wiz.job.updated_at;
+    const { status, body } = await callPriceJob(wiz.job.sync_id, 'dry_run');
+    if(!current()) return;
+    if(status !== 200 || !body || !body.output){
+      msg('wizEstMsg', officePricingErrorMessage(status, body), 'err');
+      const r = $('wizEstResult');
+      if(r){
+        r.innerHTML = '<button class="btn btn-sm btn-grey" id="wizEstRetry" type="button">' + esc(tr('wizEstRetryBtn')) + '</button>';
+        $('wizEstRetry').addEventListener('click', wizRunDryRun);
+      }
+      return;
+    }
+    wiz.officePricing = { expectedUpdatedAt, output: body.output };
+    $('wizEstMsg').className='msg'; $('wizEstMsg').textContent='';
+    wizRenderEstimateResult();
+    priced = true;
+  } finally {
+    if(wiz === started && wiz.priceTurn === turn){
+      wiz.pricing = false;
+      // A fresh price: say so if a rate was typed while it was out. A refusal
+      // keeps its own message; the buttons still follow the facts.
+      if(priced) wizPaintRatesStale(); else wizPaintPriceButtons();
+    }
   }
-  wiz.officePricing = { expectedUpdatedAt, output: body.output };
-  $('wizEstMsg').className='msg'; $('wizEstMsg').textContent='';
-  wizRenderEstimateResult();
-  wizPaintRatesStale();
 }
 
 /* D5. Reads the five controls and keeps the sentence under them true. Called
@@ -29981,24 +30036,47 @@ async function wizAddCatalogItem(i, role, fenceType){
   }
 }
 
+/** The rate boxes, shut while a price is being kept: a rate typed in that
+    second was neither in the kept price nor saved, and the screen moved on
+    without a word. */
+function wizLockRates(on){
+  WIZ_RATE_BOXES.forEach(id => { const el = $(id); if(el) el.disabled = on; });
+}
+
 async function wizCommitEstimate(){
-  if(!wiz.officePricing) return;
+  if(!wiz || !wiz.officePricing || wiz.pricing || wiz.committing) return;
   // A rate typed since this price was worked out: price it again and show it.
   if(wizRatesEdited()){ await wizRunDryRun(); return; }
+  const started = wiz;
+  wiz.committing = true;
+  wizLockRates(true);
   $('wizLooksRight').disabled = true;
   msg('wizEstMsg', tr('wizEstSavingPrice'), 'working');
-  const { status, body } = await callPriceJob(wiz.job.sync_id, 'commit', wiz.officePricing.expectedUpdatedAt);
+  let answer = { status: 0, body: null };
+  try {
+    answer = await callPriceJob(wiz.job.sync_id, 'commit', wiz.officePricing.expectedUpdatedAt);
+  } finally {
+    started.committing = false;
+  }
+  // Closed, or left for another step, while the price was being kept: it is
+  // kept (or not) on the job; this screen is no longer here to move on.
+  if(wiz !== started || !$('wizEstMsg')) return;
+  const { status, body } = answer;
   if(status === 409){
+    wizLockRates(false);
     msg('wizEstMsg', officePricingErrorMessage(status, body) + ' ' + tr('wizEstRerunning'), 'err');
     await wizRunDryRun();
     return;
   }
   if(status !== 200 || !body || !body.output){
+    wizLockRates(false);
     msg('wizEstMsg', officePricingErrorMessage(status, body), 'err');
-    $('wizLooksRight').disabled = false;
+    wizPaintPriceButtons();
     return;
   }
+  // Kept. The boxes stay shut until the next step replaces them.
   await loadAll();
+  if(wiz !== started) return;
   wizRefreshJob();
   wiz.officePricing = null;
   wiz.priceStale = false;

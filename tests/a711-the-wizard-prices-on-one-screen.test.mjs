@@ -58,7 +58,9 @@ function screen({ saveOk = true, outOfRange = false, priced = { status: 200, bod
     loadAll: async () => {}, wizRefreshJob() {}, wizPatchJob: async (p) => { calls.push('patch:' + JSON.stringify(p)); return {}; },
     wizRenderStep: async () => {},
   };
-  const names = ['wizRatesEdited', 'wizSaveEditedRates', 'wizPaintRatesStale', 'wizWatchRates', 'wizRunDryRun', 'wizCommitEstimate'];
+  // a712 (review, 21 Dec) split the buttons' state out of the stale line and added a retry and a lock.
+  const names = ['wizRatesEdited', 'wizSaveEditedRates', 'wizPaintPriceButtons', 'wizPaintRatesStale', 'wizOfferRetry',
+    'wizWatchRates', 'wizRunDryRun', 'wizLockRates', 'wizCommitEstimate'];
   const fns = new Function(...Object.keys(env), `${RATES}\n${names.map(take).join('\n')}\nreturn { ${names.join(', ')} };`)(...Object.values(env));
   return { ...fns, els, calls, said, wiz };
 }
@@ -106,7 +108,8 @@ test('one Price screen: stored 5 opens it too, Next is hidden, and pricing start
   assert.doesNotMatch(render, /case 5:/);
   assert.match(render, /case 4: body\.innerHTML = wizStepPricingHtml\(\); wizWirePricing\(\);\s*body\.insertAdjacentHTML\('beforeend', wizStepEstimateHtml\(\)\); wizWatchRates\(\);/);
   assert.match(render, /\$\('wizNext'\)\.style\.display = wiz\.step===4 \? 'none' : '';/);
-  assert.ok(render.indexOf('await wizRunDryRun()') > render.indexOf('el.filledWith ='), 'priced before the boxes were noted');
+  // (Not awaited since a712: Next stayed dead until the price came back.)
+  assert.ok(render.indexOf('wizRunDryRun()') > render.indexOf('el.filledWith ='), 'priced before the boxes were noted');
   // The stored resume points are what they were, so live jobs reopen where they stopped.
   assert.match(take('wizSavePricing'), /wiz\.revisit \? 0 : 5\)\) return false;/);
   assert.match(take('wizCommitEstimate'), /wizPatchJob\(\{ wizard_step: 6 \}\)/);
@@ -116,7 +119,8 @@ test('one Price screen: stored 5 opens it too, Next is hidden, and pricing start
 test('untouched rates: priced straight away, nothing saved', async () => {
   const s = screen();
   await s.wizRunDryRun();
-  assert.deepEqual(s.calls, ['dry_run:u1', 'render']);
+  // 'range': since a712 the stored rates are judged too, as the old Pricing step's Next judged them.
+  assert.deepEqual(s.calls, ['range', 'dry_run:u1', 'render']);
   assert.equal(s.els.wizLooksRight.disabled, false);
 });
 
@@ -139,13 +143,13 @@ test('Re-run pricing saves the typed rates first, then prices from the row it sa
   await s.wizRunDryRun();
   s.els.wz_tax.value = '8.25';
   await s.wizRunDryRun();
-  assert.deepEqual(s.calls.slice(2), ['range', 'save:8.25', 'dry_run:u2', 'render']);
+  assert.deepEqual(s.calls.slice(3), ['range', 'save:8.25', 'dry_run:u2', 'render']);
   assert.equal(s.els.wz_tax.filledWith, '8.25', 'the saved rate is now what the box holds');
   assert.equal(s.wiz.shown.updated_at, 'u2');
   assert.equal(s.els.wizLooksRight.disabled, false);
   // And it is not saved a second time.
   await s.wizRunDryRun();
-  assert.deepEqual(s.calls.slice(6), ['dry_run:u2', 'render']);
+  assert.deepEqual(s.calls.slice(7), ['range', 'dry_run:u2', 'render']);
 });
 
 test('a refused save or a rate out of range prices nothing', async () => {
@@ -171,13 +175,13 @@ test('Looks right with a rate typed since: priced again and shown, never kept', 
 });
 
 test('CANARY: the old Estimate step priced the saved row whatever the boxes said', async () => {
-  const old = take('wizRunDryRun').replace('  if(!await wizSaveEditedRates()) return;\n', '');
+  const old = take('wizRunDryRun').replace('    if(!await wizSaveEditedRates()){ if(current()) wizOfferRetry(); return; }\n', '');
   assert.notEqual(old, take('wizRunDryRun'));
   const s = screen();
   s.els.wz_tax.value = '8.25';
   const env = { $: (id) => s.els[id] ?? null, tr: trFor('en'), wiz: s.wiz, msg() {}, officePricingErrorMessage: () => '',
     callPriceJob: async (_i, mode) => { s.calls.push(mode + ':' + s.wiz.job.updated_at); return { status: 200, body: { output: {} } }; },
-    wizRenderEstimateResult() {}, wizPaintRatesStale() {} };
+    wizRenderEstimateResult() {}, wizPaintRatesStale() {}, wizPaintPriceButtons() {}, wizOfferRetry() {} };
   await new Function(...Object.keys(env), `${old}\nreturn wizRunDryRun;`)(...Object.values(env))();
   assert.deepEqual(s.calls, ['dry_run:u1'], 'the typed 8.25 never reached the price');
 });

@@ -4848,7 +4848,16 @@ function setTurnPanel(open){
   body.hidden=!open;
   btn.setAttribute('aria-expanded', String(!!open));
 }
+// Folding puts a pressed "Slide into place" out of sight, so slide mode goes
+// off with it: left on, every drag kept moving the fence instead of turning
+// the view, with nothing on screen saying why. Through the button's own click,
+// so each map path undoes it its own way (colour, hint, the 3D frame).
+function slideOffBeforeFold(){
+  const body=document.getElementById('rotBody'), slide=document.getElementById('slideBtn');
+  if(body && !body.hidden && slide && slide.getAttribute('aria-pressed')==='true') slide.click();
+}
 document.getElementById('adjustViewBtn').addEventListener('click', ()=>{
+  slideOffBeforeFold();
   setTurnPanel(document.getElementById('rotBody').hidden);
 });
 

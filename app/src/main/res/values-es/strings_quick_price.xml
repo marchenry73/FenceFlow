@@ -14,6 +14,9 @@
     <string name="qp_fill_in">Escriba los pies para ver un precio.</string>
     <string name="qp_what_it_is">Un lado recto de %1$s pies a sus precios, con impuesto y margen.</string>
     <string name="qp_no_materials">Su catálogo aún no tiene precios para esta cerca, así que esto es solo mano de obra y cargos.</string>
+    <string name="qp_fix_boxes">Corrija la casilla en rojo para ver un precio.</string>
+    <string name="qp_parts_left_out">Algunas piezas de esta cerca no tienen precio en su catálogo, así que este precio no las incluye. Revise el presupuesto antes de enviarlo.</string>
+    <string name="qp_save_failed">No se pudo guardar el trabajo. Inténtelo de nuevo.</string>
     <string name="qp_make_quote">Hacer el presupuesto</string>
     <string name="qp_draw">Dibujarla bien</string>
 </resources>
