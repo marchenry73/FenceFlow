@@ -370,12 +370,16 @@ test("NOTHING else from the settings blob reaches the response, and the read ask
     assert.deepEqual(Object.keys(row).sort(), ["detail", "name"], "a custom row carries more than a name and a detail");
   }
 
-  // The one read of company_settings asked for the one key.
+  // Every read of company_settings names its keys. Two reads since 21 Dec
+  // (a715): the ways to pay, and the quote's trust figures, each its own read
+  // so one failing cannot take the other. Neither may reach for the blob, and
+  // the keys asked for are exactly these five -- a sixth fails here.
   const reads = w.db.log.filter((l) => l.table === "company_settings");
-  assert.equal(reads.length, 1, "company_settings is read once");
-  assert.equal(reads[0].cols,
+  assert.equal(reads.length, 2, "company_settings is read twice: ways to pay, trust figures");
+  assert.deepEqual(reads.map((r) => r.cols).sort(), [
     "payment_methods:settings->payment_methods,payment_methods_other:settings->payment_methods_other",
-    "the read must still name its keys -- two of them now -- and never reach for the blob");
+    "since:settings->quote_since_year,warranty:settings->quote_warranty_years,insured:settings->quote_insured",
+  ], "each read must still name its keys and never reach for the blob");
   // And the companies select still names only what the page shows -- as a SET,
   // not as a string.
   //

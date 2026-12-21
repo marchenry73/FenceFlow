@@ -51,6 +51,13 @@
          padding:20px 22px;border-top:3px solid var(--orange)}
   header .co{font:700 30px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em}
   header .sub{font-size:14px;color:#96A2B4;margin-top:5px;overflow-wrap:anywhere}
+  /* Why to trust them (renderTrust): small marks under the contact line; the
+     reviews link is the one thing to tap, so it alone is a 44px target. */
+  header .trust{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px}
+  header .trust span,header .trust a{font-size:12.5px;line-height:1.2;color:#fff;
+             border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 11px}
+  header .trust a{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;
+             text-decoration:underline;font-weight:600}
   /* content-box so the logo keeps its full 56px / 220px; the tile adds its
      padding around it (236px wide at most, inside a 360px phone's header). */
   #coLogo{box-sizing:content-box;background:var(--logo-tile);padding:6px 8px;border-radius:10px}
@@ -418,6 +425,7 @@
   <img id="coLogo" alt="" style="display:none;max-height:56px;max-width:220px;width:auto;margin:0 0 10px;object-fit:contain">
   <div class="co" id="coName">&nbsp;</div>
   <div class="sub" id="coContact"></div>
+  <div id="coTrust" class="trust" style="display:none"></div>
 </header>
 
 <div class="wrap">
@@ -498,6 +506,11 @@ const L = {
     stepBuilding: 'Building',
     stepDone: 'Done',
     stepIsDone: 'done',
+    trustSince: 'In business since %s',
+    trustInsured: 'Licensed & insured',
+    trustWarrantyOne: '1-year workmanship warranty',
+    trustWarranty: '%s-year workmanship warranty',
+    trustReviews: 'Read our reviews',
     readyHead: 'Ready to go ahead?',
     leadPlain: 'Type your name and press approve — that tells us to put you on the schedule. You’ll get a copy of everything.',
     leadPay: 'Type your name to approve. We’ll take you straight to the deposit payment, and you’ll get a copy of everything.',
@@ -691,6 +704,11 @@ const L = {
     stepBuilding: 'En obra',
     stepDone: 'Terminado',
     stepIsDone: 'hecho',
+    trustSince: 'En el negocio desde %s',
+    trustInsured: 'Con licencia y seguro',
+    trustWarrantyOne: 'Garantía de mano de obra de 1 año',
+    trustWarranty: 'Garantía de mano de obra de %s años',
+    trustReviews: 'Lea nuestras reseñas',
     readyHead: '¿Listo para seguir adelante?',
     leadPlain: 'Escriba su nombre y pulse aprobar — con eso le ponemos en el calendario. Recibirá copia de todo.',
     leadPay: 'Escriba su nombre para aprobar. Le llevamos directo al pago del depósito y recibirá copia de todo.',
@@ -867,6 +885,11 @@ const L = {
     stepBuilding: 'En chantier',
     stepDone: 'Terminé',
     stepIsDone: 'fait',
+    trustSince: 'En activité depuis %s',
+    trustInsured: 'Agréé et assuré',
+    trustWarrantyOne: 'Garantie main-d’œuvre de 1 an',
+    trustWarranty: 'Garantie main-d’œuvre de %s ans',
+    trustReviews: 'Lire nos avis',
     readyHead: 'Prêt à lancer les travaux ?',
     leadPlain: 'Saisissez votre nom et validez — cela nous dit de vous mettre au planning. Vous recevrez une copie de tout.',
     leadPay: 'Saisissez votre nom pour valider. Nous vous emmenons directement au paiement de l’acompte, et vous recevrez une copie de tout.',
@@ -1337,6 +1360,26 @@ async function load(){
   renderDecline();
   renderChangeOrders();
   renderProgress();
+  renderTrust();
+}
+
+/* WHY TO TRUST THIS CONTRACTOR (plan item A2): "In business since 2009",
+   "Licensed & insured", "2-year workmanship warranty", "Read our reviews".
+   quote-view sends only what the company set and could be true; the link is
+   checked again here (https only) because it is the one thing she can tap.
+   None on a cancelled job. Drawn by load() after render(), which is left
+   alone (tests run it with fixed helper lists). */
+function renderTrust(){
+  const el=$('coTrust');
+  const t=(quote && !quote.cancelledAt && quote.trust) || {};
+  const marks=[];
+  if(t.sinceYear) marks.push('<span>'+esc(tr('trustSince', t.sinceYear))+'</span>');
+  if(t.insured) marks.push('<span>'+esc(tr('trustInsured'))+'</span>');
+  if(t.warrantyYears) marks.push('<span>'+esc(t.warrantyYears===1 ? tr('trustWarrantyOne') : tr('trustWarranty', t.warrantyYears))+'</span>');
+  if(/^https:\/\/[^\s<>"'\\]+$/.test(String(t.reviewUrl||'')))
+    marks.push('<a href="'+esc(t.reviewUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(tr('trustReviews'))+'</a>');
+  el.innerHTML=marks.join('');
+  el.style.display=marks.length?'':'none';
 }
 
 /* The fence type in the reader's language: [on its own, after "Cerca de" /

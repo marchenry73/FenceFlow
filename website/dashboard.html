@@ -4409,6 +4409,16 @@
             <span id="s_emailOwnerNote" style="display:none;font-size:12px;color:var(--muted)" data-t="settingsEmailOwnerOnly">Only the owner can change this.</span>
           </div>
           <div><label data-t="settingsLabelLicense" for="s_license">License number</label><input id="s_license"></div>
+          <!-- Shown to customers at the top of the quote page (quote-view
+               trustFrom, plan item A2). Numeric in SET_NUM, so a blank box is
+               "not set" and is never written; 0 hides a figure. -->
+          <div><label data-t="settingsLabelSinceYear" for="s_since_year">In business since (year)</label><input id="s_since_year" type="number" min="0" max="2100" step="1">
+            <span style="font-size:12px;color:var(--muted)" data-t="settingsTrustNote">These three show at the top of your quote page, with your review link from Automation. Leave a box empty, or put 0, and it is not shown.</span></div>
+          <div><label data-t="settingsLabelWarrantyYears" for="s_warranty_years">Workmanship warranty (years)</label><input id="s_warranty_years" type="number" min="0" max="50" step="1"></div>
+          <div><label data-t="settingsLabelInsured" for="s_insured">Licensed and insured</label><select id="s_insured">
+            <option value="" data-t="settingsInsuredUnset">Not set (not shown)</option>
+            <option value="1" data-t="settingsInsuredYes">Yes, say so on quotes</option>
+            <option value="0" data-t="settingsInsuredNo">Don't show it</option></select></div>
           <div><label data-t="settingsLabelTax" for="s_tax">Tax rate (%)</label><input id="s_tax" type="number" min="0" max="30" step="0.1"></div>
           <div><label data-t="settingsLabelMarkup" for="s_markup">Markup (%)</label><input id="s_markup" type="number" min="0" max="1000" step="0.1"></div>
           <div><label data-t="settingsLabelLabor" for="s_labor">Labor rate ($/ft)</label><input id="s_labor" type="number" min="0" step="0.1"></div>
@@ -33918,9 +33928,15 @@ const SET={s_businessName:'business_name',s_ownerName:'owner_name',s_phone:'phon
   // <input type=color> can only ever produce #rrggbb, and composeBody
   // refuses anything that is not, so a bad value falls back to the
   // product's own blue rather than being repaired.
-  s_brandColor:'brand_color'};
+  s_brandColor:'brand_color',
+  // Added 21 Dec 2026 (plan item A2). Read by quote-view's readTrust, by
+  // these key names only, for the top of the customer's quote page.
+  // Numeric (SET_NUM): blank is "not set"; 0 hides. s_insured is a select
+  // whose values are '', '1' and '0' for the same reason.
+  s_since_year:'quote_since_year',s_warranty_years:'quote_warranty_years',s_insured:'quote_insured'};
 const SET_NUM=['s_tax','s_markup','s_labor','s_spacing','s_bags','s_pw','s_ph','s_min','s_min_labor',
-  's_gate_rate','s_waste','s_ot_after','s_ot_mult','s_feet_per_day'];
+  's_gate_rate','s_waste','s_ot_after','s_ot_mult','s_feet_per_day',
+  's_since_year','s_warranty_years','s_insured'];
 /* The TEXT keys where blank also means "I did not set this" are declared
    INSIDE saveSettings, not here beside SET_NUM where they belong on looks.
    Six test harnesses lift saveSettings out of this page with new Function()
@@ -34218,6 +34234,27 @@ async function saveSettings(){
       const n = Number(raw);
       if (!Number.isFinite(n) || n < 1 || n > 5000) return msg('setMsg', tr('settingsFeetPerDayMsg'), 'err');
     }
+  }
+
+  /* THE QUOTE PAGE'S TRUST FIGURES (plan item A2). Whole numbers; a year
+     from 1900 to this one, a warranty up to 50 years; 0 hides either.
+     quote-view drops anything else anyway, so a figure refused here would
+     otherwise be "Saved" and never shown. Nested for the reason above. */
+  function trustFiguresWhy(yearRaw, warrantyRaw, thisYear){
+    const y = String(yearRaw ?? '').trim(), w = String(warrantyRaw ?? '').trim();
+    if (y !== '') {
+      const n = Number(y);
+      if (!Number.isInteger(n) || (n !== 0 && (n < 1900 || n > thisYear))) return 'settingsSinceYearMsg';
+    }
+    if (w !== '') {
+      const n = Number(w);
+      if (!Number.isInteger(n) || n < 0 || n > 50) return 'settingsWarrantyYearsMsg';
+    }
+    return null;
+  }
+  {
+    const why = trustFiguresWhy($('s_since_year')?.value, $('s_warranty_years')?.value, new Date().getFullYear());
+    if (why) return msg('setMsg', tr(why), 'err');
   }
 
   if (Object.keys(payload).length) {

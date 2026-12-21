@@ -398,6 +398,77 @@ async function readLicense(
   }
 }
 
+/** Why a homeowner can trust this contractor: only what the company set. */
+type Trust = { sinceYear?: number; insured?: true; warrantyYears?: number; reviewUrl?: string };
+
+/**
+ * The trust block's figures from the stored values, each dropped unless it
+ * can be true (plan item A2). The office sets the three figures in Settings
+ * (company_settings keys quote_since_year, quote_warranty_years,
+ * quote_insured: 1 yes, 0 not said); 0 hides one. The review link is the one
+ * the company already keeps for its review email (follow_up_settings,
+ * r47/r50, saved with https:// in front), shown only as a plain https URL.
+ * Null when nothing is left, so the page gets no key at all.
+ */
+function trustFrom(
+  row: { since?: unknown; warranty?: unknown; insured?: unknown } | null,
+  reviewUrl: unknown,
+  nowYear: number,
+): Trust | null {
+  const out: Trust = {};
+  const whole = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : NaN);
+  const since = whole(row?.since);
+  if (since >= 1900 && since <= nowYear) out.sinceYear = since;
+  if (whole(row?.insured) === 1) out.insured = true;
+  const warranty = whole(row?.warranty);
+  if (warranty >= 1 && warranty <= 50) out.warrantyYears = warranty;
+  const url = typeof reviewUrl === "string" ? reviewUrl.trim() : "";
+  if (/^https:\/\/[^\s<>"'\\]{1,400}$/.test(url)) out.reviewUrl = url;
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Reads [trustFrom]'s inputs: the three keys BY NAME (never the settings
+ * blob, which holds the labour rate and markup; this runs as the service
+ * role, so the select list is the only gate), and the review link. Each read
+ * on its own and never thrown: a failed one costs its figures, not the page.
+ */
+async function readTrust(
+  admin: ReturnType<typeof createClient>,
+  companyId: string,
+): Promise<Trust | null> {
+  const settings = async () => {
+    try {
+      const { data, error } = await admin
+        .from("company_settings")
+        .select("since:settings->quote_since_year,warranty:settings->quote_warranty_years,insured:settings->quote_insured")
+        .eq("company_id", companyId)
+        .maybeSingle();
+      if (error) { console.error("quote-view trust", error.message); return null; }
+      return data as { since?: unknown; warranty?: unknown; insured?: unknown } | null;
+    } catch (e) {
+      console.error("quote-view trust", String((e as Error)?.message ?? e));
+      return null;
+    }
+  };
+  const review = async () => {
+    try {
+      const { data, error } = await admin
+        .from("follow_up_settings")
+        .select("review_url")
+        .eq("company_id", companyId)
+        .maybeSingle();
+      if (error) { console.error("quote-view review link", error.message); return null; }
+      return (data as { review_url?: unknown } | null)?.review_url ?? null;
+    } catch (e) {
+      console.error("quote-view review link", String((e as Error)?.message ?? e));
+      return null;
+    }
+  };
+  const [row, url] = await Promise.all([settings(), review()]);
+  return trustFrom(row, url, new Date().getUTCFullYear());
+}
+
 /**
  * WHICH PLAN THIS COMPANY BOUGHT -- one column, read on its own, never added to
  * the companies select further down.
@@ -2361,7 +2432,11 @@ Deno.serve(async (req) => {
   // company row that read answers with. One extra round trip on a page that
   // already makes seven, and it cannot fail the response: companyLogoUrl
   // swallows its own errors and answers null.
-  const logoUrl = await companyLogoUrl(admin, (company as { logo_path?: string } | null)?.logo_path);
+  // The trust block's read rides alongside: neither can fail the response.
+  const [logoUrl, trust] = await Promise.all([
+    companyLogoUrl(admin, (company as { logo_path?: string } | null)?.logo_path),
+    cancelled ? Promise.resolve(null) : readTrust(admin, job.company_id),
+  ]);
 
   return json({
     company: {
@@ -2450,6 +2525,9 @@ Deno.serve(async (req) => {
     ...(declinedAfterYes ? { paymentsStopped: true } : {}),
     // Only when true: the page's pay button then asks for balanceDue.
     ...(workFinished ? { workFinished } : {}),
+    // Since when, insured, warranty, reviews: only what the company set and
+    // could be true (trustFrom). No key when none; none on a cancelled job.
+    ...(trust ? { trust } : {}),
     // The day the work is booked for, for the page's "where your job stands"
     // strip. Only once she agreed (online or signed in person) and while the
     // job still stands: a quote she has not said yes to has no booking to
