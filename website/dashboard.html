@@ -5010,6 +5010,9 @@
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
         <button class="btn btn-sm btn-grey" id="j_customer" type="button" data-t="custOpenBtn">All about this customer</button>
         <button class="btn btn-sm btn-grey" id="j_copy" type="button" style="display:none" data-t="copyJobBtn">Copy this job</button>
+        <!-- Good / Better / Best (js/lib/job-options.mjs): shown by
+             refreshJobOptions only once r123's columns answer. -->
+        <button class="btn btn-sm btn-grey" id="j_option" type="button" style="display:none" data-t="optionOfferBtn">Offer another option</button>
         <!-- Paper from the office: js/lib/job-paper.mjs. The invoice is money,
              so it shows only to whoever may see it; the work order has none. -->
         <button class="btn btn-sm btn-grey" id="j_paper_invoice" type="button" style="display:none" data-t="paperInvoiceBtn">Invoice (PDF)</button>
@@ -5021,6 +5024,14 @@
         <span class="sub" id="j_addr_result"></span>
       </div>
       <div class="msg" id="paperMsg" role="status"></div>
+      <!-- This job's name as an option on the quote page; saved on its own
+           (change), not by Save, since the column may not exist yet. -->
+      <div id="j_option_row" style="display:none;margin-top:6px">
+        <label data-t="optionLabelLabel" for="j_option_label">Option name on the quote</label>
+        <input id="j_option_label" maxlength="40" data-t="optionLabelPh" placeholder="Good, Better, Best, 6 ft vinyl…">
+        <span style="font-size:12px;color:var(--muted)" data-t="optionLabelNote">The customer sees this job and its other options side by side on the quote page, each with its own price, and approves one. Empty: “Option 1”, “Option 2”.</span>
+      </div>
+      <div class="msg" id="optionMsg" role="status"></div>
       <div class="row2">
         <div><label data-t="jobLabelEmail" for="j_email">Email</label><input id="j_email"></div>
         <!-- Under the email address on purpose: it is a fact ABOUT that
@@ -6235,6 +6246,7 @@ import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
+import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
@@ -14266,6 +14278,52 @@ function emailCustomer(){
 
 $('j_customer').addEventListener('click', () => openCustomer(openJob));
 $('j_copy').addEventListener('click', copyThisJob);
+
+/* GOOD / BETTER / BEST (plan item A4, piece 2; js/lib/job-options.mjs).
+   The button and the name box show only for someone who edits jobs, and only
+   once this job's own read of option_group answers (r123 applied). The read
+   is per sheet: an answer for a sheet since closed or replaced is dropped. */
+let jobOptionState = null;
+async function refreshJobOptions(job){
+  jobOptionState = null;
+  $('j_option').style.display = 'none';
+  $('j_option_row').style.display = 'none';
+  $('optionMsg').className = 'msg'; $('optionMsg').textContent = '';
+  if (!job || !canEdit()) return;
+  const state = await readJobOption(db, job.id);
+  if (openJob !== job) return;
+  jobOptionState = state;
+  if (!state.live) return;
+  $('j_option').style.display = '';
+  $('j_option_row').style.display = state.group ? '' : 'none';
+  $('j_option_label').value = state.label;
+}
+
+/* A copy of this job through the wizard, in this job's group (made first if
+   it has none). Nothing else changes on this job. */
+async function offerAnotherOption(){
+  const job = openJob;
+  if (!job || !canEdit() || !jobOptionState || !jobOptionState.live) return;
+  const got = await groupForNewOption(db, job.id, jobOptionState, () => crypto.randomUUID());
+  if (got.error) return msg('optionMsg', tr('optionOfferFailed', plainError(got.error.message || '') || tr('errNetwork')), 'err');
+  if (openJob === job) { jobOptionState = { ...jobOptionState, group: got.group }; $('j_option_row').style.display = ''; }
+  if (await leaveForCustomer()) openWizard(null, { copyOf: job, optionGroup: got.group });
+}
+
+async function saveJobOptionLabel(){
+  const job = openJob;
+  if (!job || !canEdit() || !jobOptionState || !jobOptionState.group) return;
+  const got = await saveOptionLabel(db, job.id, $('j_option_label').value);
+  if (openJob !== job) return;
+  if (got.error) return msg('optionMsg', tr('optionLabelFailed', plainError(got.error.message || '') || tr('errNetwork')), 'err');
+  $('j_option_label').value = got.label;
+  jobOptionState = { ...jobOptionState, label: got.label };
+  msg('optionMsg', tr('optionLabelSaved'), 'ok');
+}
+
+$('j_option').addEventListener('click', offerAnotherOption);
+$('j_option_label').addEventListener('change', saveJobOptionLabel);
+$('j_option_label').maxLength = OPTION_LABEL_MAX;
 
 /* ---------- paper from the office: js/lib/job-paper.mjs ----------
    The invoice and the work order open in a window of their own and print
@@ -27347,6 +27405,8 @@ async function showJob(id){
   // applies to every other write on this sheet.
   $('repriceOffice').style.display = canEdit() ? '' : 'none';
   $('j_copy').style.display = canEdit() ? '' : 'none';
+  // Good / Better / Best: hidden until its own read says the columns exist.
+  if (typeof refreshJobOptions === 'function') refreshJobOptions(openJob);
   $('j_paper_invoice').style.display = canSeeMoney() ? '' : 'none';
   $('paperMsg').className = 'msg'; $('paperMsg').textContent = '';
   // Options BEFORE the fill on the next line, not after. That line sets this
@@ -28716,6 +28776,7 @@ async function openWizard(jobId, opts){
     revisit: !!opts.revisit,          // opened via a "Change" link from the Send step
     templates: [],                    // my_build_templates(), loaded once per session
     copyOf: opts.copyOf || null,      // the job this new one gets its fence and rates from
+    optionGroup: opts.optionGroup || null, // Good/Better/Best: the copy joins this group (r123)
     templateSyncId: (job || opts.copyOf)?.build_template_sync_id || null,
     spec: {},                         // step 2's chosen/edited build columns
     currentRun: wizBlankRun(),        // step 3's in-progress run
@@ -29038,6 +29099,9 @@ async function wizSaveWho(){
       calibration_pixels_per_foot: 20,
     });
     if(wiz.copyOf) Object.assign(patch, copiedJobColumns(wiz.copyOf), { wizard_step: 3 });
+    // Offered as another option: only reachable once r123 answered, so the
+    // column exists for this insert.
+    if(wiz.copyOf && wiz.optionGroup) patch.option_group = wiz.optionGroup;
     const {data,error} = await db.from('jobs').insert(patch).select().maybeSingle();
     if(error && error.code === '23505' && /jobs_company_sync_id/.test(error.message || '')){
       // The first try did make the job. Carry on with it, and write what is in
