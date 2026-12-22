@@ -429,6 +429,20 @@
      tall enough to show every job on it. That is the whole reason to
      have a week view: nothing hides behind "+1 more". */
   .cal.week .day{min-height:190px}
+  /* The week by crew (plan item A7): a name column, then the seven days.
+     Rows are people, so a cell only needs room for that person's jobs. */
+  .cal.week.crew{grid-template-columns:minmax(110px,170px) repeat(7,minmax(0,1fr))}
+  .cal.week.crew .day{min-height:56px}
+  .cal.crew .crewname{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 8px;
+                      border-radius:8px;background:var(--paper);font-weight:700;font-size:12.5px;color:var(--text);
+                      min-width:0;overflow-wrap:anywhere}
+  .cal.crew .crewname small{font-weight:500;font-size:11px;color:var(--muted)}
+  .cal.crew .crewname.nobody{color:var(--warn-fg);background:var(--warn-bg)}
+  .cal.crew .day.clash{border-color:var(--bad);border-width:2px}
+  .cal.crew .clashnote{font-size:10.5px;font-weight:700;color:var(--bad);margin-bottom:3px}
+  .cal.crew .crewnone{grid-column:1/-1;padding:14px;color:var(--muted);font-size:13px}
+  .cal-crew-note{font-size:12.5px;color:var(--muted);margin:0 0 8px}
+  .cal-crew-note.warn{padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg)}
   .cal-legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
   /* Pipeline
      THE BOARD WRAPS INSTEAD OF RUNNING OFF THE RIGHT EDGE.
@@ -1878,6 +1892,15 @@
     #cal.week .dnum .dname{display:inline;margin-right:6px;text-transform:uppercase;font-size:11px;letter-spacing:.4px}
     #cal.week .ev{font-size:13px;padding:7px 9px;margin-bottom:4px;border-radius:6px}
     #cal.week .ev .who{font-size:11px}
+    /* By crew on a phone: the grid keeps its seven columns and scrolls
+       sideways under a pinned name column; one row per person is the
+       point of the view, so it is not turned into the day agenda above. */
+    #cal.week.crew{grid-template-columns:96px repeat(7,minmax(104px,1fr));gap:4px;overflow-x:auto}
+    #cal.week.crew .dow{display:block}
+    #cal.week.crew .day{min-height:56px;padding:5px 6px}
+    #cal.week.crew .dnum .dname{display:none}
+    #cal.week.crew .crewname{position:sticky;left:0;z-index:1}
+    #cal.week.crew .ev{font-size:12px;padding:6px 7px;min-height:44px;align-items:center}
   }
   /* A WHOLE PANEL THAT STARTS SHUT. Its summary wears the heading it
      replaced, so the tab reads the same when closed as it did when the
@@ -3002,6 +3025,9 @@
                  The choice is remembered, because somebody who plans by the
                  week plans by the week every time. -->
             <button class="btn btn-sm btn-grey" id="calViewToggle" data-t="calWeekBtn">Week</button>
+            <!-- The week by crew (js/lib/cal-crew.mjs): a row per person.
+                 Shown in the week only; remembered like the view. -->
+            <button class="btn btn-sm btn-grey" id="calCrewToggle" data-t="calCrewBtn" aria-pressed="false" style="display:none">By crew</button>
             <button class="btn btn-sm btn-grey" id="calPrev" aria-label="Previous month" data-t-title="calPrevTitle" title="Previous month">‹</button>
             <button class="btn btn-sm btn-grey" id="calToday" data-t="calTodayBtn">Today</button>
             <button class="btn btn-sm btn-grey" id="calNext" aria-label="Next month" data-t-title="calNextTitle" title="Next month">›</button>
@@ -3013,6 +3039,7 @@
              chip sprang back to where it started and nothing said why,
              which reads as the drag not working. -->
         <div class="msg" id="calMsg"></div>
+        <p class="cal-crew-note" id="calCrewNote" style="display:none"></p>
         <div class="cal" id="cal"></div>
         <p style="font-size:12px;color:var(--muted);margin-top:10px" data-t="calFooterNote">Click a job to open it.</p>
         </div>
@@ -6277,6 +6304,7 @@ import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
+import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -15297,6 +15325,57 @@ let calView = (() => {
   catch (e) { return 'month'; }
 })();
 
+/* The week by crew (plan item A7): only ever in the week view, remembered on
+   its own so Month -> Week comes back to whichever the person last used. */
+let calByCrew = (() => {
+  try { return localStorage.getItem('ff-cal-crew') === '1'; }
+  catch (e) { return false; }
+})();
+
+/* THE WEEK BY CREW (js/lib/cal-crew.mjs): a row per person, the seven days
+   across. Its cells are .day cells with data-date, as the week's are, so a
+   chip is opened, dragged and dropped by renderCal's own handlers; a drop
+   moves the day only, never who is on the job (the note above says so). */
+function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW){
+  const dates = [], days = [];
+  const cur = new Date(weekFrom);
+  for (let i = 0; i < 7; i++) {
+    dates.push(new Date(cur));
+    days.push(byDay.get(keyOf(cur)) || []);
+    cur.setDate(cur.getDate() + 1);
+  }
+  const rows = crewWeek(days, crewOf, assignableWorkers(employees, crewRoster));
+  const pad2 = n => String(n).padStart(2, '0');
+  const isoOf = dt => dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+  let html = '<div class="dow">' + esc(tr('calCrewPerson')) + '</div>'
+    + dates.map(dt => '<div class="dow">' + esc(DOW[dt.getDay()]) + ' ' + dt.getDate() + '</div>').join('');
+  if (!rows.length) return { html: html + '<div class="crewnone">' + esc(tr('calCrewNone')) + '</div>', clashes: 0 };
+  rows.forEach(r => {
+    const nobody = r.id === CAL_NOBODY;
+    const name = nobody ? tr('calCrewNobody') : (r.person.name || tr('jobCrewUnnamed'));
+    html += '<div class="crewname' + (nobody ? ' nobody' : '') + '"><span>' + esc(name) + '</span><small>'
+      + esc(tr(r.jobs === 1 ? 'calCrewJobsSing' : 'calCrewJobsPlur', r.jobs)) + '</small></div>';
+    r.days.forEach((evs, i) => {
+      const dt = dates[i];
+      const clash = !nobody && r.clash[i];
+      html += '<div class="day' + (dt.getTime() === today.getTime() ? ' today' : '')
+        + (dt.getDay() === 0 || dt.getDay() === 6 ? ' wkend' : '') + (evs.length ? ' has-ev' : '') + (clash ? ' clash' : '')
+        + '" data-date="' + isoOf(dt) + '">'
+        + (clash ? '<div class="clashnote">⚠ ' + esc(tr('calCrewClash')) + '</div>' : '')
+        + evs.map(({ j, cont }) => {
+          const stage = stageOf(j);
+          return '<div class="ev' + (cont ? ' cont' : '') + '" data-id="' + j.id + '"' + (cont ? '' : ' draggable="true"')
+            + ' style="background:' + (CAL_STAGE[stage] || '#667085') + '"'
+            + ' title="' + esc(j.customer_name || tr('jobUntitled')) + ' — ' + esc(stageLabel(stage))
+            + (cont ? ' ' + esc(tr('calContinues')) : '') + (askedToCancel(j) ? ' — ' + esc(tr('alertCancelRequested')) : '') + '">'
+            + '<span class="nm">' + (askedToCancel(j) ? '⚠ ' : '') + esc(j.customer_name || tr('jobUntitled')) + '</span></div>';
+        }).join('')
+        + '</div>';
+    });
+  });
+  return { html, clashes: clashCount(rows) };
+}
+
 /** Phone month -> the week holding that day (YYYY-MM-DD). Not saved as the
     preferred view: it's a look inside one day, and the Month button brings
     the grid back. Saving it would also open a desktop on the week next time. */
@@ -15458,7 +15537,32 @@ function renderCal(){
     cur.setDate(cur.getDate()+1);
   }
   html+='';
-  $('cal').className = week ? 'cal week' : 'cal';
+  // By crew replaces the week's day cells with a row per person (A7). Only
+  // once the crew and their assignments were read (SCHEDULE_AND_ASSIGN):
+  // without them every job would sit under "Nobody booked yet".
+  const crewKnown = crewAccessReady && hasPerm('SCHEDULE_AND_ASSIGN');
+  const byCrew = week && calByCrew && crewKnown;
+  const crewToggle = $('calCrewToggle');
+  if (crewToggle) {
+    crewToggle.style.display = week && crewKnown ? '' : 'none';
+    setT(crewToggle, byCrew ? 'calDayBtn' : 'calCrewBtn');
+    crewToggle.setAttribute('aria-pressed', byCrew ? 'true' : 'false');
+  }
+  const crewNote = $('calCrewNote');
+  if (byCrew) {
+    const drawn = calCrewHtml(weekFrom, byDay, key, crewOf, today, DOW);
+    html = drawn.html;
+    if (crewNote) {
+      crewNote.textContent = drawn.clashes
+        ? tr(drawn.clashes === 1 ? 'calCrewClashSing' : 'calCrewClashPlur', drawn.clashes) + ' ' + tr('calCrewNote')
+        : tr('calCrewNote');
+      crewNote.className = 'cal-crew-note' + (drawn.clashes ? ' warn' : '');
+      crewNote.style.display = '';
+    }
+  } else if (crewNote) {
+    crewNote.style.display = 'none';
+  }
+  $('cal').className = week ? (byCrew ? 'cal week crew' : 'cal week') : 'cal';
   $('cal').innerHTML=html;
 
   // The legend names only the stages this month actually shows — a legend for
@@ -39904,6 +40008,11 @@ $('calViewToggle').addEventListener('click', () => {
   // ago and looks like the toggle went somewhere random.
   if (calView === 'week') { const t = new Date(); t.setHours(0,0,0,0); calMonth = t; }
   else { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth(), 1); }
+  renderCal();
+});
+$('calCrewToggle').addEventListener('click', () => {
+  calByCrew = !calByCrew;
+  try { localStorage.setItem('ff-cal-crew', calByCrew ? '1' : '0'); } catch (e) {}
   renderCal();
 });
 $('calPrev').addEventListener('click',()=>stepMonth(-1));
