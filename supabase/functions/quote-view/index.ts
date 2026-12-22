@@ -836,6 +836,20 @@ function optionOffered(r: OptionRow, mine: OptionRow): boolean {
   return a === b;
 }
 
+const optionAlreadyChosen = () =>
+  json({
+    code: "option_chosen",
+    error: "Another option of this quote was already approved, so this one can't be. Contact your contractor to change it.",
+  }, 409);
+
+/**
+ * The approval write was refused by supabase_r125_one_option_approved.sql:
+ * its trigger raises SQLSTATE FF409 with the message 'option_chosen' when
+ * another option of the group is already the chosen one.
+ */
+const refusedAsOptionChosen = (error: { code?: string; message?: string } | null | undefined) =>
+  error?.code === "FF409" || /\boption_chosen\b/.test(String(error?.message ?? ""));
+
 /**
  * GOOD / BETTER / BEST (plan item A4, supabase_r123_quote_options.sql).
  *
@@ -2015,12 +2029,7 @@ Deno.serve(async (req) => {
     if (job.cancelled_at) return jobCancelled();
     // Another option of this job was chosen (r123): one fence, one yes.
     // Before the phone gate too, and nothing is written to either job.
-    if (!job.quote_approved_at && (await readOptions(admin, job)).chosen) {
-      return json({
-        code: "option_chosen",
-        error: "Another option of this quote was already approved, so this one can't be. Contact your contractor to change it.",
-      }, 409);
-    }
+    if (!job.quote_approved_at && (await readOptions(admin, job)).chosen) return optionAlreadyChosen();
     if (!job.quote_approved_at) {
       const expiry = await readQuoteExpiry(admin, job);
       if (!expiry) {
@@ -2323,6 +2332,17 @@ Deno.serve(async (req) => {
           .is("cancelled_at", null).select("id");
       let written = await write(canRecordAcceptance ? { ...approval, accepted_total: figures.total } : approval);
       if (written.error && lacksAcceptanceColumns(written.error)) written = await write(approval);
+      // Another option of this quote was approved between the read at the top
+      // and this write (two phones, the same second). The read cannot see
+      // that; the database refuses the write itself (r125's trigger, which
+      // queues the approvals of one group). Same answer as the read's refusal.
+      // The drawing uploaded above belongs to an approval that never was.
+      if (written.error && refusedAsOptionChosen(written.error)) {
+        if (signaturePath) {
+          try { await admin.storage.from("job-files").remove([signaturePath]); } catch (_e) { /* an orphan file, not a record */ }
+        }
+        return optionAlreadyChosen();
+      }
       // This used to be fire-and-forget: a failed write still answered "ok",
       // and the homeowner saw a thank-you for an approval that never landed.
       if (written.error) {

@@ -1,6 +1,54 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-20 (evening; read this first, then the product plan under it)
+## Inventory 2026-12-22 (read this first; the product plan is two sections down)
+
+**State at the start** (f688e2ec = origin/main, branch night-shift-2026-12-22, tree clean, 00:01)
+- LIVE: website and functions from main; SQL r111 to r124 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1656 (phone database 64) for the owner's company only, 1.1573 for every other company. The headers of r121 to r124 still say NOT APPLIED (tests pin those words); the handoff file is the truth: they were applied 21 Dec.
+- **Next free: test a724, SQL r126, phone database 65.** (a723 + r125 used 22 Dec: only one option can be approved.)
+- The owner's history file has not changed since 12 Dec. Read in full again tonight by a second reader against the code; eight asks that no older inventory holds are marked "new" below.
+
+**Measured tonight**
+- Android `./gradlew testDebugUnitTest --rerun` on the clean tree: exit 0; 303 result files, 2861 test cases, 0 failures, 0 errors (the first plain run was UP-TO-DATE and ran nothing, so it was run again with --rerun).
+- Website, whole suite under the sandbox: first run (started on the clean tree; quote-view was edited while it ran) 5809 tests, 5677 pass, 0 fail, 130 skipped, 2 todo; second run on the final tree with a723: 5820 tests, 5688 pass, 0 fail, 130 skipped, 2 todo (exit 0). Page gates 28/28.
+- Not run: Android lint (never finished on this PC), a browser, a phone or emulator, Deno's type check, any SQL (no Postgres here), any live service.
+
+**The owner's order of 21 Dec (do these first, in this order)**
+- [x] 1. Two options approved in the same second both landed. Done 22 Dec (a723, `supabase_r125_one_option_approved.sql` NOT APPLIED): the database queues the approvals of one option group and refuses the second (SQLSTATE FF409 'option_chosen'); quote-view answers it as the 409 option_chosen the page already reloads on, and takes the refused approval's drawn signature out of storage. **Needs r125 run (on a copy first) and `quote-view` deployed, either order.** Until r125 is run the fault is still live. Not covered: an in-person signature on one option in the same moment as an online approval of another (a signature is never refused).
+- [ ] 2. A link holder can keep the real customer locked out a day at a time with wrong digits; the office has no button to clear the lock. Checked tonight: nothing in website/ or the app calls `quote_phone_clear`, and `hold_quote_gate_columns` pins the columns for every signed-in caller. To build (r126): an RPC for OWNER/MANAGER (the roles that may edit the job) that clears `quote_phone_attempts` / `quote_phone_locked_until` on one job of their own company, a button on the office job sheet shown only while a lock stands, a second push at the first 24 h lockout. Think about: the clear must not become the guesser's own reset (office login only, never from the link).
+- [ ] 3. Plan items, checked against the code tonight by an independent reader (file:line in the log entry):
+  - [x] R3 built (Settings' view bar holds Billing, Automation, Deleted items; a84, a241, a345). [x] R4 built (Pipeline, Production, Map are Jobs' view bar; a84, a241, a322, a400). Nothing to do.
+  - [ ] P2 NOT built: no dark scheme in quote.html (about 84 raw colours outside :root, 20 of them in the download-copy styles, which must stay light) or lead.html (9).
+  - [ ] P3 PARTLY: TrashScreen is clean. SurveyDrawScreen's `fitText(name, fallback)` looks up 15 string names that exist in NO language file, so those lines are English on every phone (snackbars ~639-651, scale notes ~1216, fit panel ~2932, photo controls ~4974-5013); plus "Smaller grid" / "Bigger grid" (4837, 4847) and a "$title: $detail" join (632). CrewFencePlanScreen: "Back" (85; `action_back` exists) and a literal " ft" (213, 216, 229).
+  - [ ] S5 NOT built: no commit, long helper strings remain (`set_contract_terms_explain`, `set_backup_explain`, `jd_teardown_override_note`, `jd_no_phone_body`, `jobs_make_prices_yours_body`, `payroll_note`, ...).
+  - [ ] A7 NOT built: the office calendar only has month / week (`calView`).
+  - [ ] A8 NOT built: JobPhotosMail attaches photos only. The phone's contract says "one year" hard-coded (PdfExporter.kt:118) while the office has `quote_warranty_years`: the certificate must take the company's own years, not the hard-coded one.
+  - Build order for what is missing: P3 (small, real fault: English on Spanish and French phones), A8, A7, P2, S5.
+- [ ] 4. New client wizard: 5 steps shown, the plan said 4. Left is S3 piece 3 (Schedule + Send on one screen). The money hazard is in product-plan item 10: the Schedule step saves the deposit (`wizSaveSchedule`, dashboard.html ~30311) before Send shows the link (`wizWireSend` ~30416), so on one screen Copy link / Mark sent must save the schedule half first, and Mark sent must not redraw typed schedule values away.
+
+**1. Broken, or a risk** (worst first, after the owner's items 1 and 2 above)
+- [ ] `map3d_start()` has one shared monthly stop and no per-caller limit; the fix file `supabase_r117_map3d_start_per_connection.sql` is tested on a copy and waits for the owner's yes.
+- [ ] `quote_not_ready` / `price_below_agreed` still answer after the phone gate (a right guess reads differently from a wrong one on such a job). Low.
+- [ ] Glove mode's tool-row arithmetic probably cuts "Curve" at 360dp (review 21 Dec 03:50); needs the emulator before any change.
+- [ ] mail-sync test #17 failed once under full-suite load on 21 Dec and passes alone: a time-budget test, flaky, not a product fault as far as read.
+- Carried, owner's to decide: company mailbox open to managers, early charges before 14 Dec, passwords typed in old chats; `signedLater` compares phone and server clocks; the launch-mode change for shortcuts never seen on a device.
+
+**2. Asked for, not finished** (after the owner's items 3 and 4 above)
+- Carried from 20 Dec and still open after tonight's code check: "emails left today" on the phone; saved-card charge at finish (only create-payment-link reads the setting); Google sign-in; customer signature at the opening walkthrough; office expenses / commission / sold-by / inspection dates; more languages than en/es/fr; a "hidden" mark separate from the trash and "cancelled" as a real status; A4 piece 3 (the phone shows the option label); the Hours timesheet tables show no clock place.
+- (new) Help with a lien when a customer does not pay: nothing exists but a comment in ContractTemplate.kt. Legal text differs by state; needs the owner to say what he wants (a reminder and a checklist, not legal wording).
+- (new) Booking the next free day by itself once the customer signs: scheduling is by hand everywhere.
+- (new) "View as this company" for support in the staff admin page: not in admin.html.
+
+**Patched rather than fixed / differs from the wish**
+- (new) The old product name is still in about eight English phone strings (`strings_mail_send.xml`, `strings_hoa_customer.xml`, `strings_chat.xml`, `grace_notice_days`); es and fr have none.
+- (new) A company with no logo: the quote page hides the logo and the phone's PDF draws nothing; the ask was to fall back to the product's own.
+- (new) Supplier address and hours were wanted live; `Manufacturer.hours` is free text with no source.
+- Carried: the home page says "branded PDF quotes" while "Download a copy" saves an .html file; staff sign-in left off the home page on purpose.
+
+**3. Reliability and tests**: unchanged from 20 Dec. Nobody has watched the app on a phone; `JobSync.sync` and EntitySync's fetches cannot run in a test; Android lint never finished here; no SQL file can be run on this PC, so every rNN is read as text only until tried on a copy by day.
+
+**4. Polish**: dark mode on quote / get-a-quote / home (P2 above); (new, old asks, not planned) measuring from combined photos, parcel outline from an address, route planning (the competitor matrix argues against the last).
+
+## Inventory 2026-12-20 (evening; older)
 
 **State at the start** (17269859, branch night-shift-2026-12-20, tree clean, 18:17)
 - LIVE: the website from main; SQL r111 to r120 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1625 (this branch at e3e26003, phone database 63) for the owner's company only since 20 Dec 16:45, 1.1573 for every other company. NOT live: every website change on this branch, r121, and the functions create-checkout-session, quote-approval-email, quote-view, lead-intake as they stand here. The next app must have a version code above 1625.
