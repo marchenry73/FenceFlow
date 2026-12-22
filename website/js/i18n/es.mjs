@@ -2427,7 +2427,7 @@ hoaMaybeSentMsg:'No llegó una respuesta clara, así que la carta a %s puede hab
     wizNoMatchOn:'No hay coincidencia en el catálogo para %s en %s (%s).', wizARunWord:'un tramo',
     wizNewClient:'Cliente nuevo', wizStepOf:'Paso %s de %s — %s',
     wizStepWho:'Cliente', wizStepBuild:'Construcción', wizStepRuns:'Cerca y portones', wizStepPricing:'Precios',
-    wizStepEstimate:'Estimación', wizStepSchedule:'Calendario y documentos', wizStepSend:'Envío', wizStepPrice:'Precio', wizStepWhoBuild:'Cliente y construcción',
+    wizStepEstimate:'Estimación', wizStepSchedule:'Calendario y documentos', wizStepSend:'Envío', wizStepPrice:'Precio', wizStepWhoBuild:'Cliente y construcción', wizStepScheduleSend:'Calendario y envío',
     wizBackBtn:'Atrás', wizNextBtn:'Siguiente', wizFinishBtn:'Terminar', wizSaveReturnBtn:'Guardar y volver',
     wizAddrFound:'Encontrada: %s.', wizAddrUpdated:'Dirección actualizada.',
     wizMarkSentBtn:'Marcar como enviado', wizAllSetHead:'Todo listo',

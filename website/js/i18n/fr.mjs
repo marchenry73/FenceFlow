@@ -2427,7 +2427,7 @@ hoaMaybeSentMsg:'Aucune réponse claire n\'est revenue : la lettre à %s est peu
     wizNoMatchOn:'Aucune correspondance au catalogue pour %s sur %s (%s).', wizARunWord:'une section',
     wizNewClient:'Nouveau client', wizStepOf:'Étape %s sur %s — %s',
     wizStepWho:'Client', wizStepBuild:'Construction', wizStepRuns:'Clôture et portails', wizStepPricing:'Prix',
-    wizStepEstimate:'Estimation', wizStepSchedule:'Calendrier et documents', wizStepSend:'Envoi', wizStepPrice:'Prix', wizStepWhoBuild:'Client et construction',
+    wizStepEstimate:'Estimation', wizStepSchedule:'Calendrier et documents', wizStepSend:'Envoi', wizStepPrice:'Prix', wizStepWhoBuild:'Client et construction', wizStepScheduleSend:'Calendrier et envoi',
     wizBackBtn:'Retour', wizNextBtn:'Suivant', wizFinishBtn:'Terminer', wizSaveReturnBtn:'Enregistrer et revenir',
     wizAddrFound:'Trouvée : %s.', wizAddrUpdated:'Adresse mise à jour.',
     wizMarkSentBtn:'Marquer comme envoyé', wizAllSetHead:'Tout est prêt',

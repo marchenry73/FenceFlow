@@ -51,5 +51,6 @@ test("both ways out of the wizard ask", () => {
   const body = page.slice(at, page.indexOf("/** A quote that has just gone out", at));
   const copy = body.indexOf("'wz_q_copy').addEventListener"), gateAt = body.indexOf("wizSendAnyway()", copy);
   assert.ok(gateAt > copy && gateAt < body.indexOf("copyLinkOrSay", copy));
-  assert.match(body, /'wz_q_sent'\)\.addEventListener\('click', async \(\)=>\{ if \(await wizSendAnyway\(\)\) wizMarkSent\(true\)/);
+  // Since a728 the schedule half on the same screen is saved first, then asked.
+  assert.match(body, /'wz_q_sent'\)\.addEventListener\('click', async \(\)=>\{\s*if \(await wizSaveScheduleFirst\(\) && await wizSendAnyway\(\)\) wizMarkSent\(true\)/);
 });

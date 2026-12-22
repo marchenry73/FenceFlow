@@ -28871,12 +28871,12 @@ function wizTemplateGroups(templates){
 // Translation keys, not names: read through tr() at the moment they're shown,
 // so the step label and the Send step's "Change …" buttons follow the office's
 // language (they were English on a Spanish or French page).
-// Five steps are SHOWN; wiz.step and jobs.wizard_step still count seven, as the
-// live jobs and older pages do: 1 (who) and 2 (build) are one screen, and so
-// are 4 (rates) and 5 (estimate). WIZ_STEP_STARTS is the stored step each shown
-// one opens on. Plan item S3 pieces 1 and 2.
-const WIZ_STEP_NAMES = ['wizStepWhoBuild','wizStepRuns','wizStepPrice','wizStepSchedule','wizStepSend'];
-const WIZ_STEP_STARTS = [1, 3, 4, 6, 7];
+// Four steps are SHOWN; wiz.step and jobs.wizard_step still count seven, as the
+// live jobs and older pages do: 1 (who) and 2 (build) are one screen, so are
+// 4 (rates) and 5 (estimate), and so are 6 (schedule) and 7 (send).
+// WIZ_STEP_STARTS is the stored step each shown one opens on. Plan item S3.
+const WIZ_STEP_NAMES = ['wizStepWhoBuild','wizStepRuns','wizStepPrice','wizStepScheduleSend'];
+const WIZ_STEP_STARTS = [1, 3, 4, 6];
 function wizShownStep(step){
   return WIZ_STEP_STARTS.filter(s => s <= step).length || 1;
 }
@@ -29098,6 +29098,9 @@ async function wizRenderStep(){
   // The build is the lower half of the Who screen (a job paused there, or Back
   // from the fence line, lands on 2).
   if(wiz.step === 2) wiz.step = 1;
+  // The schedule is the upper half of the Send screen (a job paused there, or
+  // the estimate's "Looks right", lands on 6).
+  if(wiz.step === 6) wiz.step = 7;
   // A redraw asked for by the build half (a template picked, the fence type
   // changed, the list read again) redraws that half only. Drawing the whole
   // screen again would refill the customer boxes from the saved row and throw
@@ -29139,8 +29142,7 @@ async function wizRenderStep(){
     case 3: body.innerHTML = wizStepRunsHtml(); wizWireRuns(); break;
     case 4: body.innerHTML = wizStepPricingHtml(); wizWirePricing();
       body.insertAdjacentHTML('beforeend', wizStepEstimateHtml()); wizWatchRates(); break;
-    case 6: body.innerHTML = wizStepScheduleHtml(); break;
-    case 7: body.innerHTML = wizStepSendHtml(); wizWireSend(); wizNoteNoMaterials(); break;
+    case 7: body.innerHTML = wizStepScheduleHtml() + wizStepSendHtml(); wizWireSend(); wizNoteNoMaterials(); break;
   }
   // What each box was filled with, and from which values: see wizSaveEdited.
   wiz.shown = { ...wiz.job };
@@ -29171,11 +29173,16 @@ function wizPaintFrame(){
   $('wizNext').textContent = tr(wiz.revisit ? 'wizSaveReturnBtn' : (wiz.step===7 ? 'wizFinishBtn' : 'wizNextBtn'));
 }
 
-function wizBack(){
+async function wizBack(){
   if(!wiz || wiz.step<=1) return;
   // Going back is not throwing away: keep what was typed for the way forward.
   if(wiz.step===3) wizSyncRunFieldsFromDom();
-  wiz.step -= 1;
+  // The schedule half is saved (a refused save stays here and says why); the
+  // screen before it is the Price screen (5 is drawn as 4).
+  if(wiz.step===7){
+    if(!(await wizSaveScheduleFirst()) || !wiz) return;
+    wiz.step = 5;
+  } else wiz.step -= 1;
   wizRenderStep();
 }
 
@@ -29191,8 +29198,8 @@ async function wizNext(){
     else if(wiz.step===3) ok = await wizSaveRunsStep();
     else if(wiz.step===4) ok = !outOfRange(['wz_tax','wz_markup','wz_discount','wz_labor_ft','wz_waste','wz_gate_rate'], 'wizMsg')
       && await wizSavePricing();
-    else if(wiz.step===6) ok = await wizSaveSchedule();
-    else if(wiz.step===7) ok = await wizFinish();
+    // Schedule and Send are one screen: its boxes are saved before Finish.
+    else if(wiz.step===7) ok = await wizSaveSchedule() && !!wiz && await wizFinish();
     if(!ok || !wiz) return;   // (closed while saving)
     if(wiz.revisit && wiz.step!==7){
       // Straight back to Send, unless the change moved the price: then through
@@ -30494,6 +30501,25 @@ async function wizSaveSchedule(){
   }, wiz.revisit ? 0 : 7);
 }
 
+/** Schedule and Send share one screen, and the Deposit box is what the quote
+    page and the card processor ask for: a link copied, marked sent or previewed
+    before Finish must carry the deposit typed above it, not the stored one.
+    So every door out of the screen saves the schedule half first. What was
+    saved is then noted as filled, so the next save sends only later edits.
+    False (and the reason on screen) when it was not saved. */
+async function wizSaveScheduleFirst(){
+  if(!wiz || wiz.step !== 7 || !$('wz_deposit')) return !!wiz;
+  const started = wiz;
+  if(!(await wizSaveSchedule()) || wiz !== started) return false;
+  wiz.shown = { ...wiz.job };
+  for(const id of ['wz_sched_date','wz_sched_hours','wz_sched_crew','wz_deposit','wz_hoa_name','wz_hoa_email',
+    'wz_hoa_status','wz_permit_number','wz_permit_status']){
+    const el = $(id);
+    if(el) el.filledWith = el.value;
+  }
+  return true;
+}
+
 /* ---------- step 7: send ---------- */
 
 function wizStepSendHtml(){
@@ -30582,6 +30608,7 @@ async function wizSendAnyway(){
 
 function wizWireSend(){
   $('wz_q_copy').addEventListener('click', async ()=>{
+    if (!(await wizSaveScheduleFirst())) return;
     if (!(await wizSendAnyway())) return;
     /* THE BUTTON SAID "Copied" WHETHER OR NOT IT HAD. writeText is refused
        on an insecure origin, by permission, and by older browsers, and the
@@ -30607,10 +30634,20 @@ function wizWireSend(){
       if(error) msg('wizMsg', tr('quoteLinkStampFailed'), 'err');
     }
   });
-  $('wz_q_open').addEventListener('click', ()=> window.open(quoteLinkFor(wiz.job), '_blank'));
-  $('wz_q_sent').addEventListener('click', async ()=>{ if (await wizSendAnyway()) wizMarkSent(true); });
+  // The tab is opened inside the click (a browser blocks one opened after a
+  // wait), then pointed at the quote once the deposit above is saved.
+  $('wz_q_open').addEventListener('click', async ()=>{
+    const tab = window.open('', '_blank');
+    if (!(await wizSaveScheduleFirst())) { tab?.close(); return; }
+    if (tab) tab.location.href = quoteLinkFor(wiz.job); else window.open(quoteLinkFor(wiz.job), '_blank');
+  });
+  // Mark sent draws the screen again: from the saved row, so nothing typed is lost.
+  $('wz_q_sent').addEventListener('click', async ()=>{
+    if (await wizSaveScheduleFirst() && await wizSendAnyway()) wizMarkSent(true);
+  });
   document.querySelectorAll('[data-wiz-goto]').forEach(b=>
     b.addEventListener('click', async ()=>{
+      if (!(await wizSaveScheduleFirst())) return;
       wiz.step = +b.dataset.wizGoto;
       wiz.revisit = true;
       await wizRenderStep();

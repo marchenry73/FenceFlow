@@ -90,7 +90,8 @@ test("the new client wizard says it too, from the database's lines, and claims n
   assert.equal((await wizardNote({ money: false })).said, "");
   assert.equal((await wizardNote({ j: job({ signed_at: "2026-12-01" }) })).said, "");
   assert.equal((await wizardNote({ meanwhile: (w) => { w.job = job({ sync_id: "J2" }); } })).said, "", "another client was opened meanwhile");
-  assert.match(grab("wizRenderStep"), /case 7: body\.innerHTML = wizStepSendHtml\(\); wizWireSend\(\); wizNoteNoMaterials\(\); break;/);
+  // (Since a728 the schedule is drawn above Send on the same screen.)
+  assert.match(grab("wizRenderStep"), /case 7: body\.innerHTML = wizStepScheduleHtml\(\) \+ wizStepSendHtml\(\); wizWireSend\(\); wizNoteNoMaterials\(\); break;/);
   assert.match(grab("wizStepSendHtml"), /id="wz_q_nomaterials"/);
 });
 
