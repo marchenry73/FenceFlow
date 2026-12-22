@@ -238,7 +238,7 @@
     <string name="clock_loc_out">Salida: %1$s</string>
     <string name="clock_loc_map">Mapa</string>
     <string name="set_clock_loc_title">Ubicación al marcar entrada y salida</string>
-    <string name="set_clock_loc_note">Registra dónde está el teléfono cuando alguien marca entrada y cuando marca salida: una lectura cada vez, nada entre medias. Horas por aprobar muestra “en el trabajo”, “a 820 pies” o “sin ubicación”.</string>
+    <string name="set_clock_loc_note">Una lectura al marcar entrada y otra al marcar salida, nada entre medias; se ve en Horas por aprobar.</string>
     <string name="set_clock_loc_radius">Cuenta como en el trabajo dentro de (pies)</string>
     <string name="set_clock_loc_owner_only">Solo el dueño o un gerente puede cambiar esto.</string>
     <string name="crew_sign_off_title">Aprobación del cliente</string>
@@ -268,7 +268,7 @@
     <string name="jobs_delete_title">¿Eliminar este trabajo?</string>
     <string name="jobs_review_catalog">Revisar catálogo</string>
     <string name="jobs_make_prices_yours">Haz tuyos estos precios</string>
-    <string name="jobs_make_prices_yours_body">Tus precios y tarifas de mano de obra deciden cada presupuesto. Lo que haya ahora en el catálogo es un punto de partida, no tus precios: revísalo, añade lo que falte y fija tus tarifas antes de tu primer presupuesto real.</string>
+    <string name="jobs_make_prices_yours_body">Tus precios deciden cada presupuesto: revisa el catálogo, añade lo que falte y fija tus tarifas primero.</string>
     <string name="jobs_add_business_name">Pon tu nombre en tus presupuestos</string>
     <string name="jobs_add_business_name_body">No has puesto el nombre de tu negocio, así que los presupuestos y las facturas salen con el encabezado «FenceFlowApp» en vez del de tu empresa. Se hace en un momento.</string>
     <string name="jobs_add_business_name_action">Añadir mi negocio</string>
@@ -443,7 +443,7 @@
     <string name="set_biometric_unavailable">Este teléfono no tiene configurado el desbloqueo por huella o rostro, así que el desbloqueo biométrico no está disponible.</string>
     <string name="set_how_to_use">Cómo usar la app + Nociones de cercas</string>
     <string name="set_send_suggestion">Enviar una sugerencia o queja</string>
-    <string name="set_account_explain">Inicia sesión para compartir trabajos con tu cuadrilla entre teléfonos, con niveles de acceso distintos para campo y oficina. Opcional: la app funciona sin conexión sin esto.</string>
+    <string name="set_account_explain">Opcional: inicia sesión para compartir trabajos con tu cuadrilla; la app funciona sin conexión sin esto.</string>
     <string name="set_open_admin">Consola de administración de FenceFlowApp</string>
     <string name="set_manage_account">Administrar cuenta y equipo</string>
     <string name="set_business_name">Nombre del negocio</string>
@@ -460,7 +460,7 @@
     <string name="set_logo_contrast">Contraste</string>
     <string name="set_logo_use">Usar esta</string>
     <string name="set_logo_label">Logotipo de la empresa</string>
-    <string name="set_logo_note">Se imprime en sus presupuestos y contratos en PDF, aparece en la página de presupuesto que abre su cliente y en la parte superior de los correos que FenceFlowApp le envía. PNG, JPG o WEBP, hasta 2 MB.</string>
+    <string name="set_logo_note">En sus PDF, la página de presupuesto y los correos. PNG, JPG o WEBP, hasta 2 MB.</string>
     <string name="set_logo_none">Aún no hay logotipo.</string>
     <string name="set_logo_upload">Agregar logotipo</string>
     <string name="set_logo_replace">Reemplazar</string>
@@ -475,13 +475,13 @@
     <string name="set_license_number">Número de licencia</string>
     <string name="set_contract_terms">Condiciones del contrato</string>
     <string name="set_contract_terms_needs_review">El aviso de cancelación sigue sin reemplazar</string>
-    <string name="set_contract_terms_explain">Estas son las condiciones que se imprimen en el contrato que firma su cliente. Reemplácelas por las suyas: las que trae FenceFlowApp son un punto de partida, no asesoría legal, y aquí nada comprueba si sus condiciones son válidas donde usted trabaja.</string>
+    <string name="set_contract_terms_explain">Se imprimen en el contrato que firma su cliente; reemplácelas por las suyas (un punto de partida, no asesoría legal).</string>
     <string name="set_contract_terms_field">Condiciones impresas en el contrato</string>
     <string name="set_contract_terms_federal_offer">FenceFlowApp puede redactar el derecho federal de cancelación de tres días hábiles: la parte que es igual en todos los estados. No es asesoramiento legal, y su estado puede exigir palabras concretas, un tamaño de letra concreto o más de tres días. Su abogado puede añadir eso encima. Una vez puesto esto, el aviso de arriba desaparece.</string>
     <string name="set_contract_terms_federal_use">Usar el aviso federal estándar</string>
     <string name="set_contract_terms_review_body">El bloque marcado para reemplazar sigue en el texto de abajo: busque SU DERECHO A CANCELAR. Pida a su abogado la redacción que exige su estado y péguela sobre ese párrafo. FenceFlowApp no sabe qué exige su estado y no lo comprueba.</string>
     <string name="set_contract_terms_placeholders">Se rellenan al generar el contrato: {COMPANY}, {ADDRESS}, {TOTAL}, {DEPOSIT}, {WARRANTY_PERIOD}. Todo lo demás se imprime tal como usted lo escriba.</string>
-    <string name="set_contract_terms_cancellation_note">La sección CANCELACIÓN de abajo no tiene plazo de aviso ni tarifa que usted deba completar. Cobra $1 por cada pie de cerca, más lo que un trabajo cancelado le ha costado realmente: los materiales que no se pueden devolver, cualquier cargo de devolución que el proveedor cobre de verdad y el trabajo ya realizado. Cámbiela si su propia política es distinta.</string>
+    <string name="set_contract_terms_cancellation_note">CANCELACIÓN, abajo, cobra $1 por pie más lo que usted ya gastó; cámbiela si su política es distinta.</string>
     <string name="set_contract_terms_this_phone">Estas condiciones se guardan en este teléfono. Un segundo teléfono de la misma cuenta guarda su propia copia, así que cámbielas también allí.</string>
     <string name="set_contract_terms_blank">Esta casilla está vacía, así que el contrato no imprimirá ninguna condición.</string>
     <string name="set_contract_terms_reset">Empezar de nuevo con las condiciones de FenceFlowApp</string>
@@ -490,7 +490,7 @@
     <string name="set_theme_system">Sistema</string>
     <string name="set_theme_light">Claro</string>
     <string name="set_theme_dark">Oscuro</string>
-    <string name="set_language_note">Por ahora el idioma cambia las etiquetas de los PDF exportados y las plantillas de correo/mensaje de abajo; todavía no traduce todas las pantallas de la app.</string>
+    <string name="set_language_note">También fija el idioma de sus PDF y de las plantillas de correo y mensaje de abajo.</string>
     <string name="set_defaults_new_jobs">Valores por defecto para trabajos nuevos</string>
     <string name="set_tax_rate">Impuesto (%)</string>
     <string name="set_markup_pct">Recargo (%)</string>
@@ -505,7 +505,7 @@
     <string name="set_min_job_charge">Cargo mínimo por trabajo ($)</string>
     <string name="set_min_labor_charge">Cargo mínimo de mano de obra ($)</string>
     <string name="set_crew_speed">Qué tan rápido trabaja tu cuadrilla</string>
-    <string name="set_crew_speed_explain">Esto determina las horas estimadas de cada trabajo y si la app te avisa cuando una fecha no se puede cumplir. Cada cuadrilla es distinta: un calendario hecho con los números de otro es un calendario que se atrasa.</string>
+    <string name="set_crew_speed_explain">Fija las horas de cada trabajo y el aviso cuando una fecha no se puede cumplir; usa los números de tu cuadrilla.</string>
     <string name="set_feet_per_day">Pies por día</string>
     <string name="set_hours_per_day">Horas por día</string>
     <string name="set_break_hours">Horas de descanso por día (almuerzo, etc.)</string>
@@ -516,7 +516,7 @@
     <string name="set_hours_per_obstacle">Horas por obstáculo</string>
     <string name="set_setup_hours">Horas de preparación por trabajo</string>
     <string name="set_teardown_hrs_per_ft">Hrs de demolición/pie</string>
-    <string name="set_trees_note">Los árboles y obstáculos se cuentan según los marcadores del dibujo, así que márcalos durante el recorrido y las horas se calculan solas.</string>
+    <string name="set_trees_note">Se cuentan según los marcadores del dibujo: marca los árboles durante el recorrido.</string>
     <string name="set_pricing_tiers">Niveles de precio y descuentos</string>
     <string name="set_pricing_tiers_explain">Se usan en cada trabajo para fijar la tarifa de mano de obra, el margen y cualquier descuento (familia, iglesia, militares, comercial, etc.).</string>
     <string name="set_unnamed_tier">Nivel sin nombre</string>
@@ -545,13 +545,13 @@
     <string name="set_review_template">Mensaje de solicitud de reseña</string>
     <string name="set_review_placeholders">Variables: {customerName} {businessName}. Envíalo desde un trabajo cuando esté terminado.</string>
     <string name="set_export_title">Exportar tus datos</string>
-    <string name="set_export_explain">Todo lo que tienes (trabajos, pagos, gastos, horas de la cuadrilla, órdenes de cambio y materiales) como un conjunto de hojas de cálculo que puedes abrir en Excel, Numbers o Google Sheets.</string>
+    <string name="set_export_explain">Todos tus trabajos, pagos, gastos, horas, órdenes de cambio y materiales en hojas de cálculo.</string>
     <string name="set_records_yours">Tus registros son tuyos. Nunca tendrás que pedirnos una copia.</string>
     <string name="set_exporting">Exportando...</string>
     <string name="set_export_everything">Exportar todo</string>
     <string name="set_expenses_csv_explain">Solo los gastos, en un único CSV para tu contador o software de impuestos.</string>
     <string name="set_export_expenses_csv">Exportar solo gastos (CSV)</string>
-    <string name="set_backup_explain">Solo local: sin cuenta ni servicio en la nube. Respalda para guardar todos tus trabajos, clientes y catálogo en un archivo que elijas (Google Drive, Dropbox, almacenamiento local, donde quieras). Restaurar reemplaza todo lo que hay ahora en este teléfono.</string>
+    <string name="set_backup_explain">Guarda todo en un archivo que elijas, sin cuenta; Restaurar reemplaza todo lo que hay en este teléfono.</string>
     <string name="set_version_line">FenceFlowApp %1$s  (compilación %2$d)</string>
     <string name="set_restore_title">¿Reemplazar todos los datos actuales?</string>
     <string name="set_restore_text">Restaurar sobrescribirá todos los trabajos, clientes y entradas del catálogo que hay en este teléfono con lo que contiene el archivo de respaldo. No se puede deshacer. ¿Continuar?</string>
@@ -709,9 +709,9 @@
     <string name="jd_teardown_basis_new_fence">No hay cerca vieja marcada en el dibujo, así que el retiro se cobra a lo largo de la cerca nueva, unos %1$s pies. Escribe un largo abajo si la cerca vieja tenía otro largo.</string>
     <string name="jd_teardown_basis_no_length_at_all">Todavía no hay ningún largo en este trabajo, así que del retiro solo se cobran la tarifa fija y el acarreo.</string>
     <string name="jd_teardown_length_override">Reemplazar el largo de la cerca vieja (pies) -- 0 = usar el dibujo</string>
-    <string name="jd_teardown_override_note">En 0, el retiro se calcula sobre la cerca vieja que dibujaste, o a lo largo de la cerca nueva si no dibujaste ninguna. Un número aquí reemplaza a las dos -- para una cerca vieja cuyo largo ya conoces sin trazarla. Nunca cambia el cálculo de la cerca nueva.</string>
+    <string name="jd_teardown_override_note">En 0 se calcula sobre la cerca vieja que dibujaste (o la nueva); un número aquí lo reemplaza.</string>
     <!-- D5: what each teardown control is pricing, shown beside the controls -->
-    <string name="jd_teardown_off_note">Apagado: el cobro por retiro en este trabajo es %1$s. La tarifa fija, el $/pie y el acarreo solo llegan al precio con esto encendido.</string>
+    <string name="jd_teardown_off_note">Apagado: el retiro suma %1$s a este trabajo.</string>
     <string name="jd_teardown_line_flat">Tarifa fija</string>
     <string name="jd_teardown_line_per_ft">$%1$s/pie × %2$s pies</string>
     <string name="jd_teardown_line_haul">Acarreo / tiradero</string>
@@ -720,14 +720,14 @@
     <string name="jd_teardown_feet_from_typed">el largo escrito arriba</string>
     <string name="jd_teardown_feet_from_drawn">la cerca vieja del dibujo</string>
     <string name="jd_teardown_feet_from_new_fence">el largo de la cerca nueva -- no hay ningún largo de cerca vieja en este trabajo</string>
-    <string name="jd_teardown_no_feet_note">Todavía no hay ningún largo en este trabajo, así que el $/pie no suma nada -- el cobro de arriba es solo la tarifa fija y el acarreo.</string>
+    <string name="jd_teardown_no_feet_note">Aún no hay largo, así que el $/pie no suma nada.</string>
     <plurals name="jd_teardown_runs">
         <item quantity="one">%1$d tramo de retiro</item>
         <item quantity="other">%1$d tramos de retiro</item>
     </plurals>
     <string name="jd_gates">Portones</string>
     <string name="jd_gate_rate">Tarifa de portón ($ por pie de abertura)</string>
-    <string name="jd_gate_note">Se cobra solo por la abertura del portón, no por toda la cerca. Un portón de 5 pies a $%1$s/pie son $%2$s. Los portones son el trabajo más lento por pie, así que cobrarlos a la tarifa de la cerca pierde dinero en cada uno.</string>
+    <string name="jd_gate_note">Se cobra solo la abertura del portón: un portón de 5 pies a $%1$s/pie son $%2$s.</string>
     <string name="jd_schedule_checking">Comprobando qué puede cambiar esta cuenta…</string>
     <string name="jd_schedule_offline">No se pueden comprobar los permisos de esta cuenta ahora mismo, así que la programación queda bloqueada. Se desbloquea cuando el teléfono alcance el servidor.</string>
     <string name="jd_schedule_no_permission">Esta cuenta no puede cambiar la fecha ni la cuadrilla. Un propietario o un capataz sí.</string>
@@ -874,7 +874,7 @@
     <string name="jd_total_charged">Total cobrado al cliente ($)</string>
     <string name="jd_of_that_materials">De eso, materiales extra ($)</string>
     <string name="jd_materials_too_high">Los materiales cuestan más de lo que cobras -- esta orden de cambio pierde dinero.</string>
-    <string name="jd_materials_note">Materiales que debes comprar para este trabajo extra. Se llevan aparte para que el depósito sugerido los cubra en vez de que los pongas tú.</string>
+    <string name="jd_materials_note">Materiales a comprar para este trabajo extra; el depósito sugerido los cubre.</string>
     <string name="jd_signature_clears">Cambiar los pies, el costo o los materiales borra la firma del cliente -- firmó por las cifras anteriores, así que tiene que firmar de nuevo.</string>
     <string name="jd_no_punch_items">No hay pendientes. Anota aquí todo lo que el cliente quiera corregir después de la instalación.</string>
     <string name="jd_remove_item">Quitar elemento</string>
@@ -900,7 +900,7 @@
     <string name="jd_refund_too_much">Más de lo cobrado en este trabajo.</string>
     <string name="jd_reason">Motivo</string>
     <string name="jd_reason_placeholder">Pagó de más, portón cancelado, cortesía...</string>
-    <string name="jd_refund_note">Esto registra el reembolso en el trabajo. Devolver el dinero se hace desde tu panel de Stripe -- FenceFlowApp nunca lo retiene.</string>
+    <string name="jd_refund_note">Solo registra el reembolso; devuelve el dinero desde tu panel de Stripe.</string>
     <string name="jd_record">Registrar</string>
     <string name="jd_stale_sig_title">Este trabajo cambió después de firmarse</string>
     <string name="jd_stale_sig_body">Desde que %1$s firmó, %2$s. La firma guardada es del trabajo anterior -- consigue una nueva antes de facturar.</string>
@@ -1026,7 +1026,7 @@
     <string name="payroll_nobody">%1$d turno(s) aprobados quedaron fuera: nadie está asignado como trabajador.</string>
     <string name="payroll_no_rate">Alguien no tiene tarifa. Su tarifa y su pago quedan en blanco en el archivo, no en $0.00.</string>
     <string name="payroll_week_not_over">Esta semana no ha terminado, así que las horas todavía pueden cambiar.</string>
-    <string name="payroll_note">Una línea por persona y semana, de domingo a sábado. Se restan los descansos no pagados y las horas extra siguen la regla de tu empresa. El pago por pie es de trabajos terminados. Son estimados: a nadie se le paga desde este archivo.</string>
+    <string name="payroll_note">Una línea por persona y semana (de domingo a sábado); solo estimados, a nadie se le paga desde este archivo.</string>
     <string name="payroll_save">Guardar archivo</string>
     <string name="payroll_saved">Archivo de nómina guardado</string>
     <string name="payroll_overlapping">%1$d turno(s) aprobados coinciden con otro turno de la misma persona, así que esas horas se cuentan dos veces en este archivo.</string>
@@ -2523,7 +2523,7 @@
     <string name="eng2_locate_msg_not_required">Alguien marcó que este trabajo no requiere excavación, así que no hay llamada al 811. Explica por qué en las notas, para que el siguiente sepa que fue una decisión.</string>
     <string name="set_crew_view">Vista de la cuadrilla</string>
     <string name="set_owner_clock_in">Mostrarme el botón de entrada</string>
-    <string name="set_owner_clock_in_explain">Desactivado por defecto: la cuadrilla marca su propia entrada y salida, así que el botón no te estorba. Actívalo si marcas la entrada de un trabajador desde tu teléfono.</string>
+    <string name="set_owner_clock_in_explain">Actívalo para marcar la entrada de un trabajador desde tu teléfono.</string>
     <string name="photo_viewer_position">%1$d de %2$d</string>
     <string name="photo_viewer_close">Cerrar</string>
     <string name="photo_viewer_previous">Foto anterior</string>

@@ -267,7 +267,7 @@
     <string name="clock_loc_out">Out: %1$s</string>
     <string name="clock_loc_map">Map</string>
     <string name="set_clock_loc_title">Location at clock in and out</string>
-    <string name="set_clock_loc_note">Records where the phone is when someone clocks in and when they clock out: one reading each time, nothing in between. Hours To Approve shows “at the job”, “820 ft away” or “no location”.</string>
+    <string name="set_clock_loc_note">One reading at clock in and one at clock out, nothing in between; shown in Hours To Approve.</string>
     <string name="set_clock_loc_radius">Counts as at the job within (ft)</string>
     <string name="set_clock_loc_owner_only">Only the owner or a manager can change this.</string>
     <string name="crew_sign_off_title">Customer Sign-Off</string>
@@ -297,7 +297,7 @@
     <string name="jobs_delete_title">Delete this job?</string>
     <string name="jobs_review_catalog">Review catalog</string>
     <string name="jobs_make_prices_yours">Make these prices yours</string>
-    <string name="jobs_make_prices_yours_body">Your prices and labor rates decide every quote. Whatever is in the catalog now is a starting point, not your pricing — look through it, add anything missing, and set your rates before your first real quote.</string>
+    <string name="jobs_make_prices_yours_body">Your prices decide every quote: look through the catalog, add what is missing and set your rates first.</string>
     <string name="jobs_add_business_name">Put your name on your quotes</string>
     <string name="jobs_add_business_name_body">Your business name has not been set, so quotes and invoices go out headed "FenceFlowApp" instead of your company. It takes a moment.</string>
     <string name="jobs_add_business_name_action">Add my business name</string>
@@ -478,7 +478,7 @@
     <string name="set_biometric_unavailable">This device has no fingerprint or face unlock set up, so biometric unlock isn\'t available.</string>
     <string name="set_how_to_use">How to Use the App + Fence Basics</string>
     <string name="set_send_suggestion">Send a Suggestion or Complaint</string>
-    <string name="set_account_explain">Sign in to share jobs with your crew across phones, with separate access levels for field and office. Optional -- the app works offline without it.</string>
+    <string name="set_account_explain">Optional: sign in to share jobs with your crew; the app works offline without it.</string>
     <string name="set_open_admin">FenceFlowApp admin console</string>
     <string name="set_manage_account">Manage Account &amp; Team</string>
     <string name="set_business_name">Business name</string>
@@ -495,7 +495,7 @@
     <string name="set_logo_contrast">Contrast</string>
     <string name="set_logo_use">Use this</string>
     <string name="set_logo_label">Company logo</string>
-    <string name="set_logo_note">Printed on your PDF quotes and contracts, shown on the quote page your customer opens, and at the top of the emails FenceFlowApp sends them. PNG, JPG or WEBP, up to 2 MB.</string>
+    <string name="set_logo_note">On your PDFs, quote page and emails. PNG, JPG or WEBP, up to 2 MB.</string>
     <string name="set_logo_none">No logo yet.</string>
     <string name="set_logo_upload">Add a logo</string>
     <string name="set_logo_replace">Replace</string>
@@ -511,13 +511,13 @@
     <!-- Contract terms, edited here and printed on the contract PDF -->
     <string name="set_contract_terms">Contract terms</string>
     <string name="set_contract_terms_needs_review">Cancellation notice still not replaced</string>
-    <string name="set_contract_terms_explain">These are the terms printed on the contract your customer signs. Replace them with your own — the ones FenceFlowApp ships are a starting point, not legal advice, and nothing here checks whether your terms are lawful where you work.</string>
+    <string name="set_contract_terms_explain">Printed on the contract your customer signs; replace them with your own (a starting point, not legal advice).</string>
     <string name="set_contract_terms_field">Terms printed on the contract</string>
     <string name="set_contract_terms_federal_offer">FenceFlowApp can write in the federal three-business-day right to cancel — the part that is the same in every state. It is not legal advice, and your state may want particular words, a particular type size, or longer than three days. Your attorney can add that on top. Once this is in, the warning above stops.</string>
     <string name="set_contract_terms_federal_use">Use the standard federal notice</string>
     <string name="set_contract_terms_review_body">The block marked for replacement is still in the text below — look for YOUR RIGHT TO CANCEL. Ask your attorney for the wording your state requires and paste it over that paragraph. FenceFlowApp does not know what your state requires and does not check.</string>
     <string name="set_contract_terms_placeholders">Filled in when the contract is produced: {COMPANY}, {ADDRESS}, {TOTAL}, {DEPOSIT}, {WARRANTY_PERIOD}. Everything else prints exactly as you type it.</string>
-    <string name="set_contract_terms_cancellation_note">The CANCELLATION section below has no notice period or fee for you to fill in. It charges $1 for each foot of fence, plus what a cancelled job has actually cost you: materials that cannot be returned, any return charge the supplier really bills, and work already done. Change it if your own policy is different.</string>
+    <string name="set_contract_terms_cancellation_note">CANCELLATION below charges $1 a foot plus what you already spent; change it if your policy differs.</string>
     <string name="set_contract_terms_this_phone">These terms are kept on this phone. A second phone on the same account keeps its own copy, so change them there too.</string>
     <string name="set_contract_terms_blank">This box is empty, so the contract will print no terms at all.</string>
     <string name="set_contract_terms_reset">Start again from the terms FenceFlowApp ships</string>
@@ -526,7 +526,7 @@
     <string name="set_theme_system">System</string>
     <string name="set_theme_light">Light</string>
     <string name="set_theme_dark">Dark</string>
-    <string name="set_language_note">Language currently switches your exported PDF labels and the default email/text templates below -- it does not yet translate every screen in the app.</string>
+    <string name="set_language_note">Also sets the language of your PDFs and the email and text templates below.</string>
     <string name="set_defaults_new_jobs">Defaults for New Jobs</string>
     <string name="set_tax_rate">Tax rate (%)</string>
     <string name="set_markup_pct">Markup (%)</string>
@@ -541,7 +541,7 @@
     <string name="set_min_job_charge">Minimum job charge ($)</string>
     <string name="set_min_labor_charge">Minimum labour charge ($)</string>
     <string name="set_crew_speed">How Fast Your Crew Works</string>
-    <string name="set_crew_speed_explain">These drive the estimated hours on every job, and whether it warns you that a date can\'t be finished. Every crew is different — a schedule built on someone else\'s numbers is a schedule that slips.</string>
+    <string name="set_crew_speed_explain">These set the hours on every job and the warning when a date can\'t be met; use your own crew\'s numbers.</string>
     <string name="set_feet_per_day">Feet per day</string>
     <string name="set_hours_per_day">Hours per day</string>
     <string name="set_break_hours">Break hours per day (lunch etc.)</string>
@@ -552,7 +552,7 @@
     <string name="set_hours_per_obstacle">Hours per obstacle</string>
     <string name="set_setup_hours">Setup hours per job</string>
     <string name="set_teardown_hrs_per_ft">Teardown hrs/ft</string>
-    <string name="set_trees_note">Trees and obstacles are counted from the markers placed on the drawing, so mark them during the walkthrough and the hours follow.</string>
+    <string name="set_trees_note">Counted from the markers on the drawing: mark trees during the walkthrough.</string>
     <string name="set_pricing_tiers">Pricing Tiers &amp; Discounts</string>
     <string name="set_pricing_tiers_explain">Used per job to set labor rate, markup, and any discount (family, church, military, commercial, etc).</string>
     <string name="set_unnamed_tier">Unnamed tier</string>
@@ -581,13 +581,13 @@
     <string name="set_review_template">Review request message</string>
     <string name="set_review_placeholders">Placeholders: {customerName} {businessName}. Send it from a job once it\'s complete.</string>
     <string name="set_export_title">Export Your Data</string>
-    <string name="set_export_explain">Everything you have -- jobs, payments, expenses, crew hours, change orders and materials -- as a set of spreadsheets you can open in Excel, Numbers or Google Sheets.</string>
+    <string name="set_export_explain">All your jobs, payments, expenses, hours, change orders and materials as spreadsheets.</string>
     <string name="set_records_yours">Your records are yours. You never need to ask us for a copy.</string>
     <string name="set_exporting">Exporting...</string>
     <string name="set_export_everything">Export Everything</string>
     <string name="set_expenses_csv_explain">Just the expenses, as a single CSV for a bookkeeper or tax software.</string>
     <string name="set_export_expenses_csv">Export Expenses Only (CSV)</string>
-    <string name="set_backup_explain">Local only -- no account, no cloud service. Back up to save all your jobs, customers, and catalog to a file you choose (Google Drive, Dropbox, local storage -- wherever you pick). Restore replaces everything currently on this phone.</string>
+    <string name="set_backup_explain">Saves everything to a file you choose, no account needed; Restore replaces everything on this phone.</string>
     <string name="set_version_line">FenceFlowApp %1$s  (build %2$d)</string>
     <string name="set_restore_title">Replace all current data?</string>
     <string name="set_restore_text">Restoring will overwrite every job, customer, and catalog entry currently on this phone with what\'s in the backup file. This can\'t be undone. Continue?</string>
@@ -747,9 +747,9 @@
     <string name="jd_teardown_basis_new_fence">No old fence is marked on the drawing, so the teardown is charged along the new fence, about %1$s ft. Type a length below if the old fence ran differently.</string>
     <string name="jd_teardown_basis_no_length_at_all">There is no length anywhere on this job yet, so the teardown is only charging the flat fee and the haul fee.</string>
     <string name="jd_teardown_length_override">Override the old fence\'s length (ft) -- 0 = use the drawing</string>
-    <string name="jd_teardown_override_note">At 0 the teardown is priced on the old fence you drew, or along the new fence if you drew none. A number here overrides both -- for an old fence whose length you already know without tracing it. It never changes the new fence\'s takeoff.</string>
+    <string name="jd_teardown_override_note">At 0 it is priced on the old fence you drew (or the new one); a number here overrides that.</string>
     <!-- D5: what each teardown control is pricing, shown beside the controls -->
-    <string name="jd_teardown_off_note">Off: the teardown charge on this job is %1$s. The flat fee, the $/ft rate and the haul fee only reach the price while this is on.</string>
+    <string name="jd_teardown_off_note">Off: teardown adds %1$s to this job.</string>
     <string name="jd_teardown_line_flat">Flat fee</string>
     <string name="jd_teardown_line_per_ft">$%1$s/ft × %2$s ft</string>
     <string name="jd_teardown_line_haul">Haul away / dump fee</string>
@@ -758,14 +758,14 @@
     <string name="jd_teardown_feet_from_typed">the length typed above</string>
     <string name="jd_teardown_feet_from_drawn">the old fence on the drawing</string>
     <string name="jd_teardown_feet_from_new_fence">the new fence\'s own length -- no old fence length is set on this job</string>
-    <string name="jd_teardown_no_feet_note">There is no length on this job yet, so the $/ft rate adds nothing -- the charge above is the flat fee and the haul fee alone.</string>
+    <string name="jd_teardown_no_feet_note">No length yet, so the $/ft rate adds nothing.</string>
     <plurals name="jd_teardown_runs">
         <item quantity="one">%1$d teardown run</item>
         <item quantity="other">%1$d teardown runs</item>
     </plurals>
     <string name="jd_gates">Gates</string>
     <string name="jd_gate_rate">Gate rate ($ per foot of opening)</string>
-    <string name="jd_gate_note">Charged on the gate opening only, not the whole fence. A 5 ft gate at $%1$s/ft is $%2$s. Gates are the slowest work on a job per foot, so pricing them at the fence rate loses money on every one.</string>
+    <string name="jd_gate_note">Charged on the gate opening only: a 5 ft gate at $%1$s/ft is $%2$s.</string>
     <string name="jd_schedule_checking">Checking what this account may change…</string>
     <string name="jd_schedule_offline">Cannot check this account’s permissions just now, so the schedule stays locked. It unlocks once this phone reaches the server.</string>
     <string name="jd_schedule_no_permission">This account cannot change the date or the crew. An owner or a foreman can.</string>
@@ -912,7 +912,7 @@
     <string name="jd_total_charged">Total charged to customer ($)</string>
     <string name="jd_of_that_materials">Of that, extra materials ($)</string>
     <string name="jd_materials_too_high">Materials are more than you\'re charging -- this change order loses money.</string>
-    <string name="jd_materials_note">Materials you have to buy for this extra work. Kept separate so the suggested deposit covers it instead of you fronting it.</string>
+    <string name="jd_materials_note">Materials to buy for this extra work; the suggested deposit covers them.</string>
     <string name="jd_signature_clears">Changing the feet, the cost, or the materials clears the customer\'s signature -- they signed for the old figures, so it has to be signed again.</string>
     <string name="jd_no_punch_items">No punch-list items. Track anything the customer wants fixed after the install here.</string>
     <string name="jd_remove_item">Remove item</string>
@@ -938,7 +938,7 @@
     <string name="jd_refund_too_much">More than has been collected on this job.</string>
     <string name="jd_reason">Reason</string>
     <string name="jd_reason_placeholder">Overpaid, cancelled gate, goodwill...</string>
-    <string name="jd_refund_note">This records the refund on the job. Sending the money back is done in your Stripe dashboard -- FenceFlowApp never holds it.</string>
+    <string name="jd_refund_note">Records the refund only; send the money back from your Stripe dashboard.</string>
     <string name="jd_record">Record</string>
     <string name="jd_stale_sig_title">This job changed after it was signed</string>
     <string name="jd_stale_sig_body">Since %1$s signed, %2$s. The signature on file is for the old job -- get a new one before you bill.</string>
@@ -1065,7 +1065,7 @@
     <string name="payroll_nobody">%1$d approved shift(s) left out: nobody is set as the worker.</string>
     <string name="payroll_no_rate">Somebody has no rate. Their rate and pay are blank in the file, not $0.00.</string>
     <string name="payroll_week_not_over">This week is not over, so the hours can still change.</string>
-    <string name="payroll_note">One line per person per week, Sunday to Saturday. Unpaid breaks are taken off and overtime follows your company\'s rule. Per-foot pay is for finished jobs. These are estimates: nobody is paid from this file.</string>
+    <string name="payroll_note">One line per person per week (Sunday to Saturday); estimates only, nobody is paid from this file.</string>
     <string name="payroll_save">Save file</string>
     <string name="payroll_saved">Payroll file saved</string>
     <string name="payroll_overlapping">%1$d approved shift(s) overlap another shift of the same person, so those hours are counted twice in this file.</string>
@@ -2601,7 +2601,7 @@
     <string name="eng2_locate_msg_not_required">Somebody has marked this job as needing no digging, so no 811 call. Say why in the notes, so the next person knows it was a decision.</string>
     <string name="set_crew_view">Crew view</string>
     <string name="set_owner_clock_in">Show Clock In to me</string>
-    <string name="set_owner_clock_in_explain">Off by default: the crew clock themselves in and out, so the button is not in your way. Turn it on if you clock a crew member in from your own phone.</string>
+    <string name="set_owner_clock_in_explain">Turn on to clock a crew member in from your own phone.</string>
     <string name="photo_viewer_position">%1$d of %2$d</string>
     <string name="photo_viewer_close">Close</string>
     <string name="photo_viewer_previous">Previous photo</string>
