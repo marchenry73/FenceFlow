@@ -37,13 +37,19 @@ export async function readQuoteLock(db, jobId) {
   return data ?? null;
 }
 
-/** Is r126 there? Never throws. */
+/**
+ * Is r126 there? Never throws. true: it answered; false: the database said
+ * there is no such function (PGRST202, or Postgres' own 42883); null: not
+ * known (no signal, a session being renewed, any other error), so the caller
+ * asks again later instead of hiding the button until the page is reloaded.
+ */
 export async function unlockAvailable(db) {
   try {
     const { data, error } = await db.rpc('quote_phone_unlock', { jid: null });
-    return !error && data === 'NOT_FOUND';
+    if (!error) return data === 'NOT_FOUND';
+    return error.code === 'PGRST202' || error.code === '42883' ? false : null;
   } catch (e) {
-    return false;
+    return null;
   }
 }
 

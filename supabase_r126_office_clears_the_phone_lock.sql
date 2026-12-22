@@ -28,9 +28,10 @@
 --      quote_phone_unlock(), which lets quote_phone_locked_until become null
 --      and nothing else. Every other behaviour is the text of
 --      supabase_reapproval_on_drawing_change.sql section 4, unchanged.
---   3. quote_phone_try(): r124's body, plus 'LOCKED_DAY' on the try that
---      starts the first 24-hour lockout (25 wrong answers), so the office is
---      told a second time, with the way out. A quote-view older than this
+--   3. quote_phone_try(): r124's body, plus 'LOCKED_DAY' on each try that
+--      starts a 24-hour lockout (the 25th wrong answer and every fifth after
+--      it), so the office is told, with the way out, also when the link is
+--      locked again after a clear. A quote-view older than this
 --      file reads 'LOCKED_DAY' as wrong digits (still refused), so deploy
 --      quote-view first if you can; either order is safe.
 --
@@ -109,6 +110,7 @@ declare
     j public.jobs%rowtype;
     who uuid := auth.uid();
     who_email text;
+    still_locked timestamptz;
 begin
     if jid is null then return 'NOT_FOUND'; end if;
     if who is null then
@@ -141,6 +143,13 @@ begin
     perform set_config('app.quote_phone_unlock', '1', true);
     update public.jobs set quote_phone_locked_until = null where id = jid;
     perform set_config('app.quote_phone_unlock', '0', true);
+    -- Never say CLEARED on trust: an older hold_quote_gate_columns() (one of
+    -- the files that state it run again after this one) pins the lock without
+    -- an error. Raising also takes the audit row above back.
+    select quote_phone_locked_until into still_locked from public.jobs where id = jid;
+    if still_locked is not null then
+        raise exception 'The lock was not cleared: run supabase_r126 again.' using errcode = 'P0001';
+    end if;
     return 'CLEARED';
 exception when others then
     perform set_config('app.quote_phone_unlock', '0', true);
@@ -198,8 +207,11 @@ begin
                interval '24 hours')
      where id = jid;
     if lockout = 2 then return 'LOCKED_ALERT'; end if;
-    -- The first lockout of a whole day (lockout 5: 15 min x 4^4 is over 24 h).
-    if lockout = 5 then return 'LOCKED_DAY'; end if;
+    -- Every lockout of a whole day (lockout 5 on: 15 min x 4^4 is over 24 h).
+    -- Each one, not only the first: after the office clears a lock the count
+    -- is kept, so five more requests lock the link for a day again, and the
+    -- office has to hear of that too. At most one a day unless it clears.
+    if lockout >= 5 then return 'LOCKED_DAY'; end if;
     return 'LOCKED';
 end;
 $function$;

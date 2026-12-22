@@ -29,10 +29,15 @@ const byName = (a, b) =>
  *               each { j, cont } with j a job row carrying `id`.
  * @param crewOf job -> its people ({ sync_id, name }), lead first.
  * @param people the active crew ({ sync_id, name }).
+ * @param holds  job -> does it really take the day? (optional; default every
+ *               job). A job the customer declined keeps its date and is still
+ *               drawn, but it is nobody's work that day, so it never makes a
+ *               clash with the job the person is really on.
  * @returns rows: { id, person (null for nobody), days: 7 arrays of entries,
  *          clash: 7 booleans, jobs: how many different jobs that week }.
  */
-export function crewWeek(days, crewOf, people) {
+export function crewWeek(days, crewOf, people, holds) {
+  const takesDay = typeof holds === 'function' ? holds : () => true;
   const week = Array.from({ length: 7 }, (_, i) => (days && days[i]) || []);
   const rows = new Map();
   const row = (id, person) => {
@@ -57,7 +62,7 @@ export function crewWeek(days, crewOf, people) {
   const done = r => {
     const ids = d => new Set(d.map(e => String(e.j.id)));
     const all = new Set(r.days.flatMap(d => [...ids(d)]));
-    return { ...r, clash: r.days.map(d => ids(d).size > 1), jobs: all.size };
+    return { ...r, clash: r.days.map(d => ids(d.filter(e => takesDay(e.j))).size > 1), jobs: all.size };
   };
   const out = [];
   if (rows.has(NOBODY)) out.push(done(rows.get(NOBODY)));

@@ -1514,13 +1514,15 @@ async function spendPhoneTry(
     });
     return "locked";
   }
-  // r126: the first lockout of a whole day (25 wrong answers). Told again,
-  // with the way out: only the office can lift it, after ringing the customer.
+  // r126: each lockout of a whole day (the 25th wrong answer, and every fifth
+  // after it: also the one that locks the link again after the office cleared
+  // it). Told with the way out: only the office can lift it, after ringing
+  // the customer. No count in the words: it is 25 the first time, more later.
   if (!gate.error && gate.data === "LOCKED_DAY") {
     const who = String(job.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "A customer";
     await alarmOffice(admin, job as { company_id: string; customer_name?: string | null }, false, {
       title: "Quote link locked for a day",
-      body: `The quote link for ${who} is now locked for 24 hours after 25 wrong answers to its phone check. ` +
+      body: `The quote link for ${who} is now locked for 24 hours after repeated wrong answers to its phone check. ` +
         `Ring them: if it was them, an owner or manager can clear the lock on the job's Quote panel in the office.`,
     });
     return "locked";

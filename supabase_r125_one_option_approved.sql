@@ -29,9 +29,14 @@
 -- NOT COVERED: an in-person signature on one option (written by a phone's
 -- sync, signed_at) landing in the same moment as an online approval of
 -- another. A signature captured on site is a fact and is never refused here;
--- the office would see both and has to settle it by hand.
+-- the office would see both and has to settle it by hand. The same goes for
+-- the office putting back an option that was approved earlier (un-declining,
+-- un-cancelling or restoring it from the trash) after another was chosen.
 --
--- ORDER OF DEPLOYING: either. A quote-view older than this file answers the
+-- NEEDS r123 FIRST (supabase_r123_quote_options.sql, live since 21 Dec): the
+-- trigger names jobs.option_group and fails to be created without it.
+--
+-- ORDER OF DEPLOYING with quote-view: either. A quote-view older than this file answers the
 -- refusal as "We could not record your approval just now" (500) and writes
 -- nothing; the page then shows the chosen option on its next load.
 --

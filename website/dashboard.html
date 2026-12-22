@@ -15344,7 +15344,10 @@ function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW){
     days.push(byDay.get(keyOf(cur)) || []);
     cur.setDate(cur.getDate() + 1);
   }
-  const rows = crewWeek(days, crewOf, assignableWorkers(employees, crewRoster));
+  // A declined job keeps its date and its chip, but is no booking: it must not
+  // mark the person's real job that day as a double booking (the Crew tab's
+  // "who is free" leaves declined jobs out the same way).
+  const rows = crewWeek(days, crewOf, assignableWorkers(employees, crewRoster), j => j.status !== 'DECLINED');
   const pad2 = n => String(n).padStart(2, '0');
   const isoOf = dt => dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
   let html = '<div class="dow">' + esc(tr('calCrewPerson')) + '</div>'
@@ -24216,7 +24219,10 @@ let quoteUnlockLive = null;
 async function paintQuotePhoneLock(j, keepMsg){
   const box = $('q_phone_lock');
   if (!box) return;
-  if (!keepMsg) { $('q_phone_lock_msg').className = 'msg'; $('q_phone_lock_msg').textContent = ''; }
+  // Hidden while this job's own answer is on its way: the sheet is one set of
+  // elements, so the job opened before would lend this one its strip and a
+  // live button for as long as the read takes.
+  if (!keepMsg) { box.style.display = 'none'; $('q_phone_lock_msg').className = 'msg'; $('q_phone_lock_msg').textContent = ''; }
   let row = null;
   try { row = await readQuoteLock(db, j.id); } catch (e) { row = null; }
   if (openJob !== j) return;
@@ -24224,12 +24230,16 @@ async function paintQuotePhoneLock(j, keepMsg){
   box.style.display = lock || keepMsg ? '' : 'none';
   if (!lock) { $('q_phone_lock_text').textContent = ''; $('q_phone_unlock').style.display = 'none'; return; }
   const until = lock.until.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-  $('q_phone_lock_text').textContent = tr('qLockText', lock.misses, until);
   const may = mayClearQuoteLock(profile && profile.role);
+  // A probe that failed (no signal, a session being renewed) is asked again
+  // at the next paint; only a real answer is kept for the page.
   if (may && quoteUnlockLive === null) quoteUnlockLive = await unlockAvailable(db);
   if (openJob !== j) return;
+  const canClear = may && quoteUnlockLive === true;
+  // "clear the lock" is said only where the button is.
+  $('q_phone_lock_text').textContent = tr(canClear ? 'qLockText' : 'qLockTextNoBtn', lock.misses, until);
   const btn = $('q_phone_unlock');
-  btn.style.display = may && quoteUnlockLive ? '' : 'none';
+  btn.style.display = canClear ? '' : 'none';
   btn.disabled = false;
 }
 async function clearQuotePhoneLock(){

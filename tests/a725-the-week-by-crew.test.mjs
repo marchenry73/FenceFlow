@@ -73,6 +73,23 @@ test("two different jobs on one day for one person is a clash; one job over seve
   assert.equal(clashCount(rows), 1, "...but nobody is not a person booked twice");
 });
 
+test("review, 22 Dec: a declined job keeps its chip but is no booking, so it makes no clash", () => {
+  // Was: every dated job that was not cancelled counted. A quote the customer
+  // turned down keeps its tentative day, and the person's real job that day
+  // was framed red and counted as "booked on two jobs".
+  const real = job(1, [ann]), declined = { ...job(2, [ann]), status: "DECLINED" }, other = job(3, [ann]);
+  const holds = (j) => j.status !== "DECLINED";
+  const days = week([{ j: real, cont: false }, { j: declined, cont: false }],
+    [{ j: real, cont: true }, { j: declined, cont: true }, { j: other, cont: false }]);
+  const rows = crewWeek(days, crewOf, [ann], holds);
+  assert.deepEqual(rows[0].days[0].map((e) => e.j.id), [1, 2], "still drawn in her row");
+  assert.deepEqual(rows[0].clash.slice(0, 2), [false, true], "Sunday: one real job; Monday: two real jobs");
+  assert.equal(clashCount(rows), 1);
+  assert.equal(rows[0].jobs, 3);
+  // Without the rule (older callers) nothing changes.
+  assert.deepEqual(crewWeek(days, crewOf, [ann])[0].clash.slice(0, 2), [true, true]);
+});
+
 test("missing days and empty crew lists do not throw", () => {
   assert.deepEqual(crewWeek(null, crewOf, null), []);
   assert.deepEqual(crewWeek([[{ j: job(1, null), cont: false }]], crewOf, []).map((r) => r.id), [NOBODY]);
@@ -122,6 +139,17 @@ test("the page draws a name cell then seven dated day cells per person, clashes 
   assert.match(html, /\[calCrewJobsPlur:2\]/);
   assert.match(html, /\[calCrewJobsSing:0\]|\[calCrewJobsPlur:0\]/);
   assert.match(html, /data-date="2026-12-26"/, "Saturday is drawn");
+});
+
+test("review, 22 Dec: the page gives the crew grid the declined rule", () => {
+  const a = { id: 11, customer_name: "Smith", crew: [ann] };
+  const no = { id: 12, customer_name: "Jones", crew: [ann], status: "DECLINED" };
+  const { html, clashes } = drawCrew({
+    people: [ann], jobs: [[1, { j: a, cont: false }], [1, { j: no, cont: false }]], today: new Date(2026, 11, 22),
+  });
+  assert.equal(clashes, 0, "a real job beside a declined one is not a double booking");
+  assert.doesNotMatch(html, /class="day[^"]* clash"/);
+  assert.match(html, /data-id="12"/, "the declined job is still drawn");
 });
 
 test("with nobody on the crew the page says where to add people", () => {

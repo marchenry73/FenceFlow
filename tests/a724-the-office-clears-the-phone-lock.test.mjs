@@ -56,7 +56,7 @@ function r126Model() {
       if (tries % 5 !== 0) return "OK";
       const k = tries / 5;
       s.lockedUntil = s.now + minutes(k) * 60_000;
-      return k === 2 ? "LOCKED_ALERT" : k === 5 ? "LOCKED_DAY" : "LOCKED";
+      return k === 2 ? "LOCKED_ALERT" : k >= 5 ? "LOCKED_DAY" : "LOCKED";
     },
     clear() { s.attempts = 0; s.lockedUntil = 0; },
     unlock() { if (s.lockedUntil <= s.now) return "NOT_LOCKED"; s.lockedUntil = 0; return "CLEARED"; },
@@ -153,9 +153,30 @@ test("the first day-long lockout tells the money phones a second time, with the 
   assert.match(w.pushed[1].body, /owner or manager can clear the lock/);
   assert.equal(w.model.s.lockedUntil - w.model.s.now, 24 * 60 * 60_000);
   assert.equal(w.t.jobs[0].quote_approved_at, null);
-  // A later day-long lockout does not wake the office again.
-  await guessTo(w, 6);
+  assert.doesNotMatch(w.pushed[1].body, /\b25\b/, "no count in the words: a later day-long lockout has more");
+  // Inside the day nothing is counted and nobody is told again.
+  for (let i = 0; i < 6; i++) assert.equal((await w.approve("0000")).status, 429);
   assert.equal(w.pushed.length, 2);
+});
+
+test("locked for a day again after the office cleared it: the office is told again (review, 22 Dec)", async () => {
+  // Was: only lockout 5 answered LOCKED_DAY. The count is kept through a
+  // clear, so five more requests from the link holder made lockout 6, a
+  // whole day, in silence: the customer out again and the office not told.
+  const w = world();
+  await guessTo(w, 5);
+  assert.equal(w.pushed.length, 2);
+  assert.equal(w.model.unlock(), "CLEARED");
+  const after = [];
+  for (let i = 0; i < 5; i++) after.push((await w.approve("0000")).status);
+  assert.deepEqual(after, [400, 400, 400, 400, 429]);
+  assert.equal(w.model.s.lockedUntil - w.model.s.now, 24 * 60 * 60_000);
+  assert.equal(w.pushed.length, 3, "the re-lock wakes the money phones");
+  assert.equal(w.pushed[2].title, "Quote link locked for a day");
+  assert.match(w.pushed[2].body, /owner or manager can clear the lock/);
+  // Left alone, the same holder can cause one push a day at most.
+  await guessTo(w, 7);
+  assert.equal(w.pushed.length, 4);
 });
 
 test("after the office clears the lock the customer gets in; the count was kept, so the guesser is not reset", async () => {
@@ -218,6 +239,12 @@ test("quote_phone_unlock: the owner or a manager, the job's own company, the loc
   assert.ok(on > 0 && on < fn.indexOf("update public.jobs"));
   assert.ok(fn.indexOf("set_config('app.quote_phone_unlock', '0', true)", on) > fn.indexOf("update public.jobs"));
   assert.match(fn, /exception when others then\s+perform set_config\('app\.quote_phone_unlock', '0', true\);\s+raise;/);
+  // Review, 22 Dec: CLEARED is said only after reading the row back. An older
+  // hold (its file run again later) pins the lock without any error, and the
+  // office would read "Lock cleared" over a link still locked.
+  const back = fn.indexOf("select quote_phone_locked_until into still_locked from public.jobs where id = jid;");
+  assert.ok(back > fn.indexOf("update public.jobs") && back < fn.indexOf("return 'CLEARED';"));
+  assert.match(fn.slice(back), /^[^;]+;\s+if still_locked is not null then\s+raise exception '[^']+' using errcode = 'P0001';\s+end if;\s+return 'CLEARED';/);
 });
 
 test("the hold: one branch added, the count pinned before it, and only 'lifted' gets through", () => {
@@ -236,9 +263,9 @@ test("the hold: one branch added, the count pinned before it, and only 'lifted' 
   assert.match(SQL_CODE, /drop trigger if exists "00_hold_quote_gate" on public\.jobs;\s+create trigger "00_hold_quote_gate"\s+before insert or update on public\.jobs\s+for each row execute function public\.hold_quote_gate_columns\(\);/);
 });
 
-test("quote_phone_try is r124's, plus LOCKED_DAY at lockout 5, which is the first lockout of a full day", () => {
+test("quote_phone_try is r124's, plus LOCKED_DAY from lockout 5 on, which is the first lockout of a full day", () => {
   const now = fnText(SQL_CODE, "quote_phone_try");
-  const day = "if lockout = 5 then return 'LOCKED_DAY'; end if;";
+  const day = "if lockout >= 5 then return 'LOCKED_DAY'; end if;";
   assert.ok(now.includes(day));
   assert.equal(squash(now.replace(day, "")), squash(fnText(R124, "quote_phone_try")));
   const m = now.match(/interval '(\d+) minutes' \* power\((\d+), least\(lockout - 1, (\d+)\)\)::int,\s*interval '(\d+) hours'\)/);
@@ -268,7 +295,12 @@ test("quote-lock.mjs: who may, what is shown, and the probe", async () => {
   assert.equal(await unlockAvailable(db({ data: "NOT_FOUND", error: null })), true);
   assert.deepEqual(asked.at(-1), ["quote_phone_unlock", { jid: null }]);
   assert.equal(await unlockAvailable(db({ data: null, error: { code: "PGRST202", message: "not found" } })), false, "before r126");
-  assert.equal(await unlockAvailable(db(new Error("offline"))), false);
+  assert.equal(await unlockAvailable(db({ data: null, error: { code: "42883", message: "function does not exist" } })), false);
+  // Review, 22 Dec: "not known" is not "not there". A failed first probe used
+  // to be kept as false, hiding the button until the page was reloaded.
+  assert.equal(await unlockAvailable(db(new Error("offline"))), null);
+  assert.equal(await unlockAvailable(db({ data: null, error: { code: "PGRST301", message: "JWT expired" } })), null);
+  assert.equal(await unlockAvailable(db({ data: null, error: { message: "Failed to fetch" } })), null);
 
   assert.equal(await clearQuoteLock(db({ data: "CLEARED", error: null }), "job-1"), "CLEARED");
   assert.deepEqual(asked.at(-1), ["quote_phone_unlock", { jid: "job-1" }]);
@@ -295,8 +327,17 @@ test("the job sheet: a strip shown only while locked, a 44px button for the owne
   assert.match(paint, /if \(openJob !== j\) return;/, "a sheet closed or switched meanwhile is left alone");
   assert.match(paint, /quoteLockShown\(row, Date\.now\(\)\)/);
   assert.match(paint, /!j\.cancelled_at/);
-  assert.match(paint, /btn\.style\.display = may && quoteUnlockLive \? '' : 'none';/);
+  assert.match(paint, /const canClear = may && quoteUnlockLive === true;/, "only a real yes from the probe");
+  assert.match(paint, /btn\.style\.display = canClear \? '' : 'none';/);
   assert.ok(paint.indexOf("mayClearQuoteLock(") < paint.indexOf("unlockAvailable(db)"), "the probe only for who may press");
+  // Review, 22 Dec: the words "clear the lock" only beside the button (a sales
+  // login, and everyone before r126, read an instruction they could not follow).
+  assert.match(paint, /tr\(canClear \? 'qLockText' : 'qLockTextNoBtn', lock\.misses, until\)/);
+  // ... a probe that did not answer is asked again (null is kept as null) ...
+  assert.match(paint, /if \(may && quoteUnlockLive === null\) quoteUnlockLive = await unlockAvailable\(db\);/);
+  // ... and the strip of the job opened before is hidden before this job's read.
+  const hide = paint.indexOf("box.style.display = 'none'");
+  assert.ok(hide > 0 && hide < paint.indexOf("await readQuoteLock("), "hidden before the read");
 
   const click = DASH.slice(DASH.indexOf("async function clearQuotePhoneLock("), DASH.indexOf("/** The customer's own no (r87)"));
   assert.match(click, /if \(!j \|\| !mayClearQuoteLock\(profile && profile\.role\)\) return;/);
@@ -314,5 +355,8 @@ test("every new office text in en, es and fr", async () => {
     const src = read(`website/js/i18n/${lang}.mjs`);
     for (const k of keys) assert.match(src, new RegExp(`\\b${k}:'[^']+'`), `${lang} ${k}`);
     assert.equal((src.match(/qLockText:'[^']*%s[^']*%s/g) ?? []).length, 1, `${lang}: misses and the time`);
+    // The same sentence without its last one, for where there is no button.
+    const full = src.match(/qLockText:'([^']+)'/)[1], bare = src.match(/qLockTextNoBtn:'([^']+)'/)[1];
+    assert.ok(full.startsWith(bare) && full.length > bare.length + 10, `${lang}: qLockTextNoBtn is qLockText's first two sentences`);
   }
 });

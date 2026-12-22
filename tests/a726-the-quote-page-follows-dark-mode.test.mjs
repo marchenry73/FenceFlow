@@ -70,6 +70,24 @@ test("the Extra work panel's hint, small print and quiet buttons take the page's
   assert.ok(contrast(DARK["--muted"], DARK["--surface"]) >= 4.5);
 });
 
+test("review, 22 Dec: Pay's hover and the Extra work panel's phone line read in both schemes", () => {
+  // Was .btn.pay:hover{background:var(--ok-dk)}: in dark that token is the
+  // mint text colour, under a label that stays white (1.8:1).
+  const hover = rule(".btn.pay:hover{").match(/background:(#[0-9A-Fa-f]{6})\}/);
+  assert.ok(hover, "a literal, the same in both schemes");
+  assert.match(rule(".btn.pay{"), /color:#fff/);
+  assert.ok(contrast("#FFFFFF", hover[1]) >= 4.5, "white label on the hovered Pay");
+  assert.ok(contrast("#FFFFFF", DARK["--ok-dk"]) < 3, "why: the dark token under white would not read");
+  // Was inline color:#AEBBCC (the navy approve panel's grey) on a light
+  // .panel: 1.9:1 on white, the one line that asks for her phone digits.
+  const label = html.match(/<label for="coPhone" style="([^"]*)"/)[1];
+  assert.match(label, /color:var\(--muted\)/);
+  assert.ok(contrast("#AEBBCC", "#FFFFFF") < 3, "why");
+  // ... and its box is drawn like the page's other fields, not the browser's own.
+  assert.match(rule("#cancelAsk input,"), /#coPhoneRow input\{[^}]*background:var\(--surface\);color:var\(--text\)/);
+  assert.match(html, /<div id="coPhoneRow"[^>]*>\s*<label for="coPhone"[\s\S]{0,300}?<input id="coPhone"/);
+});
+
 test("the signature pads stay white, and the saved copy keeps its own light stylesheet", () => {
   assert.match(rule("#sigCanvas{"), /background:#fff/);
   assert.match(rule("#coSigCanvas{"), /background:#fff/);
