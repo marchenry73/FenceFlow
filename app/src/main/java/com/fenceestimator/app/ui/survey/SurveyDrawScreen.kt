@@ -629,7 +629,7 @@ fun SurveyDrawScreen(
     LaunchedEffect(Unit) {
         viewModel.calibrationRefused.collect { reason ->
             val detail = calibrationRefusedMessages[reason] ?: return@collect
-            snackbarHostState.showSnackbar("$calibrationRefusedTitle: $detail")
+            snackbarHostState.showSnackbar(context.getString(R.string.num_refused_line, calibrationRefusedTitle, detail))
         }
     }
     // The survey photo's own refusals. Each says what happened and that nothing
@@ -4834,7 +4834,7 @@ private fun LayersDialog(
                                     onSetGridExtent(SurveyViewModel.zoomGridExtent(job2.gridExtentFt, 0.5f))
                                 },
                                 enabled = editable && job2.gridExtentFt > SurveyViewModel.MIN_GRID_EXTENT_FT
-                            ) { Icon(Icons.Filled.Remove, contentDescription = "Smaller grid") }
+                            ) { Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.draw_grid_smaller)) }
                             Text(
                                 stringResource(R.string.draw_grid_size_ft, job2.gridExtentFt.toInt()),
                                 style = MaterialTheme.typography.titleSmall
@@ -4844,7 +4844,7 @@ private fun LayersDialog(
                                     onSetGridExtent(SurveyViewModel.zoomGridExtent(job2.gridExtentFt, 2f))
                                 },
                                 enabled = editable
-                            ) { Icon(Icons.Filled.Add, contentDescription = "Bigger grid") }
+                            ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.draw_grid_bigger)) }
                         }
                         // D1's other half: satellite's own zoom now genuinely
                         // follows the same +/- buttons and chips above (see

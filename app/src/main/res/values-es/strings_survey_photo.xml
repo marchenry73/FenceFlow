@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="survey_grid_needs_scale">Calibra primero la foto. Lo que dibujaste en ella aún no tiene escala, así que la cuadrícula no puede medirlo.</string>
+    <string name="survey_fit_refused">No se pudo aplicar el ajuste, así que no se cambió nada.</string>
+    <string name="survey_import_already">Este trabajo ya tiene una foto del plano. Sigue guardada con el trabajo.</string>
+    <string name="survey_import_failed">No se pudo leer esa foto, así que no se guardó nada.</string>
+    <string name="survey_scale_unmeasured">Escala SIN medir en esta foto: las longitudes solo son tan buenas como el ajuste. Usa Calibrar para medirla.</string>
+    <string name="survey_scale_measured">Escala medida con una referencia de %1$s pies</string>
+    <string name="survey_fit_hint">Arrastra para mover la foto y pellizca para acercarla o alejarla, hasta que coincida con tu dibujo.</string>
+    <string name="survey_fit_effect">Todas las longitudes que dibujaste quedan exactamente igual. La escala se traslada, pero figurará como ajustada a ojo, no medida.</string>
+    <string name="survey_fit_apply">Aplicar ajuste</string>
+    <string name="survey_fit_reset">Restablecer</string>
+    <string name="survey_photo_saved_note">La foto del plano sigue guardada con este trabajo. Elegir la cuadrícula solo la oculta en este teléfono.</string>
+    <string name="survey_show_photo">Mostrar la foto del plano</string>
+    <string name="survey_photo_not_here">Este teléfono no puede mostrar la foto del plano ahora mismo. Sigue guardada con el trabajo.</string>
+    <string name="survey_fit_open">Ajustar la foto al dibujo</string>
+    <string name="survey_fit_needs_scale">Esta foto aún no tiene escala, así que no hay nada que trasladar. Usa Calibrar primero.</string>
+    <string name="draw_grid_smaller">Cuadrícula más pequeña</string>
+    <string name="draw_grid_bigger">Cuadrícula más grande</string>
+    <string name="num_refused_line">%1$s: %2$s</string>
+</resources>

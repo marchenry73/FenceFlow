@@ -4,7 +4,7 @@
 
 **State at the start** (f688e2ec = origin/main, branch night-shift-2026-12-22, tree clean, 00:01)
 - LIVE: website and functions from main; SQL r111 to r124 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1656 (phone database 64) for the owner's company only, 1.1573 for every other company. The headers of r121 to r124 still say NOT APPLIED (tests pin those words); the handoff file is the truth: they were applied 21 Dec.
-- **Next free: test a725, SQL r127, phone database 65.** (a724 + r126 used 22 Dec: the office clears the phone lock. a723 + r125 used 22 Dec: only one option can be approved.) Next in the owner's order: item 3, P3 first.
+- **Next free: test a725, SQL r127, phone database 65.** (a724 + r126 used 22 Dec: the office clears the phone lock. a723 + r125 used 22 Dec: only one option can be approved.) Next in the owner's order: item 3, A8 (P3 done 22 Dec).
 - The owner's history file has not changed since 12 Dec. Read in full again tonight by a second reader against the code; eight asks that no older inventory holds are marked "new" below.
 
 **Measured tonight**
@@ -18,7 +18,7 @@
 - [ ] 3. Plan items, checked against the code tonight by an independent reader (file:line in the log entry):
   - [x] R3 built (Settings' view bar holds Billing, Automation, Deleted items; a84, a241, a345). [x] R4 built (Pipeline, Production, Map are Jobs' view bar; a84, a241, a322, a400). Nothing to do.
   - [ ] P2 NOT built: no dark scheme in quote.html (about 84 raw colours outside :root, 20 of them in the download-copy styles, which must stay light) or lead.html (9).
-  - [ ] P3 PARTLY: TrashScreen is clean. SurveyDrawScreen's `fitText(name, fallback)` looks up 15 string names that exist in NO language file, so those lines are English on every phone (snackbars ~639-651, scale notes ~1216, fit panel ~2932, photo controls ~4974-5013); plus "Smaller grid" / "Bigger grid" (4837, 4847) and a "$title: $detail" join (632). CrewFencePlanScreen: "Back" (85; `action_back` exists) and a literal " ft" (213, 216, 229).
+  - [x] P3 done 22 Dec (DrawingSpeaksTheLanguageTest): the 15 survey-photo names in `strings_survey_photo.xml` (en/es/fr, the a29 hand-over wording; fitText picks them up, no code change there), grid -/+ spoken labels, the refused-number snackbar join (`num_refused_line`, French " : "), crew plan's Back and feet (`rep_fmt_ft`). Needs an app build. Was: TrashScreen is clean. SurveyDrawScreen's `fitText(name, fallback)` looks up 15 string names that exist in NO language file, so those lines are English on every phone (snackbars ~639-651, scale notes ~1216, fit panel ~2932, photo controls ~4974-5013); plus "Smaller grid" / "Bigger grid" (4837, 4847) and a "$title: $detail" join (632). CrewFencePlanScreen: "Back" (85; `action_back` exists) and a literal " ft" (213, 216, 229).
   - [ ] S5 NOT built: no commit, long helper strings remain (`set_contract_terms_explain`, `set_backup_explain`, `jd_teardown_override_note`, `jd_no_phone_body`, `jobs_make_prices_yours_body`, `payroll_note`, ...).
   - [ ] A7 NOT built: the office calendar only has month / week (`calView`).
   - [ ] A8 NOT built: JobPhotosMail attaches photos only. The phone's contract says "one year" hard-coded (PdfExporter.kt:118) while the office has `quote_warranty_years`: the certificate must take the company's own years, not the hard-coded one.

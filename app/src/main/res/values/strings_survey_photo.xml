@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The survey photo's controls on the drawing screen. SurveyDrawScreen looks
+     the survey_* names up by name (fitText) with the same English as fallback;
+     tests/a29 keeps this file, the code and its hand-over table in step. -->
+<resources>
+    <string name="survey_grid_needs_scale">Calibrate the photo first. What you drew on it has no scale yet, so the grid cannot measure it.</string>
+    <string name="survey_fit_refused">The fit could not be applied, so nothing was changed.</string>
+    <string name="survey_import_already">This job already has a survey photo. It stays saved with the job.</string>
+    <string name="survey_import_failed">That photo could not be read, so nothing was saved.</string>
+    <string name="survey_scale_unmeasured">Scale NOT measured on this photo -- lengths are only as good as the fit. Use Calibrate to measure it.</string>
+    <string name="survey_scale_measured">Scale measured against a %1$s ft reference</string>
+    <string name="survey_fit_hint">Drag to move the photo, pinch to zoom it, until it lines up with your drawing.</string>
+    <string name="survey_fit_effect">Every length you drew stays exactly as it is. The scale is carried across, but it will read as fitted by eye, not measured.</string>
+    <string name="survey_fit_apply">Apply fit</string>
+    <string name="survey_fit_reset">Reset</string>
+    <string name="survey_photo_saved_note">The survey photo stays saved with this job. Choosing the grid only hides it on this phone.</string>
+    <string name="survey_show_photo">Show survey photo</string>
+    <string name="survey_photo_not_here">This phone cannot show the survey photo right now. It is still saved with the job.</string>
+    <string name="survey_fit_open">Fit photo to drawing</string>
+    <string name="survey_fit_needs_scale">This photo has no scale yet, so there is nothing to carry across. Use Calibrate first.</string>
+    <string name="draw_grid_smaller">Smaller grid</string>
+    <string name="draw_grid_bigger">Bigger grid</string>
+    <string name="num_refused_line">%1$s: %2$s</string>
+</resources>

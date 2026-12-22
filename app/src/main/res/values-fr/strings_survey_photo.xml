@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="survey_grid_needs_scale">Calibrez d\'abord la photo. Ce que vous avez tracé dessus n\'a pas encore d\'échelle, la grille ne peut donc pas le mesurer.</string>
+    <string name="survey_fit_refused">L\'ajustement n\'a pas pu être appliqué ; rien n\'a été modifié.</string>
+    <string name="survey_import_already">Ce chantier a déjà une photo du relevé. Elle reste enregistrée avec le chantier.</string>
+    <string name="survey_import_failed">Cette photo n\'a pas pu être lue ; rien n\'a été enregistré.</string>
+    <string name="survey_scale_unmeasured">Échelle NON mesurée sur cette photo : les longueurs ne valent que ce que vaut l\'ajustement. Utilisez Calibrer pour la mesurer.</string>
+    <string name="survey_scale_measured">Échelle mesurée sur une référence de %1$s pi</string>
+    <string name="survey_fit_hint">Faites glisser pour déplacer la photo, pincez pour zoomer, jusqu\'à ce qu\'elle coïncide avec votre dessin.</string>
+    <string name="survey_fit_effect">Toutes les longueurs que vous avez tracées restent exactement les mêmes. L\'échelle est reportée, mais elle sera indiquée comme ajustée à l\'œil, et non mesurée.</string>
+    <string name="survey_fit_apply">Appliquer l\'ajustement</string>
+    <string name="survey_fit_reset">Réinitialiser</string>
+    <string name="survey_photo_saved_note">La photo du relevé reste enregistrée avec ce chantier. Choisir la grille ne fait que la masquer sur ce téléphone.</string>
+    <string name="survey_show_photo">Afficher la photo du relevé</string>
+    <string name="survey_photo_not_here">Ce téléphone ne peut pas afficher la photo du relevé pour le moment. Elle reste enregistrée avec le chantier.</string>
+    <string name="survey_fit_open">Ajuster la photo au dessin</string>
+    <string name="survey_fit_needs_scale">Cette photo n\'a pas encore d\'échelle ; il n\'y a donc rien à reporter. Utilisez d\'abord Calibrer.</string>
+    <string name="draw_grid_smaller">Grille plus petite</string>
+    <string name="draw_grid_bigger">Grille plus grande</string>
+    <string name="num_refused_line">%1$s : %2$s</string>
+</resources>

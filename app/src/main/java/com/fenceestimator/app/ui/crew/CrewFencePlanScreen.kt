@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -82,7 +83,7 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
         TopAppBar(
             title = { Text(stringResource(R.string.crew_fence_plan)) },
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
             }
         )
     }
@@ -178,6 +179,7 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
 /** The spec for one run, in the terms a crew works in. No prices. */
 @Composable
 private fun RunCard(job: Job, run: FenceRun) {
+    val context = LocalContext.current
     val points = FenceCodec.decodePoints(run.pointsEncoded)
     val gates = FenceCodec.decodeGates(run.gatesEncoded)
     val manual = run.manualLinearFeet
@@ -207,13 +209,13 @@ private fun RunCard(job: Job, run: FenceRun) {
             SpecRow(stringResource(R.string.crew_plan_spec_type), run.fenceType.label())
             SpecRow(
                 stringResource(R.string.crew_plan_spec_length),
-                "${"%.0f".format(feet)} ft" +
+                stringResource(R.string.rep_fmt_ft, "%.0f".format(feet)) +
                     if (usingManual) stringResource(R.string.crew_plan_measured_on_site) else ""
             )
-            SpecRow(stringResource(R.string.crew_plan_spec_height), "${displayMeasure(run.shownHeightFt)} ft")
+            SpecRow(stringResource(R.string.crew_plan_spec_height), stringResource(R.string.rep_fmt_ft, displayMeasure(run.shownHeightFt)))
             if (run.colorOrFinish.isNotBlank())
                 SpecRow(stringResource(R.string.crew_plan_spec_color), run.colorOrFinish)
-            SpecRow(stringResource(R.string.crew_plan_spec_spacing), "${displayMeasure(run.postSpacingFt)} ft")
+            SpecRow(stringResource(R.string.crew_plan_spec_spacing), stringResource(R.string.rep_fmt_ft, displayMeasure(run.postSpacingFt)))
             SpecRow(
                 stringResource(R.string.crew_plan_spec_concrete),
                 stringResource(R.string.crew_plan_bags_per_post, run.concreteBagsPerPost.toString())
@@ -226,7 +228,7 @@ private fun RunCard(job: Job, run: FenceRun) {
                 Text(
                     stringResource(
                         R.string.crew_plan_gate_widths,
-                        gates.joinToString(", ") { "${displayMeasure(it.widthFt)} ft" }
+                        gates.joinToString(", ") { context.getString(R.string.rep_fmt_ft, displayMeasure(it.widthFt)) }
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
