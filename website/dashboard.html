@@ -5272,6 +5272,15 @@
       <p class="sub" id="q_status" style="margin-top:9px"></p>
       <p class="sub" id="q_valid" style="display:none"></p>
       <div id="q_declined" style="display:none"></div>
+      <!-- The link's phone check is locked (js/lib/quote-lock.mjs). Shown only
+           while a lock stands; the button only to the owner and a manager and
+           only once supabase_r126 answers. It lifts the lock and keeps the
+           miss count, so it is never the guesser's reset. -->
+      <div id="q_phone_lock" role="status" style="display:none;margin-top:9px;padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg)">
+        <div id="q_phone_lock_text" style="overflow-wrap:anywhere"></div>
+        <button class="btn btn-sm" id="q_phone_unlock" style="display:none;margin-top:8px;min-height:44px" data-t="qLockClearBtn">Clear the lock</button>
+        <div class="msg" id="q_phone_lock_msg" style="margin-top:6px"></div>
+      </div>
       <div class="msg err" id="q_block" style="display:none"></div>
       <div class="note" id="q_nomaterials" role="status" style="display:none;margin:9px 0 0"></div>
       <p class="sub" id="q_provisional" style="display:none;margin-top:9px"></p>
@@ -6267,6 +6276,7 @@ import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
+import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -24037,6 +24047,7 @@ function renderQuoteBlock(){
   $('q_status').textContent = bits.join(' ');
   paintQuoteExpiry(j);
   paintQuoteDecline(j);
+  paintQuotePhoneLock(j);
 
   // Amber banner, not a replacement for q_status: reapproval_required_at
   // means quote_approved_at was just cleared by the trigger, so q_status
@@ -24091,6 +24102,48 @@ async function paintQuoteExpiry(j){
   const day = new Date(validUntil + 'T12:00:00Z').toLocaleDateString(dateLocale(), { timeZone: 'UTC' });
   el.textContent = tr(expired ? 'qExpired' : 'qValidUntil', day);
   el.style.display = '';
+}
+
+/* The link's phone check is locked (js/lib/quote-lock.mjs). Its own read, as
+   above: the columns are not in the jobs list, and a failed read leaves the
+   strip hidden. The button is offered only to the owner and a manager, and
+   only once supabase_r126 answers (asked once per page). */
+let quoteUnlockLive = null;
+async function paintQuotePhoneLock(j, keepMsg){
+  const box = $('q_phone_lock');
+  if (!box) return;
+  if (!keepMsg) { $('q_phone_lock_msg').className = 'msg'; $('q_phone_lock_msg').textContent = ''; }
+  let row = null;
+  try { row = await readQuoteLock(db, j.id); } catch (e) { row = null; }
+  if (openJob !== j) return;
+  const lock = row && !j.cancelled_at ? quoteLockShown(row, Date.now()) : null;
+  box.style.display = lock || keepMsg ? '' : 'none';
+  if (!lock) { $('q_phone_lock_text').textContent = ''; $('q_phone_unlock').style.display = 'none'; return; }
+  const until = lock.until.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  $('q_phone_lock_text').textContent = tr('qLockText', lock.misses, until);
+  const may = mayClearQuoteLock(profile && profile.role);
+  if (may && quoteUnlockLive === null) quoteUnlockLive = await unlockAvailable(db);
+  if (openJob !== j) return;
+  const btn = $('q_phone_unlock');
+  btn.style.display = may && quoteUnlockLive ? '' : 'none';
+  btn.disabled = false;
+}
+async function clearQuotePhoneLock(){
+  const j = openJob;
+  if (!j || !mayClearQuoteLock(profile && profile.role)) return;
+  if (!confirm(tr('qLockClearAsk'))) return;
+  const btn = $('q_phone_unlock');
+  btn.disabled = true;
+  const got = await clearQuoteLock(db, j.id);
+  if (openJob !== j) return;
+  if (got && got.error) {
+    btn.disabled = false;
+    return msg('q_phone_lock_msg', tr('qLockClearFailed', plainError(got.error) || tr('errNetwork')), 'err');
+  }
+  // Read back what is stored, so the strip says what is true now.
+  await paintQuotePhoneLock(j, true);
+  if (openJob !== j) return;
+  msg('q_phone_lock_msg', tr(got === 'CLEARED' ? 'qLockCleared' : 'qLockWasNotLocked'), got === 'CLEARED' ? 'ok' : 'info');
 }
 
 /** The customer's own no (r87), with their reason. Only while the job is still
@@ -39236,6 +39289,7 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
    somebody clicks it, which is the kind of break no syntax check finds. Wired
    beside the one the banner already has, so both live in one place. */
 $('q_reapproval_tell').addEventListener('click', offerReapprovalEmail);
+$('q_phone_unlock').addEventListener('click', clearQuotePhoneLock);
 
 $('q_reapproval_resend').addEventListener('click', async ()=>{
   if(!openJob) return;
