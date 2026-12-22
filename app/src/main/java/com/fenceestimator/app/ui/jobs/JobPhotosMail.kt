@@ -57,6 +57,8 @@ internal fun PhotosMailButton(
     businessName: String,
     seesContact: Boolean,
     guestDemo: Boolean,
+    /** WarrantyCertificate.offered for this job: the picker shows its tick. */
+    certificateOffered: Boolean,
     onWrite: (String, String, String) -> Unit
 ) {
     val mayUseMail = com.fenceestimator.app.ui.mail.rememberMayUseMail()
@@ -68,7 +70,7 @@ internal fun PhotosMailButton(
         Text(" " + stringResource(R.string.photos_mail_btn))
     }
     if (picking) PhotosMailPicker(offered, customerEmail, jobSyncId, businessName, finished = false,
-        onClose = { picking = false }, onWrite = onWrite)
+        certificateOffered = certificateOffered, onClose = { picking = false }, onWrite = onWrite)
 }
 
 /**
@@ -86,6 +88,7 @@ internal fun PhotosMailReminder(
     businessName: String,
     seesContact: Boolean,
     guestDemo: Boolean,
+    certificateOffered: Boolean,
     onDone: () -> Unit,
     onWrite: (String, String, String) -> Unit
 ) {
@@ -96,7 +99,8 @@ internal fun PhotosMailReminder(
         androidx.compose.runtime.LaunchedEffect(Unit) { onDone() }
         return
     }
-    PhotosMailPicker(offered, customerEmail, jobSyncId, businessName, finished = true, onClose = onDone, onWrite = onWrite)
+    PhotosMailPicker(offered, customerEmail, jobSyncId, businessName, finished = true,
+        certificateOffered = certificateOffered, onClose = onDone, onWrite = onWrite)
 }
 
 @Composable
@@ -106,10 +110,20 @@ private fun PhotosMailPicker(
     jobSyncId: String,
     businessName: String,
     finished: Boolean,
+    certificateOffered: Boolean,
     onClose: () -> Unit,
     onWrite: (String, String, String) -> Unit
 ) {
-    var ticked by remember(jobSyncId) { mutableStateOf(PhotosEmail.firstTicked(offered)) }
+    var ticked by remember(jobSyncId) {
+        mutableStateOf(PhotosEmail.firstTicked(offered).take(PhotosEmail.photoRoom(certificateOffered)))
+    }
+    // Starts ticked where it is offered: a finished job's photos letter is
+    // where the customer expects the paper. It takes one file's room. Keyed on
+    // the offer too: right after Completed is picked the job's finish stamp
+    // may reach the screen a moment after the reminder opens.
+    var certificate by remember(jobSyncId, certificateOffered) {
+        mutableStateOf(certificateOffered && ticked.size <= PhotosEmail.photoRoom(true))
+    }
     var tooMany by remember { mutableStateOf(false) }
     val to = PhotosEmail.to(customerEmail)
     val noCompany = MailText.oneLine(businessName).isBlank()
@@ -140,8 +154,25 @@ private fun PhotosMailPicker(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (bad) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 )
+                if (certificateOffered) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(value = certificate, role = Role.Checkbox) { want ->
+                                // No room left for it beside the ticked photos: say so, as a photo tap does.
+                                tooMany = want && ticked.size > PhotosEmail.photoRoom(true)
+                                if (!tooMany) certificate = want
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Checkbox(checked = certificate, onCheckedChange = null)
+                        Text(stringResource(R.string.photos_mail_certificate), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
                 Text(
-                    stringResource(R.string.photos_mail_count, ticked.size, MailText.MAX_FILES),
+                    stringResource(R.string.photos_mail_count, ticked.size, PhotosEmail.photoRoom(certificate)),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (tooMany) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -153,7 +184,7 @@ private fun PhotosMailPicker(
                                 .fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .toggleable(value = on, role = Role.Checkbox) { want ->
-                                    val next = PhotosEmail.tick(ticked, photo.syncId, want)
+                                    val next = PhotosEmail.tick(ticked, photo.syncId, want, certificate)
                                     tooMany = next == null
                                     if (next != null) ticked = next
                                 }
@@ -198,7 +229,7 @@ private fun PhotosMailPicker(
                 onClick = {
                     val address = (to as? PhotosEmail.To.Ok)?.address ?: return@Button
                     onClose()
-                    onWrite(address, jobSyncId, PhotosEmail.encode(ticked))
+                    onWrite(address, jobSyncId, PhotosEmail.encode(ticked, certificate && certificateOffered))
                 }
             ) { Text(stringResource(R.string.photos_mail_write)) }
         },

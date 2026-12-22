@@ -27,6 +27,8 @@ import com.fenceestimator.app.cloud.ImageCompressor
 import com.fenceestimator.app.cloud.PhotosEmail
 import com.fenceestimator.app.data.JobPhoto
 import com.fenceestimator.app.data.statusOnceQuoteSent
+import com.fenceestimator.app.estimate.WarrantyCertificate
+import com.fenceestimator.app.estimate.WarrantyCertificatePdf
 import com.fenceestimator.app.ui.components.asMoney
 import java.io.File
 import java.util.UUID
@@ -230,7 +232,7 @@ enum class ComposeNote {
     LATER_NO_REPLY, LATER_NO_FILES, LATER_PAST, LATER_NO_ANSWER,
     NO_SENDER, NEEDS_COMPANY_EMAIL, BAD_ADDRESS, NEED_RECIPIENT, TOO_MANY, TOO_LONG,
     FILES_LIMIT, FILE_FAILED, UNFILLED, MAYBE_SENT, NOT_SENT, FAILED,
-    PHOTOS_GONE, PHOTOS_UNREADABLE, PHOTOS_NO_COMPANY
+    PHOTOS_GONE, PHOTOS_UNREADABLE, PHOTOS_NO_COMPANY, PHOTOS_NO_CERTIFICATE
 }
 
 /** [words] goes into the note's sentence, when it has a place for them. */
@@ -454,12 +456,25 @@ class MailComposeViewModel(
         val job = app.repository.getAllJobs().firstOrNull { it.syncId == jobSyncId }
         if (job == null) { says = ComposeSays(ComposeNote.PHOTOS_GONE, bad = true); return }
         val profile = app.settingsStore.profile.first()
-        val ready = PhotosEmail.gather(ids, app.repository.getPhotos(job.id), profile.businessName) { readPhoto(it) }
+        val photos = PhotosEmail.gather(ids, app.repository.getPhotos(job.id), profile.businessName) { readPhoto(it) }
+        // Ticked on the job screen; asked again here, because the job may have
+        // been reopened (or its terms changed) since.
+        val certificate = PhotosEmail.wantsCertificate(start.photos)
+        val ready = if (!certificate) photos else {
+            val sheet = if (WarrantyCertificate.offered(job, profile)) WarrantyCertificate.sheet(job, profile) else null
+            val pdf = sheet?.let {
+                withContext(Dispatchers.Default) {
+                    try { WarrantyCertificatePdf.render(it) } catch (e: Exception) { null }
+                }
+            }
+            PhotosEmail.withCertificate(photos, sheet?.fileName.orEmpty(), pdf)
+        }
         says = when (ready) {
             is PhotosEmail.Ready.Ok -> {
                 files += ready.files.map { OutgoingFile(it.name, it.type, it.bytes) }
                 val letter = PhotosEmail.letter(
-                    words, PhotosEmail.Facts(profile.businessName, profile.phone, job.customerName, job.address)
+                    words, PhotosEmail.Facts(profile.businessName, profile.phone, job.customerName, job.address),
+                    certificate = certificate
                 )
                 if (subject.isBlank()) subject = letter.subject
                 if (body.isBlank()) body = letter.body
@@ -469,6 +484,7 @@ class MailComposeViewModel(
             PhotosEmail.Ready.Unreadable -> ComposeSays(ComposeNote.PHOTOS_UNREADABLE, bad = true)
             PhotosEmail.Ready.TooBig -> ComposeSays(ComposeNote.FILES_LIMIT, bad = true)
             PhotosEmail.Ready.NoCompany -> ComposeSays(ComposeNote.PHOTOS_NO_COMPANY, bad = true)
+            PhotosEmail.Ready.NoCertificate -> ComposeSays(ComposeNote.PHOTOS_NO_CERTIFICATE, bad = true)
         }
     }
 

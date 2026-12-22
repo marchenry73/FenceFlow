@@ -20,4 +20,8 @@
     <string name="photos_mail_intro">Here are the photos of your fence at %1$s. They are attached to this email, so you can keep them.</string>
     <string name="photos_mail_intro_no_address">Here are the photos of your fence. They are attached to this email, so you can keep them.</string>
     <string name="photos_mail_thanks">Thank you for choosing %1$s.</string>
+    <!-- The warranty certificate (WarrantyCertificate), offered on a finished job whose contract carries a warranty. -->
+    <string name="photos_mail_certificate">Attach the warranty certificate (PDF)</string>
+    <string name="photos_mail_certificate_line">Your warranty certificate is attached too. Please keep it with your home records.</string>
+    <string name="photos_mail_no_certificate">The warranty certificate could not be made, so nothing was attached. The job must be finished and its contract must carry a warranty. Go back to the job and try again, or send the photos without it.</string>
 </resources>

@@ -17,4 +17,7 @@
     <string name="photos_mail_intro">Aquí tiene las fotos de su cerca en %1$s. Van adjuntas a este correo para que pueda guardarlas.</string>
     <string name="photos_mail_intro_no_address">Aquí tiene las fotos de su cerca. Van adjuntas a este correo para que pueda guardarlas.</string>
     <string name="photos_mail_thanks">Gracias por elegir %1$s.</string>
+    <string name="photos_mail_certificate">Adjuntar el certificado de garantía (PDF)</string>
+    <string name="photos_mail_certificate_line">También va adjunto su certificado de garantía. Guárdelo con los documentos de su casa.</string>
+    <string name="photos_mail_no_certificate">No se pudo hacer el certificado de garantía, así que no se adjuntó nada. El trabajo debe estar terminado y su contrato debe incluir una garantía. Vuelva al trabajo e intente de nuevo, o envíe las fotos sin él.</string>
 </resources>

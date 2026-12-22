@@ -1873,6 +1873,7 @@ fun JobDetailScreen(
                         businessName = profile.businessName,
                         seesContact = session.canSeeCustomerContact,
                         guestDemo = session.isGuestDemo,
+                        certificateOffered = com.fenceestimator.app.estimate.WarrantyCertificate.offered(currentJob, profile),
                         onWrite = onMailPhotos
                     )
                     if (documents.worthShowing) {
@@ -2283,6 +2284,7 @@ fun JobDetailScreen(
         businessName = profile.businessName,
         seesContact = session.canSeeCustomerContact,
         guestDemo = session.isGuestDemo,
+        certificateOffered = com.fenceestimator.app.estimate.WarrantyCertificate.offered(currentJob, profile),
         onDone = { viewModel.photosMailReminded() },
         onWrite = onMailPhotos
     )

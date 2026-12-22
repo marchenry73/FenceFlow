@@ -42,16 +42,31 @@ object PhotosEmail {
     fun firstTicked(offered: List<JobPhoto>): List<String> =
         offered.filter { it.kind == PhotoKind.AFTER }.take(MailText.MAX_FILES).map { it.syncId }
 
-    /** The ticks after one tap, or null when that would be more than one email carries. */
-    fun tick(ticked: List<String>, syncId: String, on: Boolean): List<String>? = when {
+    /**
+     * The ticks after one tap, or null when that would be more than one email
+     * carries. A ticked warranty certificate ([certificate]) takes one file's room.
+     */
+    fun tick(ticked: List<String>, syncId: String, on: Boolean, certificate: Boolean = false): List<String>? = when {
         !on -> ticked - syncId
         syncId in ticked -> ticked
-        ticked.size >= MailText.MAX_FILES -> null
+        ticked.size >= photoRoom(certificate) -> null
         else -> ticked + syncId
     }
 
-    /** Ids only, through the screen's route. */
-    fun encode(ids: List<String>): String = ids.joinToString(",")
+    /** How many photos one email still carries beside the certificate. */
+    fun photoRoom(certificate: Boolean): Int = MailText.MAX_FILES - if (certificate) 1 else 0
+
+    /**
+     * Ids only, through the screen's route, and the certificate's token when it
+     * was ticked. The token is not an id, so a [decode] that does not know it
+     * drops it.
+     */
+    fun encode(ids: List<String>, certificate: Boolean = false): String =
+        (ids + listOfNotNull(com.fenceestimator.app.estimate.WarrantyCertificate.TOKEN.takeIf { certificate })).joinToString(",")
+
+    /** Whether the warranty certificate was ticked. */
+    fun wantsCertificate(arg: String): Boolean =
+        arg.split(',').any { it.trim() == com.fenceestimator.app.estimate.WarrantyCertificate.TOKEN }
 
     /** Anything that is not an id is dropped; never more than one email carries. */
     fun decode(arg: String): List<String> =
@@ -87,7 +102,9 @@ object PhotosEmail {
         val thanks: String,
         /** %1$s company, %2$s phone. */
         val questions: String,
-        val questionsNoPhone: String
+        val questionsNoPhone: String,
+        /** Said after [thanks] when the warranty certificate goes too. */
+        val certificate: String = ""
     )
 
     data class Facts(
@@ -110,8 +127,8 @@ object PhotosEmail {
     /** A customer's name and address can come from the public website form: no links. */
     private fun stranger(s: String, max: Int) = line(s.replace(LINKISH, ""), max)
 
-    /** buildPhotosEmail, sentence for sentence. */
-    fun letter(w: Words, f: Facts): Letter {
+    /** buildPhotosEmail, sentence for sentence; [certificate] adds the one sentence about it. */
+    fun letter(w: Words, f: Facts, certificate: Boolean = false): Letter {
         val company = line(f.companyName, NAME_MAX)
         val phone = line(f.companyPhone, PHONE_MAX)
         val name = stranger(f.customerName, NAME_MAX)
@@ -122,6 +139,7 @@ object PhotosEmail {
                 if (name.isBlank()) w.helloBlank else w.hello.format(name), "",
                 if (address.isBlank()) w.introNoAddress else w.intro.format(address), "",
                 w.thanks.format(company), "",
+                *(if (certificate && w.certificate.isNotBlank()) arrayOf(w.certificate, "") else emptyArray()),
                 if (phone.isBlank()) w.questionsNoPhone else w.questions.format(company, phone)
             ).joinToString("\n")
         )
@@ -140,6 +158,21 @@ object PhotosEmail {
         data object TooBig : Ready
         /** No business name: the letter would come from nobody. */
         data object NoCompany : Ready
+        /** The warranty certificate was ticked and could not be made (or is no longer offered). */
+        data object NoCertificate : Ready
+    }
+
+    /**
+     * The photos [gather] got, with the certificate after them: all or
+     * nothing again, so a letter that says the certificate is attached never
+     * goes without it. [pdf] null: it could not be made.
+     */
+    fun withCertificate(photos: Ready, name: String, pdf: ByteArray?): Ready {
+        if (photos !is Ready.Ok) return photos
+        if (pdf == null || pdf.isEmpty()) return Ready.NoCertificate
+        if (photos.files.size + 1 > MailText.MAX_FILES) return Ready.TooBig
+        if (photos.files.sumOf { it.bytes.size.toLong() } + pdf.size > MailText.MAX_FILES_BYTES) return Ready.TooBig
+        return Ready.Ok(photos.files + Attachment(name, "application/pdf", pdf))
     }
 
     data class Attachment(val name: String, val type: String, val bytes: ByteArray)

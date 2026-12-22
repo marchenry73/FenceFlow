@@ -17,4 +17,7 @@
     <string name="photos_mail_intro">Voici les photos de votre clôture au %1$s. Elles sont jointes à ce courriel, vous pouvez donc les garder.</string>
     <string name="photos_mail_intro_no_address">Voici les photos de votre clôture. Elles sont jointes à ce courriel, vous pouvez donc les garder.</string>
     <string name="photos_mail_thanks">Merci d’avoir choisi %1$s.</string>
+    <string name="photos_mail_certificate">Joindre le certificat de garantie (PDF)</string>
+    <string name="photos_mail_certificate_line">Votre certificat de garantie est joint aussi. Conservez-le avec les papiers de votre maison.</string>
+    <string name="photos_mail_no_certificate">Le certificat de garantie n’a pas pu être fait, donc rien n’a été joint. Le chantier doit être terminé et son contrat doit prévoir une garantie. Revenez au chantier et réessayez, ou envoyez les photos sans lui.</string>
 </resources>

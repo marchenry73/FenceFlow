@@ -86,7 +86,8 @@ fun MailComposeScreen(start: ComposeStart, onBack: () -> Unit) {
         introNoAddress = stringResource(R.string.photos_mail_intro_no_address),
         thanks = stringResource(R.string.photos_mail_thanks),
         questions = stringResource(R.string.quote_email_questions),
-        questionsNoPhone = stringResource(R.string.quote_email_questions_no_phone)
+        questionsNoPhone = stringResource(R.string.quote_email_questions_no_phone),
+        certificate = stringResource(R.string.photos_mail_certificate_line)
     )
     val vm: MailComposeViewModel = viewModel(
         key = start.toString(), factory = GenericViewModelFactory { MailComposeViewModel(app, start, original, photosWords) }
@@ -440,4 +441,5 @@ private fun saysText(s: ComposeSays): String = when (s.note) {
     ComposeNote.PHOTOS_GONE -> stringResource(R.string.photos_mail_gone)
     ComposeNote.PHOTOS_UNREADABLE -> stringResource(R.string.photos_mail_unreadable)
     ComposeNote.PHOTOS_NO_COMPANY -> stringResource(R.string.photos_mail_no_company)
+    ComposeNote.PHOTOS_NO_CERTIFICATE -> stringResource(R.string.photos_mail_no_certificate)
 }
