@@ -76,6 +76,28 @@ test("the signature pads stay white, and the saved copy keeps its own light styl
   assert.match(html, /\+':root\{--line:#E1E5E1;--muted:#5C6672;--text:#11151C;'/);
 });
 
+test("the get-a-quote form (lead.html) follows dark mode the same way", () => {
+  const lead = readFileSync(new URL("../website/lead.html", import.meta.url), "utf8");
+  const lcss = lead.slice(lead.indexOf("<style>"), lead.indexOf("</style>"));
+  const at = lcss.indexOf("@media screen and (prefers-color-scheme:dark){");
+  assert.ok(at > lcss.indexOf(":root{"), "screen-only dark block after the light tokens");
+  const LD = vars(lcss.slice(at, lcss.indexOf("}", lcss.indexOf(":root{", at))));
+  const LL = vars(lcss.slice(lcss.indexOf(":root{"), lcss.indexOf("}", lcss.indexOf(":root{"))));
+  assert.equal(LL["--surface"], "#FFFFFF", "light unchanged");
+  assert.match(lcss, /\.panel\{background:var\(--surface\)/);
+  assert.match(lcss, /input,textarea\{[^}]*background:var\(--surface\);color:var\(--text\)/);
+  assert.match(lcss, /\.msg\.err\{background:var\(--err-bg\);color:var\(--err-fg\)\}/);
+  assert.match(lcss, /\.done\{background:var\(--ok-soft\);border:1px solid var\(--ok-line\);color:var\(--ok\)/);
+  assert.match(lcss, /#coLogo\{[^}]*background:#fff/, "the logo keeps its white tile");
+  for (const bg of [LD["--surface"], LD["--paper"]]) {
+    assert.ok(contrast(LD["--text"], bg) >= 7);
+    assert.ok(contrast(LD["--muted"], bg) >= 4.5);
+  }
+  assert.ok(contrast(LD["--on-cta"], LD["--cta"]) >= 4.5);
+  assert.ok(contrast(LD["--ok"], LD["--ok-soft"]) >= 4.5);
+  assert.ok(contrast(LD["--err-fg"], LD["--err-bg"]) >= 4.5);
+});
+
 test("pressed, Slide into place takes the CTA's own label colour (white on the dark orange is 2.6:1)", () => {
   const pressed = html.match(/slideBtn\.style\.background=slideMode\?'var\(--cta\)':'transparent';\s*slideBtn\.style\.color=slideMode\?'var\(--on-cta\)':'';/g) || [];
   assert.equal(pressed.length, 2, "both places that press it");

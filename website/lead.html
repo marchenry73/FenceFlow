@@ -27,7 +27,16 @@
      #C43B08 is 5.3:1. Guarded by tests/a328. */
   :root{--graphite:#0F1826;--graphite2:#1E2A3D;--orange:#FF5A1F;
         --cta:#C43B08;--on-cta:#FFFFFF;--cta-hover:#A33006;
-        --paper:#F7F8FA;--line:#E3E7ED;--text:#12151A;--muted:#5A6472;--ok:#0B6B4F}
+        --paper:#F7F8FA;--line:#E3E7ED;--text:#12151A;--muted:#5A6472;--ok:#0B6B4F;
+        --surface:#FFFFFF;--err-bg:#FDECEC;--err-fg:#8C1114;--ok-soft:#E6F6F1;--ok-line:#BFE6D8}
+  /* DARK, when the phone asks for it (plan item P2, as quote.html). Screen
+     only, so a printout stays dark on white. The header is already dark; the
+     logo keeps its white tile. tests/a333 measures every filled rule in both. */
+  @media screen and (prefers-color-scheme:dark){
+    :root{--cta:#FF7A45;--on-cta:#0B111C;--cta-hover:#FF9466;
+          --paper:#0E1420;--surface:#151D2B;--line:#2A3546;--text:#E6EBF2;--muted:#A3AEBD;--ok:#5FD3BF;
+          --err-bg:#3E1A1A;--err-fg:#FFBDB6;--ok-soft:#10261F;--ok-line:#22493F;color-scheme:dark}
+  }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
        background:var(--paper);color:var(--text)}
@@ -43,15 +52,15 @@
   #coLogo.on{display:block}
   .extra{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
   .wrap{max-width:520px;margin:0 auto;padding:20px 16px 60px}
-  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
   label{display:block;font-size:11px;font-weight:600;margin:12px 0 4px;color:var(--muted);
         text-transform:uppercase;letter-spacing:.4px}
   input,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;
-        font-size:16px;font-family:inherit}
+        font-size:16px;font-family:inherit;background:var(--surface);color:var(--text)}
   textarea{min-height:80px;resize:vertical}
   input,select{min-height:46px}
   select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;
-        font-size:16px;font-family:inherit;background:#fff;color:var(--text)}
+        font-size:16px;font-family:inherit;background:var(--surface);color:var(--text)}
   .range{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;
         background:var(--paper);font-size:14px;line-height:1.45}
   .range b{display:block;font-size:20px;margin:2px 0 4px}
@@ -62,9 +71,9 @@
   .btn:hover{background:var(--cta-hover)}
   .btn:disabled{opacity:.55}
   .msg{border-radius:8px;padding:11px 14px;font-size:14px;margin-top:12px;display:none}
-  .msg.err{background:#FDECEC;color:#8C1114}
+  .msg.err{background:var(--err-bg);color:var(--err-fg)}
   .msg.on{display:block}
-  .done{background:#E6F6F1;border:1px solid #BFE6D8;color:var(--ok);border-radius:12px;
+  .done{background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ok);border-radius:12px;
         padding:20px;font-size:15.5px;display:none}
   .foot{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
   .foot b{font:700 13px "Barlow Condensed",sans-serif;text-transform:uppercase}
