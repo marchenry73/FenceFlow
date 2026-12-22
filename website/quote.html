@@ -41,7 +41,25 @@
        --logo-tile, also white in dark mode). The header is always navy, and
        most logos are dark ink on a transparent PNG, which vanished there. */
     --logo-tile:#FFFFFF;
+    /* Cards, boxes and fields; the error box. Tokens so the dark scheme
+       below can change them (plan item P2). */
+    --surface:#FFFFFF; --err-bg:#FDECEC; --err-fg:#8C1114;
     --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  }
+  /* DARK, when the phone asks for it (plan item P2). Screen only: a printed
+     page stays dark ink on white paper. The navy header, approve panel and
+     phone bar were already dark and keep their own colours; the signature
+     pads stay white (the ink is dark); the downloaded copy has its own
+     stylesheet and stays light. The office's dark pair for the CTA (navy on
+     #FF7A45, 7.3:1). tests/a333 measures every filled rule in both. */
+  @media screen and (prefers-color-scheme:dark){
+    :root{
+      --paper:#0E1420; --surface:#151D2B; --line:#2A3546; --text:#E6EBF2; --muted:#A3AEBD;
+      --ok:#3CC4AE; --ok-dk:#5FD3BF; --ok-soft:#10261F; --ok-line:#22493F;
+      --cta:#FF7A45; --on-cta:#0B111C; --cta-hover:#FF9466;
+      --err-bg:#3E1A1A; --err-fg:#FFBDB6;
+      color-scheme:dark;
+    }
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{font:400 16.5px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
@@ -65,7 +83,7 @@
   .wrap{max-width:800px;margin:0 auto;padding:20px 16px 72px}
   h2{font:700 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em;
      margin:0 0 12px}
-  .panel{background:#fff;border:1px solid var(--line);border-radius:14px;
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;
          padding:22px;margin-bottom:16px}
   .sub{font-size:14px;color:var(--muted)}
 
@@ -273,7 +291,7 @@
           white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
           -webkit-user-select:text;user-select:text;cursor:text}
   .pm-how{font-size:14.5px;line-height:1.5}
-  .pm-copy{flex:0 0 auto;min-height:40px;background:#fff;border:1px solid var(--line);
+  .pm-copy{flex:0 0 auto;min-height:40px;background:var(--surface);border:1px solid var(--line);
            color:var(--text);border-radius:9px;padding:9px 14px;cursor:pointer;
            font:600 13.5px/1 "IBM Plex Sans",sans-serif}
   .pm-copy:hover{border-color:var(--cta);color:var(--cta)}
@@ -343,6 +361,13 @@
   .co-what small{display:block;color:#8593A8;font-size:13px;margin-top:2px}
   .co-amt{font-weight:600;white-space:nowrap}
   .co-row .keep-link{margin-top:0;min-height:44px}
+  /* The Extra work panel (#coSign) is a light .panel, not the navy approve
+     panel these greys were picked for: #8593A8 on white is 3.3:1. Inside a
+     .panel they take the page's tokens, in both schemes. */
+  .panel .sigHint,.panel .co-what small{color:var(--muted)}
+  .panel .co-row{border-top-color:var(--line)}
+  .panel .btn.quiet{color:var(--muted);border-color:var(--line)}
+  .panel .btn.quiet:hover{background:var(--paper);color:var(--text)}
   .co-done{background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ok-dk);
            border-radius:9px;padding:10px 12px;font-size:14px}
 
@@ -371,9 +396,9 @@
   .keep-link:hover{border-color:var(--cta);color:var(--cta)}
   #cancelAsk label,#declineAsk label{display:block;font-size:13.5px;color:var(--muted);margin:12px 0 4px}
   #cancelAsk input,#cancelAsk textarea,#declineAsk input,#declineAsk textarea{width:100%;box-sizing:border-box;padding:12px;border-radius:9px;
-        border:1px solid var(--muted);background:#fff;color:var(--text);font-family:inherit;font-size:16px;line-height:1.4}
+        border:1px solid var(--muted);background:var(--surface);color:var(--text);font-family:inherit;font-size:16px;line-height:1.4}
   #cancelAskBtn,#declineAskBtn{margin-top:14px}
-  .err{background:#FDECEC;color:#8C1114;border-radius:9px;padding:12px 15px;
+  .err{background:var(--err-bg);color:var(--err-fg);border-radius:9px;padding:12px 15px;
        font-size:14.5px;margin-top:12px;display:none}
 
   .foot{font-size:13px;color:var(--muted);text-align:center;margin-top:34px}
@@ -5032,6 +5057,7 @@ function build3D(runs,attempt){
     slideBtn.addEventListener('click',()=>{
       slideMode=!slideMode;
       slideBtn.style.background=slideMode?'var(--cta)':'transparent';
+      slideBtn.style.color=slideMode?'var(--on-cta)':'';
       slideBtn.setAttribute('aria-pressed', String(slideMode));
       // The button beside this already read tr('slideIn'); its hint was the
       // one line on the page still written in English only.
@@ -5103,6 +5129,7 @@ function build3D(runs,attempt){
     slideBtn.addEventListener('click',()=>{
       slideMode=!slideMode;
       slideBtn.style.background=slideMode?'var(--cta)':'transparent';
+      slideBtn.style.color=slideMode?'var(--on-cta)':'';
       slideBtn.setAttribute('aria-pressed', String(slideMode));
       if(slideMode) hintEl.textContent=tr('slideHint'); else hintEl.textContent=tr('earthHint');
       tell('SLIDE',{on:slideMode});

@@ -261,7 +261,8 @@ test("CANARY: a white-on-orange chip planted in the real office and quote styles
   assert.equal(real.length, 2, "both pages found");
   const hits = scan(real.map((s) => ({ ...s, css: s.css + plant }))).findings
     .filter((f) => f.selector === ".zz-planted").map((f) => `${f.file}:${f.theme}`).sort();
-  assert.deepEqual(hits, ["dashboard.html:dark", "dashboard.html:light", "quote.html:light"]);
+  // quote.html has a dark scheme since 22 Dec (plan item P2), so it is caught there too.
+  assert.deepEqual(hits, ["dashboard.html:dark", "dashboard.html:light", "quote.html:dark", "quote.html:light"]);
 });
 
 test("CANARY: white on the brand orange is caught, and the fixed pairs pass", () => {
