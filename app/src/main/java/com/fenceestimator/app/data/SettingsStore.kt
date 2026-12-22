@@ -224,6 +224,12 @@ data class BusinessProfile(
     /** Feet from the job's map point that still count as "at the job". Null: 500. */
     val clockLocationRadiusFt: Int? = null,
     /**
+     * The company's workmanship warranty in years, set in the office
+     * ([WarrantyPeriod]). Null: not set, the contract says one year. Pulled
+     * and never pushed: no screen on the phone sets it.
+     */
+    val warrantyYears: Int? = null,
+    /**
      * The terms printed on the contract the customer signs.
      *
      * Editable per company on purpose. Every fencing business has its own
@@ -795,6 +801,7 @@ class SettingsStore(private val context: Context) {
             profile.crewShowWalkthrough.let { if (it == null) prefs.remove(Keys.CREW_SHOW_WALKTHROUGH) else prefs[Keys.CREW_SHOW_WALKTHROUGH] = it }
             profile.clockLocationEnabled.let { if (it == null) prefs.remove(Keys.CLOCK_LOCATION) else prefs[Keys.CLOCK_LOCATION] = it }
             profile.clockLocationRadiusFt.let { if (it == null) prefs.remove(Keys.CLOCK_LOCATION_RADIUS) else prefs[Keys.CLOCK_LOCATION_RADIUS] = it }
+            profile.warrantyYears.let { if (it == null) prefs.remove(Keys.WARRANTY_YEARS) else prefs[Keys.WARRANTY_YEARS] = it }
             prefs[Keys.SQUARE_TOKEN] = profile.squareAccessToken
             prefs[Keys.SQUARE_LOCATION] = profile.squareLocationId
             if (!fromCloud) {
@@ -844,6 +851,7 @@ class SettingsStore(private val context: Context) {
         val CREW_SHOW_WALKTHROUGH = booleanPreferencesKey("crew_show_walkthrough")
         val CLOCK_LOCATION = booleanPreferencesKey("clock_location_enabled")
         val CLOCK_LOCATION_RADIUS = intPreferencesKey("clock_location_radius_ft")
+        val WARRANTY_YEARS = intPreferencesKey("quote_warranty_years")
         val SQUARE_TOKEN = stringPreferencesKey("square_token")
         val SQUARE_LOCATION = stringPreferencesKey("square_location")
         val AUTO_LOCK_MINUTES = intPreferencesKey("auto_lock_minutes")
@@ -952,6 +960,7 @@ class SettingsStore(private val context: Context) {
             crewShowWalkthrough = prefs[Keys.CREW_SHOW_WALKTHROUGH],
             clockLocationEnabled = prefs[Keys.CLOCK_LOCATION],
             clockLocationRadiusFt = prefs[Keys.CLOCK_LOCATION_RADIUS],
+            warrantyYears = prefs[Keys.WARRANTY_YEARS],
             squareAccessToken = prefs[Keys.SQUARE_TOKEN].orEmpty(),
             squareLocationId = prefs[Keys.SQUARE_LOCATION].orEmpty(),
             autoLockMinutes = prefs[Keys.AUTO_LOCK_MINUTES] ?: 0,

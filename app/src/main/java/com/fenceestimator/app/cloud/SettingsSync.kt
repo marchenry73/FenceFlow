@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -103,7 +104,13 @@ data class CloudSettings(
     @SerialName("prices_reviewed") val pricesReviewed: Boolean? = null,
     // Location clock-in. Null until somebody chooses (off, 500 ft).
     @SerialName("clock_location_enabled") val clockLocationEnabled: Boolean? = null,
-    @SerialName("clock_location_radius_ft") val clockLocationRadiusFt: Int? = null
+    @SerialName("clock_location_radius_ft") val clockLocationRadiusFt: Int? = null,
+    // The office's "Workmanship warranty (years)" (data/WarrantyPeriod.kt), for
+    // the contract. Raw JSON, read by WarrantyPeriod.yearsOf: a 2.5 or a text
+    // typed in the office must not fail the whole settings read. Pulled and
+    // NEVER pushed (absent from toCloud), like gate_rate: nothing on the phone
+    // sets it, so all a push could send is a phone's stale copy.
+    @SerialName("quote_warranty_years") val warrantyYears: JsonElement? = null
 )
 
 /**
@@ -362,8 +369,9 @@ internal fun settingsFormOver(form: BusinessProfile, opened: BusinessProfile, st
     val before = companySnapshot(opened)
     val now = companySnapshot(stored)
     return form.with(JsonObject(typed.mapValues { (key, value) -> if (before[key] == value) now[key] ?: value else value }))
-        // No screen here sets the company's gate rate.
+        // No screen here sets the company's gate rate or warranty years.
         .copy(defaultGateRatePerFt = stored.defaultGateRatePerFt)
+        .copy(warrantyYears = stored.warrantyYears)
         .copy(
             // Absent from the form's copy until chosen, so one chosen elsewhere
             // while the form was open has to be taken from [stored] by hand.
@@ -502,6 +510,10 @@ internal fun BusinessProfile.mergedWith(cloud: CloudSettings) = copy(
     crewShowWalkthrough = cloud.crewShowWalkthrough ?: crewShowWalkthrough,
     clockLocationEnabled = cloud.clockLocationEnabled ?: clockLocationEnabled,
     clockLocationRadiusFt = cloud.clockLocationRadiusFt ?: clockLocationRadiusFt,
+    // Absent keeps this phone's copy. Present but not a year count (an emptied
+    // box is stored as 0) is the company saying "not set": null, one year.
+    warrantyYears = if (cloud.warrantyYears == null) warrantyYears
+        else com.fenceestimator.app.data.WarrantyPeriod.yearsOf(cloud.warrantyYears),
     // One-way on purpose: once anyone at the company has reviewed the
     // prices, a phone that has not synced lately must not un-review them.
     // Absence was already harmless here -- `||` with false changes nothing --

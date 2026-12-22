@@ -36,7 +36,7 @@ import java.util.Locale
  * document has to be in the COMPANY'S chosen language regardless of what the
  * phone rendering it is set to.
  */
-private class PdfLabels(language: AppLanguage) {
+private class PdfLabels(private val language: AppLanguage) {
 
     private val es = language == AppLanguage.SPANISH
     private val fr = language == AppLanguage.FRENCH
@@ -115,7 +115,8 @@ private class PdfLabels(language: AppLanguage) {
     )
     val jobReference = pick("JOB REFERENCE", "REFERENCIA DEL TRABAJO", "RÉFÉRENCE DU CHANTIER")
     val minimumCharge = pick("Minimum job charge", "Cargo mínimo del trabajo", "Forfait minimum de chantier")
-    val warrantyPeriod = pick("one year", "un año", "un an")
+    /** The contract's {WARRANTY_PERIOD}, from [com.fenceestimator.app.data.WarrantyPeriod.yearsFor]. */
+    fun warrantyPeriod(years: Int) = com.fenceestimator.app.data.WarrantyPeriod.words(years, language)
     val haulAway = pick(
         "Haul away",
         "Retiro de escombros",
@@ -706,7 +707,8 @@ object PdfExporter {
                 .replace("{ADDRESS}", job.address.ifBlank { "the address above" })
                 .replace("{TOTAL}", currency.format(billable))
                 .replace("{DEPOSIT}", currency.format(depositAsked))
-                .replace("{WARRANTY_PERIOD}", labels.warrantyPeriod)
+                .replace("{WARRANTY_PERIOD}", labels.warrantyPeriod(
+                    com.fenceestimator.app.data.WarrantyPeriod.yearsFor(business.warrantyYears, job.signedAt)))
 
             val maxWidth = rightX - MARGIN
             filled.trim().lines().forEach { rawLine ->
