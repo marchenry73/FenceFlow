@@ -5033,6 +5033,21 @@
         <div id="jhReady" class="jh-verdict" role="status"></div>
         <div id="jhNext" class="jh-meta"></div>
       </div>
+      <!-- Why the crew stopped this job, as the phone wrote it
+           (js/lib/crew-hold.mjs). Shown only while a reason is written; the
+           letter goes through the compose window, and "customer told" is
+           stamped only on a confirmed send or by the button. -->
+      <div id="jhCrewHold" role="status" style="display:none;margin:10px 0 4px;padding:10px 12px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg)">
+        <div id="jhCrewHoldHead" style="font-weight:700;overflow-wrap:anywhere"></div>
+        <div id="jhCrewHoldBody" style="overflow-wrap:anywhere;white-space:pre-line;margin-top:4px"></div>
+        <div id="jhCrewHoldTold" style="margin-top:6px;overflow-wrap:anywhere"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn btn-sm" id="jhCrewHoldEmail" type="button" style="display:none;min-height:44px" data-t="crewHoldEmailBtn">Email the customer</button>
+          <button class="btn btn-sm btn-grey" id="jhCrewHoldCopy" type="button" style="min-height:44px" data-t="crewHoldCopyBtn">Copy the message</button>
+          <button class="btn btn-sm btn-grey" id="jhCrewHoldMark" type="button" style="display:none;min-height:44px" data-t="crewHoldMarkBtn">I told the customer</button>
+        </div>
+        <div class="msg" id="jhCrewHoldMsg" style="margin-top:6px"></div>
+      </div>
       <div class="jh-label" data-t="jobHdrPathLabel">Job progress</div>
       <div id="jhPath" class="jh-path"></div>
       <div class="jh-label" data-t="jobHdrChecksLabel">Site checks</div>
@@ -6304,6 +6319,7 @@ import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
+import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold } from './js/lib/crew-hold.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
@@ -24101,6 +24117,105 @@ function paintJobHeaderMoney(j, meta){
   }
 }
 
+/* Why the crew stopped this job (js/lib/crew-hold.mjs). Its own read, as the
+   quote lock's: the columns are not in the jobs list, and a failed read leaves
+   the strip hidden. crewHoldOn is what was last painted, for the buttons; the
+   letter is built once painted, so Copy writes the clipboard inside the click
+   (Safari refuses a write that comes after a trip to the server). */
+let crewHoldOn = null;
+async function paintCrewHold(j, keepMsg){
+  const box = $('jhCrewHold');
+  if (!box) return;
+  // Hidden while this job's own answer is on its way, so the job opened
+  // before never lends this one its strip.
+  if (!keepMsg) { box.style.display = 'none'; crewHoldOn = null; $('jhCrewHoldMsg').className = 'msg'; $('jhCrewHoldMsg').textContent = ''; }
+  let row = null;
+  try { row = await readCrewHold(db, j.id); } catch (e) { row = null; }
+  if (openJob !== j) return;
+  const hold = row ? crewHoldShown(row) : null;
+  const on = hold ? { jobId: j.id, hold, letter: null } : null;
+  crewHoldOn = on;
+  box.style.display = hold ? '' : 'none';
+  if (!hold) return;
+  const day = t => t.toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
+  $('jhCrewHoldHead').textContent = hold.since ? tr('crewHoldHeadOn', day(hold.since)) : tr('crewHoldHead');
+  $('jhCrewHoldBody').textContent = [tr('crewHoldWhat', hold.reason),
+    hold.mustClear ? tr('crewHoldMustClear', hold.mustClear) : ''].filter(Boolean).join('\n');
+  $('jhCrewHoldTold').textContent = hold.toldAt ? tr('crewHoldToldOn', day(hold.toldAt)) : tr('crewHoldNotTold');
+  $('jhCrewHoldTold').style.fontWeight = hold.toldAt ? '' : '700';
+  $('jhCrewHoldEmail').style.display = canUseMail ? '' : 'none';
+  const mark = $('jhCrewHoldMark');
+  mark.style.display = !hold.toldAt && mayMarkCrewHoldTold(hasPerm) ? '' : 'none';
+  mark.disabled = false;
+  try { on.letter = await crewHoldLetterFor(j, hold); } catch (e) { on.letter = null; }
+}
+async function crewHoldLetterFor(j, hold){
+  const facts = await quoteSendCompanyFacts();
+  return crewHoldLetter({
+    customerName: j.customer_name || '', address: j.address || '',
+    heldOn: hold.since ? hold.since.toLocaleDateString(dateLocale(), { dateStyle: 'long' }) : '',
+    reason: hold.reason, mustClear: hold.mustClear,
+    companyName: facts.companyName, companyPhone: facts.companyPhone,
+  }, LANG);
+}
+/** The open job's hold, if the strip on screen is this job's. */
+const crewHoldOfOpenJob = () => crewHoldOn && openJob && crewHoldOn.jobId === openJob.id ? crewHoldOn : null;
+async function copyCrewHoldLetter(){
+  const on = crewHoldOfOpenJob(), j = openJob;
+  if (!on) return;
+  const letter = on.letter || await crewHoldLetterFor(j, on.hold).catch(() => null);
+  if (openJob !== j) return;
+  try {
+    if (!letter || !navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+    await navigator.clipboard.writeText(letter.text);
+    msg('jhCrewHoldMsg', tr('crewHoldCopied'), 'ok');
+  } catch (e) {
+    msg('jhCrewHoldMsg', tr('crewHoldCopyFailed'), 'err');
+  }
+}
+async function emailCrewHold(){
+  const on = crewHoldOfOpenJob(), j = openJob;
+  if (!canUseMail || !on) return;
+  const to = jobMailTo(j);
+  if (!to.length) return msg('jhCrewHoldMsg', tr($('j_email').value.trim() ? 'jobMailBadEmail' : 'jobMailNoEmail'), 'err');
+  const letter = on.letter || await crewHoldLetterFor(j, on.hold).catch(() => null);
+  if (openJob !== j) return;
+  if (!letter) return msg('jhCrewHoldMsg', tr('errNetwork'), 'err');
+  // The id and not the job object: the compose window can sit open while
+  // another job is opened, and the stamp belongs to the job written about.
+  openCompose({ to: to.join(', '), subject: letter.subject, body: letter.text,
+    jobSyncId: j.sync_id || null, crewHoldToldFor: j.id });
+}
+/* Reached from composeSent() alone: a send that failed, was refused or is
+   unconfirmed never marks the customer as told. */
+async function markCrewHoldToldAfterEmail(jobId){
+  const got = await markCrewHoldTold(db, jobId, new Date().toISOString());
+  const here = openJob && openJob.id === jobId;
+  if (got !== true) {
+    const why = got && got.error ? tr('crewHoldStampFailed', plainError(got.error) || tr('errNetwork')) : tr('crewHoldStampNone');
+    return msg(here ? 'jhCrewHoldMsg' : 'jobsMsg', why, 'err');
+  }
+  if (here) { await paintCrewHold(openJob, true); if (openJob && openJob.id === jobId) msg('jhCrewHoldMsg', tr('crewHoldMarked'), 'ok'); }
+}
+/* After a call or a text: the office says so itself. */
+async function markCrewHoldToldByHand(){
+  const on = crewHoldOfOpenJob(), j = openJob;
+  if (!on || !mayMarkCrewHoldTold(hasPerm)) return;
+  if (!confirm(tr('crewHoldMarkAsk'))) return;
+  const btn = $('jhCrewHoldMark');
+  btn.disabled = true;
+  const got = await markCrewHoldTold(db, j.id, new Date().toISOString());
+  if (openJob !== j) return;
+  if (got !== true) {
+    btn.disabled = false;
+    return msg('jhCrewHoldMsg', got && got.error ? tr('crewHoldMarkFailed', plainError(got.error) || tr('errNetwork')) : tr('crewHoldMarkNone'), 'err');
+  }
+  // Read back what is stored, so the strip says what is true now.
+  await paintCrewHold(j, true);
+  if (openJob !== j) return;
+  msg('jhCrewHoldMsg', tr('crewHoldMarked'), 'ok');
+}
+
 function renderQuoteBlock(){
   const j = openJob;
   if (!j || !$('q_link')) return;
@@ -27572,6 +27687,8 @@ async function showJob(id){
   loadJobFieldChanges(openJob);
   if(!openJob) return;
   renderJobHeader();
+  // Its own read, once per opening (never in a language repaint).
+  paintCrewHold(openJob);
   // The runs panel's message belongs to the job it was written under. Cleared
   // so the last job's note (a save, a 3D measurement) is not shown under this
   // one, then the 3D studio's measurement for THIS job is put back if any.
@@ -36793,6 +36910,9 @@ async function openCompose(opts){
     // a failed, refused or unconfirmed send must not tell the office that the
     // customer has been written to.
     reapprovalTellFor: o.reapprovalTellFor || null,
+    // Set only by emailCrewHold(): the job whose "customer told" this send
+    // stamps IF it goes out. Read in composeSent() and nowhere else.
+    crewHoldToldFor: o.crewHoldToldFor || null,
     // Set only by writeSupplierOrder(): the jobs to offer to mark as ordered
     // IF it goes out. Read in composeSent() and nowhere else.
     supplierOrderFor: o.supplierOrderFor || null,
@@ -37520,6 +37640,7 @@ function composeSent(c, body){
   // withdrawn: the record is written here, where the send is confirmed, and
   // nowhere else.
   if (c.reapprovalTellFor) markReapprovalToldAfterEmail(c.reapprovalTellFor, c.sentTo, body.message_id);
+  if (c.crewHoldToldFor) markCrewHoldToldAfterEmail(c.crewHoldToldFor);
   if (c.supplierOrderFor) offerMarkOrdered(c.supplierOrderFor);
   if (mailTabOpen()) {
     msg('mailMsg', tr('mailSentOk'), 'ok');
@@ -39463,6 +39584,9 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
    beside the one the banner already has, so both live in one place. */
 $('q_reapproval_tell').addEventListener('click', offerReapprovalEmail);
 $('q_phone_unlock').addEventListener('click', clearQuotePhoneLock);
+$('jhCrewHoldCopy').addEventListener('click', copyCrewHoldLetter);
+$('jhCrewHoldEmail').addEventListener('click', emailCrewHold);
+$('jhCrewHoldMark').addEventListener('click', markCrewHoldToldByHand);
 
 $('q_reapproval_resend').addEventListener('click', async ()=>{
   if(!openJob) return;
