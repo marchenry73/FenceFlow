@@ -2077,10 +2077,11 @@ private fun CompanyLogoRow(
         }
     }
 
-    // ANYTHING that comes out of the crop dialog is a PNG this app encoded, so
-    // the type is known rather than taken from whatever the picker said the
-    // file was. A heic, a gif or a bmp can be picked and still arrive here as
-    // a logo, which is the whole reason the dialog is not optional.
+    // ANYTHING that comes out of the crop dialog is a PNG (or, for a solid
+    // image too big as PNG, a JPEG) this app encoded, so the type is known
+    // rather than taken from whatever the picker said the file was. A heic, a
+    // gif or a bmp can be picked and still arrive here as a logo, which is the
+    // whole reason the dialog is not optional.
     cropping?.let { bmp ->
         LogoCropDialog(
             source = bmp,

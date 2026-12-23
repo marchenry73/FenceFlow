@@ -837,12 +837,28 @@ test("what is drawn and what is saved are the same rectangle", () => {
   // feature rather than a fault. The rectangle is what matters: the preview
   // draws from rect and the encoder is handed the same r, so what she sees in
   // the frame is what gets saved.
-  assert.match(kt, /encodePng\(bmp, r[,)]/,
+  // (encodePng became encodeLogo on 23 Dec: a photographed logo over 2 MB as
+  // PNG now steps down in size, or to JPEG when solid, instead of being
+  // refused. Same call, same arguments.)
+  assert.match(kt, /encodeLogo\(bmp, r[,)]/,
     "the encode no longer uses the rectangle on screen");
   // And the adjustments reach it, or the preview would show a brightened logo
   // and the upload would be the untouched one.
-  assert.match(kt, /encodePng\(bmp, r, br, co\)/,
+  assert.match(kt, /encodeLogo\(bmp, r, br, co\)/,
     "the brightness and contrast on screen are not what gets encoded");
+});
+
+test("a logo too big as PNG is made to fit, and JPEG only ever for a solid image", () => {
+  const kt = stripComments(read(KT_CROP_UI));
+  assert.match(kt, /LogoCrop\.firstThatFits\(steps, com\.fenceestimator\.app\.cloud\.CompanyLogo\.MAX_BYTES\)/,
+    "the encode no longer tries to fit under the bucket's limit");
+  assert.match(kt, /opaque = isOpaque\(cropped\)/,
+    "JPEG could be chosen for a logo with transparency (a solid box behind it on every quote)");
+  assert.match(kt, /if \(encoded != null\) onUse\(encoded\.first, encoded\.second\)/,
+    "the dialog no longer hands over the type the bytes were encoded as");
+  const crop = stripComments(read(KT_CROP));
+  const fn = crop.slice(crop.indexOf("fun encodings("), crop.indexOf("fun firstThatFits("));
+  assert.match(fn, /if \(opaque\)/, "JPEG steps are no longer kept for solid images only");
 });
 
 test("the crop arithmetic clamps LAST, which is the only order that holds", () => {

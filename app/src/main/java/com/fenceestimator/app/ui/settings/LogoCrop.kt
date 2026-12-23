@@ -152,6 +152,72 @@ object LogoCrop {
             (height * scale).toInt().coerceAtLeast(1)
     }
 
+    // ------------------------------------------------- fitting under the limit
+
+    /** One way of saving the logo: the long side it is scaled to, and the format. */
+    data class Encoding(val longSide: Int, val jpeg: Boolean) {
+        val mimeType: String get() = if (jpeg) "image/jpeg" else "image/png"
+    }
+
+    /** The long sides tried, largest first, after the 1024 the office also uses. */
+    private val SMALLER_SIDES = listOf(768, 512, 384, 256)
+
+    /**
+     * The ways to try saving a logo, best first, so the first one under the
+     * bucket's 2 MB is the one uploaded.
+     *
+     * WHY A LADDER AND NOT A REFUSAL. The crop dialog always hands over a PNG
+     * of at most 1024 pixels, and a PNG of a PHOTOGRAPHED logo (a sign, a van
+     * door) at that size can be 3 MB: grain does not compress. The phone used
+     * to answer "That image is over 2 MB. Save it smaller" about a file it had
+     * made itself, which the owner has no way to do. The office shrinks
+     * instead; this is the phone doing the same.
+     *
+     * PNG STAYS FIRST, and stays the only format when the image has any
+     * transparency: JPEG has no alpha, and a knocked-out logo saved as JPEG
+     * gets a solid box behind it on every quote. An opaque image goes to JPEG
+     * at full size before it is made smaller, the office's own choice
+     * (dashboard.html shrinkLogo: JPEG when solid, PNG when transparent).
+     *
+     * Never enlarged: every side is capped at [sourceLongSide] and a step that
+     * would come out the same size as one before it is dropped.
+     */
+    fun encodings(sourceLongSide: Int, opaque: Boolean, maxLongSide: Int = 1024): List<Encoding> {
+        val cap = sourceLongSide.coerceAtLeast(1)
+        val sides = (listOf(maxLongSide) + SMALLER_SIDES.filter { it < maxLongSide })
+            .map { minOf(it, cap) }
+            .distinct()
+        val out = mutableListOf(Encoding(sides.first(), jpeg = false))
+        if (opaque) {
+            sides.forEach { out += Encoding(it, jpeg = true) }
+        } else {
+            sides.drop(1).forEach { out += Encoding(it, jpeg = false) }
+        }
+        return out
+    }
+
+    /**
+     * Tries [steps] in order and keeps the first whose bytes are at most
+     * [maxBytes]. A step whose [encode] fails (null or empty) is skipped.
+     *
+     * When nothing fits, the SMALLEST result is answered, so the upload's own
+     * check can still say "too big" rather than the dialog closing with no
+     * word. Null only when every step failed to encode at all.
+     */
+    fun firstThatFits(
+        steps: List<Encoding>,
+        maxBytes: Int,
+        encode: (Encoding) -> ByteArray?,
+    ): Pair<Encoding, ByteArray>? {
+        var smallest: Pair<Encoding, ByteArray>? = null
+        for (step in steps) {
+            val bytes = encode(step)?.takeIf { it.isNotEmpty() } ?: continue
+            if (bytes.size <= maxBytes) return step to bytes
+            if (smallest == null || bytes.size < smallest.second.size) smallest = step to bytes
+        }
+        return smallest
+    }
+
     /**
      * The image's size after [quarterTurns] quarter-turns clockwise.
      *

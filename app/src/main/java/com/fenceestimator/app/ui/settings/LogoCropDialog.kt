@@ -245,9 +245,9 @@ fun LogoCropDialog(
                     val br = brightness
                     val co = contrast
                     scope.launch {
-                        val bytes = withContext(Dispatchers.Default) { encodePng(bmp, r, br, co) }
+                        val encoded = withContext(Dispatchers.Default) { encodeLogo(bmp, r, br, co) }
                         busy = false
-                        if (bytes != null) onUse(bytes, "image/png") else onCancel()
+                        if (encoded != null) onUse(encoded.first, encoded.second) else onCancel()
                     }
                 }
             ) { Text(stringResource(R.string.set_logo_use)) }
@@ -293,14 +293,6 @@ private fun rotated(source: Bitmap, quarterTurns: Int): Bitmap {
 }
 
 /**
- * The chosen rectangle, scaled down if it is big, as PNG bytes.
- *
- * PNG, not JPEG: a logo is flat colour and hard edges, which is exactly what
- * JPEG is worst at -- and a logo with transparency would be given a black
- * background by JPEG, which is how a white wordmark ends up unreadable on a
- * quote. The size cost is paid once, by one file per company.
- */
-/**
  * Every white-enough pixel turned transparent.
  *
  * One pass, on a bitmap already capped at MAX_WORKING_SIDE, off the main
@@ -323,18 +315,62 @@ private fun whiteKnockedOut(source: Bitmap): Bitmap = runCatching {
     Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
 }.getOrDefault(source)
 
-private fun encodePng(
+/**
+ * The chosen rectangle as the bytes to upload and their type.
+ *
+ * PNG first: a logo is flat colour and hard edges, which is exactly what JPEG
+ * is worst at -- and a logo with transparency would be given a black
+ * background by JPEG, which is how a white wordmark ends up unreadable on a
+ * quote. So JPEG is only ever tried for an image with no transparency.
+ *
+ * When PNG at 1024 is over the bucket's 2 MB (a photographed logo can be),
+ * smaller or JPEG versions are tried in
+ * [LogoCrop.encodings]' order and the first that fits is used, so the phone
+ * never tells the owner to shrink a file it made itself.
+ */
+private fun encodeLogo(
     source: Bitmap,
     rect: LogoCrop.Rect,
     brightness: Float = 0f,
     contrast: Float = 0f,
-): ByteArray? = runCatching {
+): Pair<ByteArray, String>? = runCatching {
     val left = rect.left.coerceIn(0, source.width - 1)
     val top = rect.top.coerceIn(0, source.height - 1)
     val width = rect.width.coerceIn(1, source.width - left)
     val height = rect.height.coerceIn(1, source.height - top)
     val cropped = Bitmap.createBitmap(source, left, top, width, height)
-    val (outW, outH) = LogoCrop.outputSize(cropped.width, cropped.height, MAX_OUTPUT_SIDE)
+    val steps = LogoCrop.encodings(
+        sourceLongSide = maxOf(cropped.width, cropped.height),
+        opaque = isOpaque(cropped),
+        maxLongSide = MAX_OUTPUT_SIDE,
+    )
+    LogoCrop.firstThatFits(steps, com.fenceestimator.app.cloud.CompanyLogo.MAX_BYTES) { step ->
+        encodeOne(cropped, step, brightness, contrast)
+    }?.let { (step, bytes) -> bytes to step.mimeType }
+}.getOrNull()
+
+/**
+ * Whether no pixel has any transparency. Read a row at a time, so a 2048-pixel
+ * crop costs one row of ints, not sixteen megabytes. A bitmap with no alpha
+ * channel (every JPG) is opaque without looking.
+ */
+private fun isOpaque(bitmap: Bitmap): Boolean {
+    if (!bitmap.hasAlpha()) return true
+    val row = IntArray(bitmap.width)
+    for (y in 0 until bitmap.height) {
+        bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+        for (p in row) if ((p ushr 24) != 0xFF) return false
+    }
+    return true
+}
+
+private fun encodeOne(
+    cropped: Bitmap,
+    step: LogoCrop.Encoding,
+    brightness: Float,
+    contrast: Float,
+): ByteArray? = runCatching {
+    val (outW, outH) = LogoCrop.outputSize(cropped.width, cropped.height, step.longSide)
     val scaled =
         if (outW == cropped.width && outH == cropped.height) cropped
         else Bitmap.createScaledBitmap(cropped, outW, outH, true)
@@ -358,7 +394,9 @@ private fun encodePng(
             out
         }.getOrDefault(scaled)
     ByteArrayOutputStream().use { out ->
-        finished.compress(Bitmap.CompressFormat.PNG, 100, out)
+        // 90, the office's JPEG quality; PNG ignores the number.
+        if (step.jpeg) finished.compress(Bitmap.CompressFormat.JPEG, 90, out)
+        else finished.compress(Bitmap.CompressFormat.PNG, 100, out)
         out.toByteArray()
     }
 }.getOrNull()
