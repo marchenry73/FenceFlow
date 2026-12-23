@@ -1,0 +1,126 @@
+package com.fenceestimator.app.ui.jobs
+
+import com.fenceestimator.app.cloud.QuoteOptionsApi.OptionRow
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Plan item A4 piece 3: the phone shows which option of a quote a job is, and
+ * which one the customer chose, by quote-view's own rule (optionAgreed: approved,
+ * signed or waiting for a new yes, and not declined; another option first).
+ */
+class QuoteOptionsOnThePhoneTest {
+
+    private fun row(id: String, label: String? = null, created: String = "2026-12-0${id.last()}T10:00:00Z",
+                    approved: String? = null, signed: String? = null, reapproval: String? = null, status: String = "SENT") =
+        OptionRow(id, label, status, approved, signed, reapproval, created)
+
+    @Test
+    fun `no group, a failed read or a group of one shows nothing`() {
+        assertNull(QuoteOptions.view("a1", null))
+        assertNull(QuoteOptions.view("a1", emptyList()))
+        assertNull(QuoteOptions.view("a1", listOf(row("a1", "Good"))))
+        assertNull("the job itself not among the rows (not readable, or deleted meanwhile)",
+            QuoteOptions.view("a1", listOf(row("a2", "Better"), row("a3", "Best"))))
+        assertNull("the same row read twice is still a group of one",
+            QuoteOptions.view("a1", listOf(row("a1", "Good"), row("a1", "Good"))))
+    }
+
+    @Test
+    fun `none chosen names this option and the others in the order they were made`() {
+        val v = QuoteOptions.view("a2", listOf(row("a3", "Best"), row("a2", "Better"), row("a1", "Good")))
+        assertEquals(QuoteOptions.View.Offered("Better", listOf("Good", "Best")), v)
+        assertFalse(QuoteOptions.anyUnnamed(v!!))
+    }
+
+    @Test
+    fun `labels are cleaned as the office stores them, and blank is no name`() {
+        val long = "x".repeat(60)
+        val v = QuoteOptions.view("a1", listOf(row("a1", "  6 ft \n vinyl  "), row("a2", "   "), row("a3", long)))
+        assertEquals(QuoteOptions.View.Offered("6 ft vinyl", listOf(null, "x".repeat(40))), v)
+        assertTrue(QuoteOptions.anyUnnamed(v!!))
+        assertTrue(QuoteOptions.anyUnnamed(QuoteOptions.View.Offered(null, listOf("Good"))))
+    }
+
+    @Test
+    fun `another option approved, signed or waiting for a new yes is the chosen one`() {
+        val now = "2026-12-23T12:00:00Z"
+        for (other in listOf(row("a2", "Better", approved = now), row("a2", "Better", signed = now), row("a2", "Better", reapproval = now))) {
+            assertEquals(QuoteOptions.View.ChosenElsewhere("Good", "Better"),
+                QuoteOptions.view("a1", listOf(row("a1", "Good"), other, row("a3", "Best"))))
+        }
+        assertEquals("an unnamed chosen option is still said",
+            QuoteOptions.View.ChosenElsewhere("Good", null),
+            QuoteOptions.view("a1", listOf(row("a1", "Good"), row("a2", null, approved = now))))
+    }
+
+    @Test
+    fun `a declined approval is not a choice`() {
+        val v = QuoteOptions.view("a1", listOf(row("a1", "Good"), row("a2", "Better", approved = "2026-12-20T10:00:00Z", status = "DECLINED")))
+        assertEquals(QuoteOptions.View.Offered("Good", listOf("Better")), v)
+    }
+
+    @Test
+    fun `this option chosen says so and names the others`() {
+        val v = QuoteOptions.view("a1", listOf(row("a1", "Good", approved = "2026-12-22T09:00:00Z"), row("a2", "Better")))
+        assertEquals(QuoteOptions.View.ChosenHere("Good", listOf("Better")), v)
+    }
+
+    @Test
+    fun `two approvals (before r125) read as quote-view reads them, the other one wins`() {
+        val t = "2026-12-22T09:00:00Z"
+        val v = QuoteOptions.view("a1", listOf(row("a1", "Good", approved = t), row("a2", "Better", approved = t)))
+        assertEquals(QuoteOptions.View.ChosenElsewhere("Good", "Better"), v)
+    }
+
+    // --- The read never becomes a write, and the screen keeps its order. ---
+
+    private val root = listOf(File("src/main/java/com/fenceestimator/app"), File("app/src/main/java/com/fenceestimator/app"))
+        .first { it.isDirectory }
+    private val res = root.resolve("../../../../res").normalize()
+
+    @Test
+    fun `the two columns are never pushed or stored on the phone`() {
+        val api = File(root, "cloud/QuoteOptionsApi.kt").readText()
+        assertFalse("the phone only reads options", Regex("""\.(update|insert|upsert|delete)\(""").containsMatchIn(api))
+        val sync = File(root, "cloud/JobSync.kt").readText()
+        assertFalse("CloudJob has no option column, so no push sends one", "option_label" in sync || "option_group" in sync)
+        val entities = root.resolve("data").walkTopDown().filter { it.isFile && it.extension == "kt" }
+        assertTrue("no Room column (no migration)", entities.none { "option_label" in it.readText() || "optionGroup" in it.readText() })
+    }
+
+    @Test
+    fun `the card sits inside the send item, read only for money logins and never in the demo`() {
+        val screen = File(root, "ui/jobs/JobDetailScreen.kt").readText()
+        val item = screen.substring(screen.indexOf("item(key = SECTION_SEND_QUOTE)"), screen.indexOf("item(key = \"email-quote\")"))
+        assertTrue("above the one toggle", item.indexOf("QuoteOptionsCard(") in 1 until item.indexOf("SendQuoteToggle(open = sendOpen"))
+        val start = screen.indexOf("var quoteOptions by remember")
+        val read = screen.substring(start, screen.indexOf("val sectionOrder = remember(", start))
+        assertTrue(read.contains("!session.canSeeMoney || session.isGuestDemo) quoteOptions = null"))
+        assertTrue("a read that failed (null) leaves the card as it was",
+            read.contains("QuoteOptionsApi.group(session.companyId ?: \"\", currentJob.syncId)") &&
+                read.contains("?.let { quoteOptions = QuoteOptions.view(currentJob.syncId, it) }"))
+        val api = File(root, "cloud/QuoteOptionsApi.kt").readText()
+        assertTrue("no group is an empty list (shows nothing), not a failure",
+            "if (group.isNullOrBlank()) return@withContext emptyList()" in api)
+    }
+
+    @Test
+    fun `every line is in english, spanish and french with the same placeholders`() {
+        fun strings(dir: String) = Regex("""<string name="(qo_[a-z_]+)">([^<]*)</string>""")
+            .findAll(File(res, "$dir/strings_quote_options.xml").readText()).associate { it.groupValues[1] to it.groupValues[2] }
+        val en = strings("values")
+        assertEquals(8, en.size)
+        for (dir in listOf("values-es", "values-fr")) {
+            val other = strings(dir)
+            assertEquals(dir, en.keys, other.keys)
+            for ((k, v) in en) assertEquals("$dir $k", Regex("%1\\\$s").findAll(v).count(), Regex("%1\\\$s").findAll(other.getValue(k)).count())
+        }
+        val card = File(root, "ui/jobs/QuoteOptionsCard.kt").readText()
+        for (k in en.keys) assertTrue("$k is used", "R.string.$k" in card)
+    }
+}

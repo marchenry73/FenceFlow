@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Good / Better / Best sur le téléphone (plan item A4 piece 3, QuoteOptionsCard.kt). -->
+    <string name="qo_title">Une des options de ce devis</string>
+    <string name="qo_mine">Cette option : %1$s</string>
+    <string name="qo_others">Aussi proposées : %1$s</string>
+    <string name="qo_unnamed">pas encore de nom</string>
+    <string name="qo_chosen_here">Le client a choisi cette option.</string>
+    <string name="qo_chosen_elsewhere">Le client a choisi %1$s. Cette option ne peut plus être approuvée : planifiez et posez celle qui a été choisie.</string>
+    <string name="qo_chosen_elsewhere_unnamed">Le client a choisi une autre option de ce devis. Cette option ne peut plus être approuvée : planifiez et posez celle qui a été choisie.</string>
+    <string name="qo_name_hint">Les options se nomment sur la fiche du chantier, au bureau.</string>
+</resources>
