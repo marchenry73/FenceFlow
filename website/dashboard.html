@@ -5252,6 +5252,13 @@
           <option value="UNPAID" data-t="jobOptUnpaid">Unpaid</option><option value="DEPOSIT_PAID" data-t="jobOptDepositPaid">Part paid</option>
           <option value="PAID_IN_FULL" data-t="jobOptPaidFull">Paid in full</option></select></div>
       </div>
+      <!-- The tip the phone records (jobs.tip_amount): apart from the price and
+           from what is paid. Locked without RECORD_MONEY, as the status above:
+           hold_money_columns() would put it back and answer 200. -->
+      <div class="row3" style="margin-top:10px">
+        <div><label data-t="jobLabelTip" for="j_tip_amount">Tip ($), all of it to the crew</label><input id="j_tip_amount" type="number" min="0" step="0.01" inputmode="decimal"></div>
+      </div>
+      <p class="sub" id="j_tip_note" style="margin:4px 0 0" data-t="jobTipNote">Kept apart from the price and from what is paid; not counted as company revenue.</p>
       <!-- Money taken by hand. It adds a payment; nothing here types over the
            total. Card payments arrive by themselves. -->
       <button class="btn btn-sm btn-grey" id="payRecOpen" type="button" style="display:none;margin-top:10px" data-t="payRecHead">Record a payment</button>
@@ -6329,6 +6336,7 @@ import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clea
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
   CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith } from './js/lib/crew-hold.mjs';
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
+import { mayEditTip, tipBoxValue, tipPatchOf } from './js/lib/job-tip.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
@@ -10674,7 +10682,7 @@ const JOB_COLUMNS = [
   'gate_rate_per_ft','teardown_enabled','teardown_feet',
   'teardown_rate_per_ft','teardown_flat_fee','trash_haul_fee',
   'waste_percent','minimum_job_charge','minimum_labor_charge','contract_total','signed_contract_total',
-  'deposit_amount','amount_paid','refunded_amount','dispute_amount',
+  'deposit_amount','amount_paid','refunded_amount','tip_amount','dispute_amount',
   'dispute_opened_at','dispute_closed_at','dispute_reason',
   'payment_status','quote_token','quote_sent_at','quote_last_sent_at','quote_viewed_at',
   'quote_approved_at','quote_approved_name','quote_approved_without_phone_check','signed_at',
@@ -27916,6 +27924,14 @@ async function showJob(id){
       payEl.disabled = payStatusLocked;
       payEl.title = payStatusLocked ? tr('jobPayStatusNeedsPerm') : '';
     }
+    // The tip is the same kind of write (js/lib/job-tip.mjs).
+    const tipEl = $('j_tip_amount');
+    if (tipEl) {
+      const tipLocked = !mayEditTip({ canEdit: canEdit(), hasPerm });
+      tipEl.value = tipEl.filledWith = tipBoxValue(openJob.tip_amount);
+      tipEl.disabled = tipLocked;
+      tipEl.title = tipLocked ? tr('jobTipNeedsPerm') : '';
+    }
   }
   // The lead's login note follows the picker before Save, not after it.
   sel.onchange = renderJobCrewAccess;
@@ -28234,6 +28250,8 @@ function relabelJobLeadPicker(){
   [sel, $('j_scheduled_date')].forEach(el => { if (el && el.disabled) el.title = tr('jobAssignNeedsPerm'); });
   const payEl = $('j_payment_status');
   if (payEl && payEl.disabled) payEl.title = tr('jobPayStatusNeedsPerm');
+  const tipEl = $('j_tip_amount');
+  if (tipEl && tipEl.disabled) tipEl.title = tr('jobTipNeedsPerm');
 }
 
 /* ---------- money taken by hand ----------
@@ -28466,6 +28484,23 @@ async function saveJob(){
   // while returning 200 -- so sending it makes the office report a save the
   // database threw away.
   J_SEL.forEach(k=>{const el=$('j_'+k); if(el && !el.disabled && edited(el)) patch[k]=el.value;});
+  // The tip: locked, and so never sent, without RECORD_MONEY (as the status
+  // just above). A minus or a figure no tip could be is refused before
+  // anything is written (js/lib/job-tip.mjs). Unlike the boxes above, one
+  // showJob never filled is never sent: it is a money column, and an empty
+  // box nobody filled must not write 0 over the phone's tip.
+  {
+    const tipEl = $('j_tip_amount');
+    // A number box holding letters reads as '' -- which would save "no tip"
+    // over the real one. The browser says so with badInput.
+    if (tipEl && !tipEl.disabled && tipEl.validity?.badInput) return msg('jobMsg', tr('jobTipNotANumber'), 'err');
+    if (tipEl && !tipEl.disabled && tipEl.filledWith !== undefined
+        && String(tipEl.value ?? '').trim() !== String(tipEl.filledWith).trim()) {
+      const t = tipPatchOf(tipEl.value, tipEl.filledWith);
+      if (t.problem) return msg('jobMsg', tr(t.problem), 'err');
+      if (!t.skip) patch.tip_amount = t.value;
+    }
+  }
   // A locked control is not sent. showJob locks the date and the lead for
   // anyone without SCHEDULE_AND_ASSIGN (assignLocked), and
   // guard_job_assignment() refuses the WHOLE update (42501) when either one
@@ -28612,7 +28647,7 @@ async function saveJob(){
     const same = (k, a, b) => {
       if (k === 'opted_out_at') return !a === !b;   // a tick; the moment does not matter
       if (k === 'scheduled_date' || LOCATE_DAYS.includes(k)) return (a ? new Date(a).getTime() : 0) === (b ? new Date(b).getTime() : 0);
-      if (J_NUM.includes(k)) return Math.abs(num(a) - num(b)) < 0.0001;
+      if (J_NUM.includes(k) || k === 'tip_amount') return Math.abs(num(a) - num(b)) < 0.0001;
       return String(a ?? '') === String(b ?? '');
     };
     const BOX = { opted_out_at: 'j_opted_out', assigned_employee_sync_id: 'j_assigned_employee_id' };
@@ -38408,7 +38443,7 @@ function updateJobMailBtn(){
 // and their changes were dropped without a question. a678.
 function jobSheetValues(){
   return [...J_TEXT, ...J_NUM, ...J_SEL, 'scheduled_date', 'assigned_employee_id', 'locate_dig_after', 'locate_expires_at',
-    'locate_not_required', 'opted_out'].map(k => $('j_' + k)).filter(Boolean)
+    'locate_not_required', 'opted_out', 'tip_amount'].map(k => $('j_' + k)).filter(Boolean)
     .map(el => [el.type === 'checkbox' ? el.checked : el.value, el.filledWith]);
 }
 function jobSheetEdited(){

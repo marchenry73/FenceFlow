@@ -90,6 +90,8 @@ function harness({ src = SECTION, canUseMail = true, canEdit = true, rpc = null,
   for (const k of J_TEXT) add("j_" + k, el(k === "notes" ? "textarea" : "input"));
   for (const k of [...J_NUM, ...J_SEL, "scheduled_date", "assigned_employee_id", "locate_dig_after", "locate_expires_at"]) add("j_" + k, el("input"));
   for (const k of ["locate_not_required", "opted_out"]) add("j_" + k, Object.assign(el("input"), { type: "checkbox", checked: false }));
+  // The tip box (a732, 23 Dec 2026), which jobSheetValues counts as an edit.
+  add("j_tip_amount", el("input"));
   const calls = { rpc: [], compose: [], ask: [], tab: [], thread: [] };
   const ctx = {
     $: (id) => { const e = els.get(id); if (!e) throw new Error(`no element #${id}`); return e; },
