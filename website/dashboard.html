@@ -5440,6 +5440,13 @@
     </div>
 
     <!-- Ready to install, or blocked, and exactly what by. -->
+    <!-- The crew's checklists from the phone (js/lib/job-steps.mjs). Read
+         only: the ticks are the crew's record of what they did on site. -->
+    <div class="panel" id="panelJobSteps"><h2 data-t="jobSecSteps">Crew checklist</h2>
+      <p class="sub" style="margin-top:0" data-t="jobStepsBody">What the crew ticked on the phone: the walkthrough with the customer, the install and the final walkthrough.</p>
+      <div id="jobStepsRows"></div>
+    </div>
+
     <!-- The extras and the snags. Both existed only on the phone until
          22 October 2026, which is the whole reason neither had ever been
          used: the office could not see them. -->
@@ -6320,6 +6327,7 @@ import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold } from './js/lib/crew-hold.mjs';
+import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
@@ -27665,6 +27673,37 @@ async function setPunchResolved(syncId, done){
   await loadJobExtras(openJob.sync_id);
 }
 
+/* The crew's checklists (js/lib/job-steps.mjs). Its own read, once per
+   opening; the paint reads only what is in memory, so a language change
+   repaints it (repaintJobSheetForLang). Read only. */
+let jobSteps = { sid: null, rows: null, failed: false };
+const JOB_STEP_KIND_LABEL = { WALKTHROUGH:'jobStepsKindWalk', INSTALL:'jobStepsKindInstall', FINAL_WALKTHROUGH:'jobStepsKindFinal' };
+async function loadJobSteps(j){
+  const sid = j && j.sync_id;
+  jobSteps = { sid, rows: null, failed: false };
+  paintJobSteps();
+  let rows = null;
+  try { rows = sid ? await readJobSteps(db, sid) : []; } catch (e) { rows = null; }
+  // Another job opened meanwhile, or this one read again: not ours to paint.
+  if (!openJob || openJob.sync_id !== sid || jobSteps.sid !== sid || jobSteps.rows || jobSteps.failed) return;
+  jobSteps = { sid, rows: rows || [], failed: !rows };
+  paintJobSteps();
+}
+function paintJobSteps(){
+  const box = $('jobStepsRows');
+  if (!box || !openJob) return;
+  const said = (k) => { box.innerHTML = `<p class="sub">${esc(tr(k))}</p>`; };
+  if (jobSteps.sid !== openJob.sync_id || (!jobSteps.rows && !jobSteps.failed)) return said('jobStepsReading');
+  if (jobSteps.failed) return said('jobStepsUnread');
+  const groups = jobStepGroups(jobSteps.rows, LANG);
+  if (!groups.length) return said('jobStepsNone');
+  box.innerHTML = groups.map(g => `
+    <h3 style="margin:12px 0 4px;font-size:1rem">${esc(tr(JOB_STEP_KIND_LABEL[g.kind]))}<span class="sub"> · ${esc(tr('jobStepsCount', g.done, g.total))}</span></h3>
+    ${g.steps.map(s => `<div class="li-row"><span>${esc(s.text)}${s.withCustomer ? ' ' + stateChip('ready', tr('jobStepsWithCustomer')) : ''}</span><span>${
+      s.done ? stateChip('ready', s.at ? tr('jobStepsDoneOn', s.at.toLocaleDateString(dateLocale())) : tr('jobStepsDone'))
+        : stateChip('na', tr('jobStepsNotDone'))}</span></div>`).join('')}`).join('');
+}
+
 async function showJob(id){
   // A job the wizard has not finished belongs in the wizard, resumed at
   // whatever step it stopped on -- opening the full sheet instead would show
@@ -27689,6 +27728,7 @@ async function showJob(id){
   renderJobHeader();
   // Its own read, once per opening (never in a language repaint).
   paintCrewHold(openJob);
+  loadJobSteps(openJob);
   // The runs panel's message belongs to the job it was written under. Cleared
   // so the last job's note (a save, a 3D measurement) is not shown under this
   // one, then the 3D studio's measurement for THIS job is put back if any.
@@ -28092,7 +28132,7 @@ function repaintJobSheetForLang(){
     renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
     paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintCancelRequest, paintJobPhotos,
-    paintCancelLinks, paintJobFiles,
+    paintCancelLinks, paintJobFiles, paintJobSteps,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);
