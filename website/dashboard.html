@@ -16636,21 +16636,32 @@ function workingNowHtml(rows, now){
    company_settings, or a company that never set one, judges by 500 ft. */
 let clockPlaceRadiusFt = clockRadiusFt(null);
 let clockPlaceRadiusRead = false;
+let clockPlaceRadiusAsk = null;
 async function loadClockPlaceRadius(){
   if (clockPlaceRadiusRead) return;
-  clockPlaceRadiusRead = true;
-  const row = await companySettingsRow();
-  let stored = settingOr(row, 'clock_location_radius_ft', null);
-  // A login that may not read company_settings (no SEE_MONEY) got 500 ft here
-  // while the phone, which hears the radius through crew_settings(), judged
-  // the same punch by the company's own. Ask the door the phones use.
-  if (stored === null || stored === undefined) {
+  // One read at a time: a second renderTime() waits for the answer on its way
+  // instead of painting with the default.
+  if (!clockPlaceRadiusAsk) clockPlaceRadiusAsk = (async () => {
     try {
-      const crew = await db.rpc('crew_settings');
-      if (!crew.error && crew.data) stored = crew.data.clock_location_radius_ft ?? null;
-    } catch (e) { /* the default stands */ }
-  }
-  clockPlaceRadiusFt = clockRadiusFt(stored);
+      const row = await companySettingsRow();
+      let stored = settingOr(row, 'clock_location_radius_ft', null);
+      let answered = stored !== null && stored !== undefined;
+      // A login that may not read company_settings (no SEE_MONEY) got 500 ft here
+      // while the phone, which hears the radius through crew_settings(), judged
+      // the same punch by the company's own. Ask the door the phones use.
+      if (!answered) {
+        try {
+          const crew = await db.rpc('crew_settings');
+          if (!crew.error) { answered = true; if (crew.data) stored = crew.data.clock_location_radius_ft ?? null; }
+        } catch (e) { /* the default stands for this paint */ }
+      }
+      // "Read" only once a door answered. A lost request used to count, and the
+      // page then called punches inside the company's own radius "away", in
+      // red, until a reload (a735); now the next paint asks again.
+      if (answered) { clockPlaceRadiusFt = clockRadiusFt(stored); clockPlaceRadiusRead = true; }
+    } finally { clockPlaceRadiusAsk = null; }
+  })();
+  await clockPlaceRadiusAsk;
 }
 
 async function renderTime(){
