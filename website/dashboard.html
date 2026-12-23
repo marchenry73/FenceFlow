@@ -902,9 +902,15 @@
   .rf-act .attn .a .why{font-size:12.5px;font-weight:400}
   .rf-act .attn .a:not(.clear)::after{content:"\203A";grid-column:3;grid-row:1 / 3;align-self:center;color:var(--muted);font-size:19px}
   .rf-act .attn .a.clear{grid-template-columns:auto minmax(0,1fr)}
+  .rf-tips{border-top:1px solid var(--line);padding:8px 28px}
+  .rf-tips button{display:grid;grid-template-columns:minmax(0,1fr) 12px;column-gap:18px;align-items:center;width:100%;min-height:44px;
+    padding:8px 0;border:0;border-radius:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+  .rf-tips button:hover{background:var(--row-hover)}
+  .rf-tips b{font-size:15px}.rf-tips span{grid-column:1;font-size:13px;color:var(--muted)}
+  .rf-tips button::after{content:"\203A";grid-column:2;grid-row:1 / 3;color:var(--muted);font-size:19px}
   @media(max-width:900px){.rf-two{grid-template-columns:1fr}.rf-two>section+section{border-left:0;border-top:1px solid var(--line)}}
   @media(max-width:560px){
-    .rf-sheet .hero-band,.rf-two>section,.rf-act{padding-left:18px;padding-right:18px}
+    .rf-sheet .hero-band,.rf-two>section,.rf-act,.rf-tips{padding-left:18px;padding-right:18px}
     .rf-id{align-items:flex-start}.rf-id img{width:46px;height:46px}
     #tab-reports #repHero{grid-template-columns:1fr 1fr}
     #tab-reports #repHero .stat{padding:14px 18px}
@@ -3746,6 +3752,7 @@
           <section id="repStatementBox"><h3 data-t="rfStatement">Profit statement</h3><div id="repStatement"></div>
             <p class="sub" data-t="rfStatementNote" style="font-size:12px;color:var(--muted);margin:10px 0 0">Won jobs active in this period, at their full contract value, whether or not they have been paid yet.</p></section>
         </div>
+        <div class="rf-tips" id="repTips" hidden></div>
         <div class="rf-act"><h3 data-t="rfActions">Needs your attention</h3><div class="attn" id="repAttention"></div></div>
       </div>
 
@@ -6336,7 +6343,7 @@ import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clea
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
   CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith } from './js/lib/crew-hold.mjs';
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
-import { mayEditTip, tipBoxValue, tipPatchOf } from './js/lib/job-tip.mjs';
+import { mayEditTip, tipBoxValue, tipPatchOf, tipsOfPeriod, tipsLineHtml } from './js/lib/job-tip.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
@@ -21043,6 +21050,20 @@ async function renderReports(){
       statement: hasAdvancedReports() && heroMoney ? profitStatement(costingIn) : null,
       period: allTime ? tr('repAllTime') : day(repFrom) + ' – ' + day(repTo),
       compared: canCompare ? day(prevFrom) + ' – ' + day(prevTo) : '', prepared: day(new Date()) });
+  }
+  // Tips, the phone report's "Tips" row: the crew's money, so a line of its
+  // own, outside every total above (js/lib/job-tip.mjs).
+  {
+    const tips = heroMoney ? tipsOfPeriod(jobs, inPeriod) : { total: 0, rows: [] };
+    const html = tipsLineHtml(tips, { tr, esc, money });
+    $('repTips').innerHTML = html;
+    $('repTips').hidden = !html;
+    if (html) $('repTips').querySelector('button').addEventListener('click', () => showExplain({
+      title: tr('rfTipsXpTitle'), value: money(tips.total), how: tr('rfTipsXpHow'),
+      rowsTitle: tr('rfTipsXpRows'),
+      rows: tips.rows.map(r => ({ label: r.job.customer_name || tr('jobUntitled'), sub: r.job.address || '',
+        amount: money(r.amount) }))
+    }));
   }
 
   $('repHero').innerHTML=`

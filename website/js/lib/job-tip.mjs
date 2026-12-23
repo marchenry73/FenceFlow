@@ -32,6 +32,33 @@ export function tipBoxValue(stored) {
 export const TIP_MAX = 100000;
 
 /**
+ * The tips of a report's window, by the phone's rule (ReportsViewModel's
+ * jobDate and tipsToInstallers): a job belongs to the day it is booked for, or
+ * to the day it was made when it has none, and only a tip above 0 counts.
+ * inWindow(dateText) is the report's own period test. Biggest tip first.
+ * Kept apart from Collected, the contract value and the profit, as on the
+ * phone: the money is the crew's.
+ */
+export function tipsOfPeriod(jobs, inWindow) {
+  const rows = (jobs || [])
+    .filter(j => j && Number.isFinite(Number(j.tip_amount)) && Number(j.tip_amount) > 0
+      && inWindow(j.scheduled_date || j.created_at))
+    .map(j => ({ job: j, amount: Math.round(Number(j.tip_amount) * 100) / 100 }))
+    .sort((a, b) => b.amount - a.amount);
+  const total = Math.round(rows.reduce((s, r) => s + r.amount * 100, 0)) / 100;
+  return { total, rows };
+}
+
+/** The report's one line for them: '' when there is none to show. The button
+    opens the list of jobs (the page wires it). */
+export function tipsLineHtml(t, { tr, esc, money }) {
+  if (!t || !(t.total > 0) || !t.rows.length) return '';
+  const jobs = tr(t.rows.length === 1 ? 'rfJobsOne' : 'rfJobsMany', t.rows.length);
+  return `<button type="button"><b>${esc(tr('rfTipsHead', money(t.total)))}</b>`
+    + `<span>${esc(tr('rfTipsBody', jobs))}</span></button>`;
+}
+
+/**
  * What Save should do with the box: { skip: true } when it was not changed
  * from what it was filled with, { value } to write (an emptied box is 0, the
  * column's default and the phone's "no tip"), or { problem } naming the
