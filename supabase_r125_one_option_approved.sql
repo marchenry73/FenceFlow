@@ -88,12 +88,22 @@ revoke all on function public.one_option_approved() from public, anon, authentic
 -- Named to run after "00_hold_quote_gate", which puts quote_approved_at back
 -- for every caller that is not quote-view: WHEN reads the row as that trigger
 -- left it, so a client's own UPDATE never reaches the function.
+--
+-- Not for an option that was waiting for a new yes (old.reapproval_required_at
+-- set; OLD is the stored row, whatever an earlier trigger did to NEW). That
+-- option already counted as the chosen one, so its approval coming back adds
+-- no second choice: the customer's new yes, or reapp_restore_approval() when
+-- the drawing is put back. Refusing there (another option signed in person
+-- meanwhile) would fail the fence_runs write that restored the drawing, on
+-- every retry of that phone's sync. quote-view's own read still refuses the
+-- customer's new yes in that case.
 drop trigger if exists jobs_one_option_approved on public.jobs;
 create trigger jobs_one_option_approved
     before update on public.jobs
     for each row
     when (old.quote_approved_at is null
           and new.quote_approved_at is not null
+          and old.reapproval_required_at is null
           and new.option_group is not null)
     execute function public.one_option_approved();
 

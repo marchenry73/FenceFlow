@@ -218,3 +218,7 @@ $function$;
 
 -- Only the quote-view edge function (service role) may call it, as before.
 revoke all on function public.quote_phone_try(uuid) from public, anon, authenticated;
+
+-- The office page learns this file is in by calling quote_phone_unlock(null);
+-- a stale API schema cache would answer "no such function" and hide the button.
+notify pgrst, 'reload schema';

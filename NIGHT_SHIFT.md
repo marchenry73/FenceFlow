@@ -1,6 +1,59 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-22 (read this first; the product plan is two sections down)
+## Inventory 2026-12-23 (read this first; the product plan is three sections down)
+
+**State at the start** (88703597, branch night-shift-2026-12-23, tree clean, 00:00)
+- LIVE (= origin/main f688e2ec): website and functions from main; SQL r111 to r124 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1656 for the owner's company only, 1.1573 for every other company. The handoff file's newest section is still 21 Dec 4:35pm.
+- NOT live, on this branch only (11 commits, 3ca9cf0b..88703597, all of 22 Dec): r125, r126 (both NOT APPLIED), the `quote-view` changes for them, the office lock strip, P3, A8, A7, P2, S5, the 4-step wizard. Order when the owner says yes: r125 and r126 on a copy first (two-window try), then `quote-view`, then the website, then an app build (move `WarrantyPeriod.COMPANY_YEARS_SINCE` to the release moment first).
+- **Next free: test a729, SQL r127, phone database 65.**
+- The owner's history file has not changed since 12 Dec; the ideas file since 20 Dec. Both read in full again tonight by an independent reader against the code; what no older inventory holds is marked "new" below. All four items of the owner's 21 Dec order are built (see the 22 Dec inventory); every product-plan item is ticked except A4 piece 3.
+
+**Measured tonight**
+- Website, whole suite under the sandbox, started on the clean tree: 5865 tests, 5733 pass, 0 fail, 130 skipped, 2 todo (exit 0). dashboard.html and a728 were edited while it ran; on the final tree: 5871 tests, 5739 pass, 0 fail, 130 skipped, 2 todo. Page gates 28/28.
+- Android `./gradlew testDebugUnitTest --rerun`: BUILD SUCCESSFUL, no result file with a failure or error (no Kotlin was changed tonight).
+- Not run: Android lint (never finished on this PC), a browser, a phone or emulator, Deno's type check, any SQL (no Postgres here), any live service.
+
+**Review 23 Dec 00:00 of the two commits nobody had read (e10d19fe S5, 88703597 the 4-step wizard) and of r125 / r126 as SQL** (two independent readers; none of it is live). Fixed with tests (a728 +6 and five expectations moved to "saves only when a box was edited"; a723 model and pin):
+- [x] **Wizard, Schedule & send: a deposit corrected while a save was on its way was never saved.** `wizSaveScheduleFirst` noted each box as filled with what it held AFTER the save returned. Type 500, press Copy link, correct to 1500 before the save answers: the screen shows 1500, the box counts as saved, Finish and every other door send nothing, the customer's link asks for 500. Now what was SENT is noted (read before the wait).
+- [x] Finish and Back (or a Change) pressed together could mark the job set up with the wizard still open on Price: Finish checks it is still on the screen after its save; Back waits while Next is saving; a door whose save returns after the screen was left does nothing more.
+- [x] Copy link waited on the server before every copy (it wrote the step number even with nothing typed). Safari refuses a clipboard write that comes after a trip to the server, so on a Mac or iPad Safari every Copy would have said "couldn't copy". Now with nothing typed nothing is saved or waited for (stored 6 and 7 open the same screen). **Left:** with a box just typed, the first Copy on Safari still saves first and will probably say "couldn't copy" (the link stays selectable on screen; a second press copies). By the browsers' documented rule, NOT seen in Safari.
+- [x] Preview's blank tab is closed when the save throws; `wizMarkSent` no longer reads a closed wizard.
+- [x] r125: the trigger could refuse a drawing put-back (`reapp_restore_approval`, run inside a fence_runs write) on an option that was waiting for a new yes while another option was signed in person: that phone's run save would fail on every sync. WHEN now also needs `old.reapproval_required_at is null` (such an option already counted as chosen). r126: `notify pgrst, 'reload schema'` at the end.
+- Left, written only:
+  - **Before r126 is run (on the copy and live): compare the live `hold_quote_gate_columns()` with the file.** r126 re-states its body from `supabase_reapproval_on_drawing_change.sql`. Run `select md5(prosrc) from pg_proc where proname='hold_quote_gate_columns'`; `supabase/dev/fingerprint-prod.txt` records `f49690e7bc1debe636c9d1ca8deb49de`. If live differs from the repo text, r126 would undo that difference. Same reader: by the repo text, the clear-only branch puts a NON-null `quote_approved_at` back to old for a signed-in caller, so `reapp_restore_approval` (r93) run under a signed-in save may not restore the approval at all. Not confirmed; try a drawing put-back as a signed-in user on the copy.
+  - Preview on a clash: the blank tab has focus while the question waits in the office tab behind it. A "Saving…" line in the tab needs a browser to place.
+  - `wizPatchJob` itself still reads `wiz.job` after its wait (a12 pins its text): a wizard closed in that moment throws in the console, nothing wrong is written.
+  - S5 wording: `set_contract_terms_explain` puts "(a starting point, not legal advice)" after "your own", so it can be read as describing the company's own terms; `set_contract_terms_cancellation_note` shortens the clause to "what you already spent". Reword when the app is next touched (en/es/fr).
+
+**1. Broken, or a risk** (worst first)
+- [ ] The fault of the owner's item 1 is still LIVE until r125 is run: two options approved in the same second both land. Built, waits for the owner.
+- [ ] `map3d_start()` shared monthly stop, no per-caller limit; `supabase_r117_map3d_start_per_connection.sql` waits for the owner's yes.
+- [ ] `hold_quote_gate_columns` vs `reapp_restore_approval` (above): to be tried on a copy by day.
+- [ ] `quote_not_ready` / `price_below_agreed` answer after the phone gate. Low.
+- [ ] Glove mode's "Curve" probably cut at 360dp; needs the emulator.
+- Carried, owner's to decide: company mailbox open to managers, early charges before 14 Dec, passwords typed in old chats (still in the history file), `signedLater` clocks, the shortcut launch mode never seen on a device, A8's `COMPANY_YEARS_SINCE`.
+
+**2. Asked for, not finished** (checked against the code tonight, file:line in the log)
+- (new) **The office never sees why a crew stopped a job.** The phone syncs the held-up reason and what the customer must clear (`JobSync.kt`); `blocked_reason` / `customer_must_clear` are read nowhere in `website/` or the functions. Asked in August: the reason visible, and the office able to tell the customer. Columns are live, so this is website-only. **Next to build.**
+- (new) **The office cannot see the walkthrough ticks.** The phone syncs `job_steps`; the website never reads the table (only the "crew may see it" switch). Website-only.
+- (new) The phone's logo upload still refuses over 2 MB with no shrinking; the office shrinks and takes 20 MB (the ask was 20 MB with shrinking on both).
+- (new) Tips are on the phone only (field and report row); the office has neither.
+- Still open, re-checked tonight: "emails left today" on the phone; saved-card charge at finish (no screen sets `auto_charge_balance`); customer signature at the opening walkthrough; a "hidden" mark separate from the trash; "cancelled" as a real status; A4 piece 3 (phone shows the option label); Hours timesheet tables show no clock place; the next free day booked when the customer signs; a reminder to the customer before the install date; crew days off; customer photos on get-a-quote; Google sign-in; office expenses / commission / sold-by / inspection dates; lien help; "view as this company".
+- Found already done, tick when the ideas checklist is next edited: the $200 minimum default; quote page trust block and terms before signing; schedule by crew; app-icon shortcuts; options on one quote; the progress strip; location at clock in.
+
+**Patched rather than fixed / differs from the wish**
+- The old product name in eight English phone strings (`grace_notice_days`, `strings_chat.xml`, `strings_mail_send.xml` x4, `strings_hoa_customer.xml` x2). Small, strings only: do with the next app change.
+- No-logo companies: quote page hides the logo, the PDF draws nothing (the ask: fall back to the product's own).
+- (new) The staff console answers one hard-coded address (`supabase_r26_admin_is_one_address.sql`); the owner once asked for staff admin accounts. A security choice; written here as a known difference.
+- (new) A crew member quoting for a neighbour was built as an enquiry with no price (the office prices it).
+- (new, unsure) Choosing which report shows on Home: no setting found by name.
+- Carried: "branded PDF quotes" vs the .html download; staff sign-in left off the home page on purpose.
+
+**3. Reliability and tests**: unchanged. No SQL file can be run here (r125/r126 are read as text; a723/a724 test JS models); nobody has watched the app or the 22 Dec pages on a screen; `JobSync.sync` and EntitySync's fetches cannot run in a test; Android lint never finished here.
+
+**4. Polish**: old product name strings (above); S5's two rewordings; the offline strip under an open sheet; no `color-scheme` meta on the saved quote copy.
+
+## Inventory 2026-12-22 (older)
 
 **State at the start** (f688e2ec = origin/main, branch night-shift-2026-12-22, tree clean, 00:01)
 - LIVE: website and functions from main; SQL r111 to r124 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1656 (phone database 64) for the owner's company only, 1.1573 for every other company. The headers of r121 to r124 still say NOT APPLIED (tests pin those words); the handoff file is the truth: they were applied 21 Dec.

@@ -107,7 +107,7 @@ function world(jobs, { r125 = true, together = 0, writeFails = null } = {}) {
       const hit = rows.filter((r) => this.filters.every((f) => f(r)));
       if (approving) {
         if (writeFails) return { data: null, error: writeFails };
-        if (r125 && hit.some((r) => r.option_group && r.quote_approved_at == null && anotherOptionChosen(rows, r))) {
+        if (r125 && hit.some((r) => r.option_group && r.quote_approved_at == null && r.reapproval_required_at == null && anotherOptionChosen(rows, r))) {
           return { data: null, error: { code: "FF409", message: "option_chosen", details: "Another option of this quote is already approved." } };
         }
       }
@@ -268,7 +268,13 @@ test("'chosen' in r125 is quote-view's own optionAgreed and readOptions, column 
 
 test("the trigger fires only on the approval write of a job in a group, after the gate-column hold", () => {
   const trig = SQL_CODE.slice(SQL_CODE.indexOf("create trigger jobs_one_option_approved"));
-  assert.match(trig, /before update on public\.jobs\s+for each row\s+when \(old\.quote_approved_at is null\s+and new\.quote_approved_at is not null\s+and new\.option_group is not null\)/);
+  assert.match(trig, /before update on public\.jobs\s+for each row\s+when \(old\.quote_approved_at is null\s+and new\.quote_approved_at is not null\s+and old\.reapproval_required_at is null\s+and new\.option_group is not null\)/);
+  // Review of 23 Dec: an option that was waiting for a new yes already counted
+  // as the chosen one. Its approval coming back (the drawing put back, which
+  // runs inside a fence_runs write) is not a second choice and must not be
+  // refused: that refusal failed the phone's run save on every retry.
+  assert.match(read("supabase_r93_a_job_with_no_saved_scale_is_measured_too.sql"), /reapp_restore_approval/,
+    "the put-back that writes quote_approved_at from a trigger is still where r125 was read against");
   // BEFORE triggers run in name order; "00_hold_quote_gate" puts the column
   // back for every caller that is not quote-view, and WHEN reads the row after it.
   assert.ok("jobs_one_option_approved" > "00_hold_quote_gate");

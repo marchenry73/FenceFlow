@@ -29174,7 +29174,9 @@ function wizPaintFrame(){
 }
 
 async function wizBack(){
-  if(!wiz || wiz.step<=1) return;
+  // Not while Next / Finish is saving: Back landing first left the Price
+  // screen up over a job Finish then marked as set up.
+  if(!wiz || wiz.step<=1 || $('wizNext').disabled) return;
   // Going back is not throwing away: keep what was typed for the way forward.
   if(wiz.step===3) wizSyncRunFieldsFromDom();
   // The schedule half is saved (a refused save stays here and says why); the
@@ -29199,7 +29201,9 @@ async function wizNext(){
     else if(wiz.step===4) ok = !outOfRange(['wz_tax','wz_markup','wz_discount','wz_labor_ft','wz_waste','wz_gate_rate'], 'wizMsg')
       && await wizSavePricing();
     // Schedule and Send are one screen: its boxes are saved before Finish.
-    else if(wiz.step===7) ok = await wizSaveSchedule() && !!wiz && await wizFinish();
+    // Still on that screen after the save, or nothing is finished (a Back or
+    // a Change pressed first has moved on while this save was on its way).
+    else if(wiz.step===7) ok = await wizSaveSchedule() && !!wiz && wiz.step===7 && await wizFinish();
     if(!ok || !wiz) return;   // (closed while saving)
     if(wiz.revisit && wiz.step!==7){
       // Straight back to Send, unless the change moved the price: then through
@@ -30506,17 +30510,25 @@ async function wizSaveSchedule(){
     before Finish must carry the deposit typed above it, not the stored one.
     So every door out of the screen saves the schedule half first. What was
     saved is then noted as filled, so the next save sends only later edits.
-    False (and the reason on screen) when it was not saved. */
+    Noted is what was SENT, read before the save's wait: a deposit corrected
+    while the save was on its way is still an edit for the next door, where
+    noting the box as it stands afterwards left the new figure on screen and
+    the old one on the customer's link. False (and the reason on screen) when
+    it was not saved, or when the screen was left meanwhile.
+    With nothing typed there is nothing to save and nothing is waited for:
+    Safari refuses a copy to the clipboard that comes after a trip to the
+    server, so Copy link must reach the clipboard straight from the click
+    whenever it can (stored steps 6 and 7 open this same screen, so the step
+    number alone is not worth a write). */
 async function wizSaveScheduleFirst(){
   if(!wiz || wiz.step !== 7 || !$('wz_deposit')) return !!wiz;
   const started = wiz;
-  if(!(await wizSaveSchedule()) || wiz !== started) return false;
+  const sent = ['wz_sched_date','wz_sched_hours','wz_sched_crew','wz_deposit','wz_hoa_name','wz_hoa_email',
+    'wz_hoa_status','wz_permit_number','wz_permit_status'].map(id => [$(id), $(id)?.value]);
+  if(!sent.some(([el, v]) => el && (el.filledWith === undefined || v !== el.filledWith))) return true;
+  if(!(await wizSaveSchedule()) || wiz !== started || wiz.step !== 7) return false;
   wiz.shown = { ...wiz.job };
-  for(const id of ['wz_sched_date','wz_sched_hours','wz_sched_crew','wz_deposit','wz_hoa_name','wz_hoa_email',
-    'wz_hoa_status','wz_permit_number','wz_permit_status']){
-    const el = $(id);
-    if(el) el.filledWith = el.value;
-  }
+  sent.forEach(([el, v]) => { if(el) el.filledWith = v; });
   return true;
 }
 
@@ -30619,7 +30631,9 @@ function wizWireSend(){
        The label is restored from the key, not from the English word it
        used to hardcode: a Spanish user who pressed this once was left with
        an English button until the next language pass. */
+    const started = wiz;
     const copied = await copyLinkOrSay(quoteLinkFor(wiz.job), 'wizMsg');
+    if (wiz !== started) return;   // finished or closed while the copy ran
     const btn = $('wz_q_copy');
     if (btn && copied) {
       btn.textContent = tr('jobLinkCopiedBtn');
@@ -30638,7 +30652,10 @@ function wizWireSend(){
   // wait), then pointed at the quote once the deposit above is saved.
   $('wz_q_open').addEventListener('click', async ()=>{
     const tab = window.open('', '_blank');
-    if (!(await wizSaveScheduleFirst())) { tab?.close(); return; }
+    // A save that throws closes the blank tab too, as a refused one does.
+    let saved = false;
+    try { saved = await wizSaveScheduleFirst(); } finally { if (!saved) tab?.close(); }
+    if (!saved) return;
     if (tab) tab.location.href = quoteLinkFor(wiz.job); else window.open(quoteLinkFor(wiz.job), '_blank');
   });
   // Mark sent draws the screen again: from the saved row, so nothing typed is lost.
@@ -30666,12 +30683,17 @@ async function markSentUnlessAgreed(syncId){
 }
 
 async function wizMarkSent(announce){
-  let {error} = await wizPatchJob({ quote_sent_at: wiz.job.quote_sent_at || new Date().toISOString() });
+  // The job is held from the start: the wizard may be finished or closed while
+  // the stamp is on its way, and the quote has still gone out.
+  const started = wiz, held = wiz.job;
+  let {error} = await wizPatchJob({ quote_sent_at: held.quote_sent_at || new Date().toISOString() });
   if(!error){
-    const job = wiz.job, sent = await markSentUnlessAgreed(job.sync_id);
+    // (wiz.job may be a newer object after a list reload: see wizRefreshJob.)
+    const job = wiz === started ? wiz.job : held, sent = await markSentUnlessAgreed(job.sync_id);
     error = sent.error;
     if(sent.moved) job.status = 'SENT';
   }
+  if(wiz !== started) return;
   if(error){ if(announce) msg('wizMsg', error.message, 'err'); return; }
   if(announce) await wizRenderStep();
 }
