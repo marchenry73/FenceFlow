@@ -63,6 +63,34 @@ export function mapLink(lat, lng) {
 }
 
 /**
+ * What a group of shifts (one day of one person, on the weekly timesheet) says
+ * about its punches, by readPunch's own verdicts: how many were away from the
+ * job and how many had no location. A punch nobody stamped counts for neither,
+ * so a company that does not record the place sees nothing. jobOf(t) gives the
+ * shift's job or null.
+ */
+export function punchFlags(shifts, jobOf, radius) {
+  let away = 0, none = 0;
+  for (const t of shifts || []) {
+    if (!t) continue;
+    for (const which of ['in', 'out']) {
+      const v = readPunch(t, which, jobOf(t), radius).verdict;
+      if (v === 'away') away++;
+      else if (v === 'no-location') none++;
+    }
+  }
+  return { away, none };
+}
+
+/** The timesheet's flag for punchFlags(), or '' when there is nothing to flag. */
+export function punchFlagHtml(f, tr, esc) {
+  const parts = [];
+  if (f && f.away) parts.push(tr(f.away === 1 ? 'timesheetPlaceAwayOne' : 'timesheetPlaceAwayMany', f.away));
+  if (f && f.none) parts.push(tr(f.none === 1 ? 'timesheetPlaceNoneOne' : 'timesheetPlaceNoneMany', f.none));
+  return parts.length ? ` <span class="sub clock-place-flag">(${esc(parts.join('; '))})</span>` : '';
+}
+
+/**
  * The sub-line for one punch, or '' when nobody stamped it. `tr` and `esc`
  * are the page's own; `locale` formats the feet.
  */

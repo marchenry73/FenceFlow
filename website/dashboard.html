@@ -795,6 +795,7 @@
   .panel > h2 + .sub, .panel > h3 + .sub{margin-top:-6px}
   /* Location at clock in/out (js/lib/clock-place.mjs): away or no location. */
   #timeRows .sub.clock-place-flag{color:var(--bad)}
+  #timesheetRows .sub.clock-place-flag{color:var(--bad)}
   #timeRows .sub a{display:inline-block;padding:4px 2px}
   /* WITHDRAWN APPROVALS: their own spacing, not `.panel .sub`'s.
      That rule carries margin:-6px on top, which is correct for a subtitle
@@ -6338,6 +6339,7 @@ import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/chang
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
+import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
@@ -16827,8 +16829,9 @@ function renderTimesheet(ot){
         || (t.original_ended_at && t.original_ended_at !== t.ended_at);
       const entry = byDay.get(day) ||
         { hours: 0, breakMin: 0, anyBreakRecorded: false, anyBreakMissing: false,
-          corrected: false, reason: '' };
+          corrected: false, reason: '', shifts: [] };
       entry.hours += paidHoursOf(t);
+      entry.shifts.push(t);
       // breakMin only accumulates shifts that actually recorded one -- a
       // missing break on one shift of the day must not silently read as a
       // zero when summed against a recorded break on another.
@@ -16850,7 +16853,10 @@ function renderTimesheet(ot){
         // recorded doesn't read as a claim that no break was taken.
         const breakNote = e.anyBreakRecorded
           ? ' <span class="sub">' + tr('timesheetDayBreakNote', e.breakMin) + '</span>' : '';
-        return '<div>' + day + ': ' + fmtHrs(e.hours, 2) + 'h' + breakNote +
+        // A day with a punch away from the job, or with no location, says so;
+        // Clock In / Out above has each punch and its map (js/lib/clock-place.mjs).
+        const placeNote = punchFlagHtml(punchFlags(e.shifts, t => jobBySync(t.job_sync_id), clockPlaceRadiusFt), tr, esc);
+        return '<div>' + day + ': ' + fmtHrs(e.hours, 2) + 'h' + breakNote + placeNote +
         (e.corrected
           ? ' <span class="sub" style="font-style:italic">(' + esc(tr('timesheetBodyCorrectedWord'))
             + (e.reason ? ': ' + esc(e.reason) : '') + ')</span>'

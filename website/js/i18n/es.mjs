@@ -1063,6 +1063,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     timesheetColOvertime:'Extra', timesheetColTotal:'Total',
     timesheetEmptyMsg:'Todavía no hay turnos terminados.',
     timesheetDayBreakNote:'(&minus; %s min de descanso)',
+    timesheetPlaceAwayOne:'1 marcación lejos del trabajo', timesheetPlaceAwayMany:'%s marcaciones lejos del trabajo',
+    timesheetPlaceNoneOne:'1 marcación sin ubicación', timesheetPlaceNoneMany:'%s marcaciones sin ubicación',
     timesheetWeekBreakNote:'&minus; %s min de descanso sin pagar',
     timesheetSomeMissingSuffix:', a algunos turnos les falta el registro',
     timesheetNoBreakRecorded:'sin descanso registrado',

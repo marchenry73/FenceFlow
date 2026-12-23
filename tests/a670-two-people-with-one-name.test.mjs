@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { grab, grabConstLine } from "./a27-pricelist-lib.mjs";
 import { perFootCredits } from "../website/js/lib/pay.mjs";
+import { punchFlags, punchFlagHtml } from "../website/js/lib/clock-place.mjs";
 
 const NAMES = ["payWeekRows", "perFootByWeek", "weekStart", "isPerFootShift", "shiftWhoName", "paidHoursOf",
   "hoursOf", "breakHoursOf", "breakRecorded", "renderTimesheet"];
@@ -24,6 +25,9 @@ function page(employees, times, jobs = [], runs = []) {
     $, employees, times, jobs, runs, perFootCredits, tr: (k, ...a) => [k, ...a].join("|"), esc: String,
     shiftNeedsAWorker: (t) => !t.employee_sync_id, renderOtReadNote() {}, timesInWholeWeeks: () => times,
     dateLocale: () => "en-US", fmtHrs: (n) => Number(n).toFixed(2), fmtFeet: (n) => n + " ft",
+    // The day line's clock-place note (a734): the page's own imports; these
+    // shifts carry no place, so it adds nothing.
+    punchFlags, punchFlagHtml, jobBySync: () => null, clockPlaceRadiusFt: 500,
   };
   const code = [grabConstLine("d"), ...NAMES.map((n) => grab(n)), `return { ${NAMES.join(", ")} };`].join("\n");
   const api = new Function(...Object.keys(scope), code)(...Object.values(scope));

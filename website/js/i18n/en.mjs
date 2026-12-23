@@ -1077,6 +1077,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     timesheetColOvertime:'Overtime', timesheetColTotal:'Total',
     timesheetEmptyMsg:'No finished shifts yet.',
     timesheetDayBreakNote:'(&minus; %sm break)',
+    timesheetPlaceAwayOne:'1 clock tap away from the job', timesheetPlaceAwayMany:'%s clock taps away from the job',
+    timesheetPlaceNoneOne:'1 clock tap with no location', timesheetPlaceNoneMany:'%s clock taps with no location',
     timesheetWeekBreakNote:'&minus; %sm unpaid break',
     timesheetSomeMissingSuffix:', some shifts not recorded',
     timesheetNoBreakRecorded:'no break recorded',

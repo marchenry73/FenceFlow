@@ -1063,6 +1063,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     timesheetColOvertime:'Supplémentaires', timesheetColTotal:'Total',
     timesheetEmptyMsg:'Aucun quart terminé pour l’instant.',
     timesheetDayBreakNote:'(&minus; %s min de pause)',
+    timesheetPlaceAwayOne:'1 pointage loin du chantier', timesheetPlaceAwayMany:'%s pointages loin du chantier',
+    timesheetPlaceNoneOne:'1 pointage sans position', timesheetPlaceNoneMany:'%s pointages sans position',
     timesheetWeekBreakNote:'&minus; %s min de pause non payée',
     timesheetSomeMissingSuffix:', certains quarts non enregistrés',
     timesheetNoBreakRecorded:'aucune pause enregistrée',
