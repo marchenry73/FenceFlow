@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Job
+import com.fenceestimator.app.data.customerToldAboutHoldAt
+import com.fenceestimator.app.data.withBlockedReason
 import com.fenceestimator.app.ui.components.DayText
 import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.IntentHelpers
@@ -52,17 +54,7 @@ fun JobBlockedSection(job: Job, profile: BusinessProfile, viewModel: JobDetailVi
         label = stringResource(R.string.jsec_blocked_reason_label),
         minLines = 2,
         modifier = Modifier.fillMaxWidth()
-    ) { text ->
-        viewModel.update { j ->
-            j.copy(
-                blockedReason = text,
-                // Stamp the first time a reason is written, and clear it again
-                // if the reason is removed, so the date always means something.
-                blockedAt = if (text.isBlank()) null else j.blockedAt ?: System.currentTimeMillis(),
-                customerNotifiedAt = if (text.isBlank()) null else j.customerNotifiedAt
-            )
-        }
-    }
+    ) { text -> viewModel.update { j -> j.withBlockedReason(text, System.currentTimeMillis()) } }
 
     DraftTextField(
         stableKey = job.id,
@@ -84,21 +76,23 @@ fun JobBlockedSection(job: Job, profile: BusinessProfile, viewModel: JobDetailVi
         // The letter is read over before it goes. False until the email
         // button is pressed, and that press sends nothing by itself.
         var reviewing by remember { mutableStateOf(false) }
+        // Told about THIS stop: a stamp left from an earlier one does not count.
+        val toldAt = job.customerToldAboutHoldAt()
 
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(
-                containerColor = if (job.customerNotifiedAt == null)
+                containerColor = if (toldAt == null)
                     MaterialTheme.colorScheme.errorContainer
                 else MaterialTheme.colorScheme.secondaryContainer
             )
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(
-                    if (job.customerNotifiedAt == null) stringResource(R.string.jsec_blocked_not_told)
-                    else stringResource(R.string.jsec_blocked_told_on, dateFormat.format(Date(job.customerNotifiedAt))),
+                    if (toldAt == null) stringResource(R.string.jsec_blocked_not_told)
+                    else stringResource(R.string.jsec_blocked_told_on, dateFormat.format(Date(toldAt))),
                     fontWeight = FontWeight.Bold,
-                    color = if (job.customerNotifiedAt == null)
+                    color = if (toldAt == null)
                         MaterialTheme.colorScheme.onErrorContainer
                     else MaterialTheme.colorScheme.onSecondaryContainer
                 )
@@ -106,7 +100,7 @@ fun JobBlockedSection(job: Job, profile: BusinessProfile, viewModel: JobDetailVi
                     Text(
                         stringResource(R.string.jsec_blocked_held_since, dateFormat.format(Date(it))),
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (job.customerNotifiedAt == null)
+                        color = if (toldAt == null)
                             MaterialTheme.colorScheme.onErrorContainer
                         else MaterialTheme.colorScheme.onSecondaryContainer
                     )

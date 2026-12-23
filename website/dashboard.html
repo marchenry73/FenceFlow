@@ -6326,7 +6326,8 @@ import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
-import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold } from './js/lib/crew-hold.mjs';
+import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
+  CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith } from './js/lib/crew-hold.mjs';
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
@@ -7074,6 +7075,7 @@ const ALERT_DEFS = [
   { key:'customer_cancelled',   labelKey:'alertCustomerCancelled' },
   { key:'cancel_todos',         labelKey:'alertCancelTodos' },
   { key:'quote_declined',       labelKey:'alertQuoteDeclined' },
+  { key:'crew_stopped',         labelKey:'alertCrewStopped' },
   { key:'mail_failed',          labelKey:'alertMailFailed' },
   { key:'paid_then_declined',   labelKey:'alertPaidThenDeclined' },
   { key:'paid_then_cancelled',  labelKey:'alertPaidThenCancelled' },
@@ -7153,6 +7155,7 @@ const ALERT_SEVERITY = {
   approved_unscheduled:   'warn',    // said yes, still no date three days later
   cancel_todos:           'warn',    // a cancelled job still has an order, a permit or a call to close out
   quote_declined:         'warn',    // the customer said no from their quote page: worth one call
+  crew_stopped:           'warn',    // the crew walked off and wrote why: somebody has to tell the customer
   clocked_in_long:        'warn',    // sixteen-plus hours on the clock, worth a look but not yet an emergency
   clocked_in_finished:    'warn',    // clock still running against a job the office already closed
   correction_disputed:    'warn',    // a crew member says a corrected shift is wrong -- pay is in question
@@ -7517,7 +7520,7 @@ const ALERT_TOPIC = {
   clocked_in_long:'field', clocked_in_finished:'field', unassigned_scheduled:'field',
   approved_unscheduled:'field', stage_stalled:'field', materials_missing:'field',
   correction_awaiting_answer:'field', correction_disputed:'field',
-  scheduled_but_blocked:'field', job_overdue:'field', punch:'field',
+  scheduled_but_blocked:'field', job_overdue:'field', punch:'field', crew_stopped:'field',
   hoa_missing:'dig', permit_missing:'dig', locate_never_requested:'dig',
 };
 const alertTopic = it => ALERT_TOPIC[String(it.key || '').split(':')[0]] || 'money';
@@ -10979,6 +10982,23 @@ async function loadLostReasons(){
 }
 const lostReasonOf = j => (lostReasons && lostReasons.get(String(j.id))) || '';
 
+/* The jobs a crew stopped, and why (js/lib/crew-hold.mjs), for Home's line
+   about them. Read apart from the job list like the lost reasons: the reason
+   is not in the list's columns. null until it has answered once; after a
+   failed read the last answer stays and the failure is named. */
+let crewHolds = null;
+async function loadCrewHolds(){
+  try {
+    const res = await pagedRows(() => db.from('jobs').select(CREW_HOLD_LIST_COLUMNS)
+      .neq('blocked_reason', '').is('deleted_at', null));
+    if (!res.error) crewHolds = res.data || [];
+    return { error: res.error };
+  } catch (e) {
+    console.warn('loadCrewHolds failed:', e);
+    return { error: { message: String(e?.message || e) } };
+  }
+}
+
 /* Declined quotes that were put in the trash ("hide it" after a decline,
    offerToHideDeclined here, hideDeclinedJob on the phone). The job list leaves
    the trash out; the quote figures in Reports count them again through
@@ -11090,6 +11110,7 @@ async function loadAll(){
   const cancelAsksLoad = loadCancelRequests();
   const quoteDeclinesLoad = loadQuoteDeclines();
   const lostReasonsLoad = loadLostReasons();
+  const crewHoldsLoad = loadCrewHolds();
   const declinedAwayLoad = loadDeclinedAway();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
@@ -11205,6 +11226,7 @@ async function loadAll(){
   reportLoadIssue('lwDeclines', declinesRead);
   quoteDeclines = declinesRead.data || [];
   reportLoadIssue('lwLostReasons', await lostReasonsLoad);
+  reportLoadIssue('lwCrewHolds', await crewHoldsLoad);
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
   failedJobPayments = fjp && !fjp.error ? (fjp.data || []) : [];
@@ -13015,6 +13037,17 @@ function renderDash(){
         key:'quote_declined:'+j.id, fp:c.declined_at });
   });
 
+  // The crew stopped the job on site and wrote why on the phone. The job sheet
+  // shows it (jhCrewHold), but only to somebody who opens that job: without
+  // this line the office still heard of it by phone. Stays while the reason
+  // is written on a job that is still work to do; says whether the customer
+  // has been told, and the fingerprint moves when that does.
+  if (alertOn('crew_stopped')) crewStops(jobs, crewHolds).forEach(({ job: j, hold }) => items.push({ urgent:true, severity:'warn',
+    text: tr('alertTxtCrewStopped', name(j), crewHoldLine(hold.reason))
+      + ' ' + tr(hold.toldAt ? 'alertTxtCrewStoppedTold' : 'alertTxtCrewStoppedNotTold'),
+    id: j.id, key:'crew_stopped:'+j.id,
+    fp: (hold.since ? hold.since.toISOString() : '') + '|' + (hold.toldAt ? 'told' : 'nottold') }));
+
   // Money came in and the job still ended up marked declined. Somebody owes
   // somebody: either the deposit needs refunding or the status is wrong.
   // A cancelled job whose kept amount is known is answered exactly by the
@@ -13456,7 +13489,7 @@ const BRIEFING_SECTION_BY_KEY = {
   uncontacted_lead:'sales', stale_quote:'sales', unverified_prices:'sales',
   approved_unscheduled:'sales', draft_stale:'sales', quote_declined:'sales', mail_failed:'sales',
   unassigned_scheduled:'production', stage_stalled:'production',
-  job_overrun:'production', scheduled_but_blocked:'production',
+  job_overrun:'production', scheduled_but_blocked:'production', crew_stopped:'production',
   materials_missing:'materials', punch:'materials',
   clocked_in_long:'crews', clocked_in_finished:'crews',
   correction_awaiting_answer:'crews', field_change:'crews',
@@ -24141,8 +24174,24 @@ async function paintCrewHold(j, keepMsg){
   try { row = await readCrewHold(db, j.id); } catch (e) { row = null; }
   if (openJob !== j) return;
   const hold = row ? crewHoldShown(row) : null;
-  const on = hold ? { jobId: j.id, hold, letter: null } : null;
+  const on = hold ? { jobId: j.id, hold, facts: null, letter: null } : null;
   crewHoldOn = on;
+  // Home's line about stopped jobs follows what this read saw (told since,
+  // or cleared by the crew), without waiting for the next full reload.
+  if (row) noteCrewHoldRow(j.id, row);
+  $('jhCrewHoldMark').disabled = false;
+  paintCrewHoldWords();
+  if (!on) return;
+  try { on.letter = await crewHoldLetterFor(j, on); } catch (e) { on.letter = null; }
+}
+/* The strip's words, from memory alone (never a read): a language change
+   repaints it (repaintJobSheetForLang), and the letter follows the language
+   once the company's name and phone are in memory. */
+function paintCrewHoldWords(){
+  const box = $('jhCrewHold'), on = crewHoldOfOpenJob();
+  if (!box) return;
+  // A reason left on a job that is finished (or lost) since is not news.
+  const hold = on && crewHoldStillMatters(openJob) ? on.hold : null;
   box.style.display = hold ? '' : 'none';
   if (!hold) return;
   const day = t => t.toLocaleDateString(dateLocale(), { dateStyle: 'medium' });
@@ -24152,26 +24201,41 @@ async function paintCrewHold(j, keepMsg){
   $('jhCrewHoldTold').textContent = hold.toldAt ? tr('crewHoldToldOn', day(hold.toldAt)) : tr('crewHoldNotTold');
   $('jhCrewHoldTold').style.fontWeight = hold.toldAt ? '' : '700';
   $('jhCrewHoldEmail').style.display = canUseMail ? '' : 'none';
-  const mark = $('jhCrewHoldMark');
-  mark.style.display = !hold.toldAt && mayMarkCrewHoldTold(hasPerm) ? '' : 'none';
-  mark.disabled = false;
-  try { on.letter = await crewHoldLetterFor(j, hold); } catch (e) { on.letter = null; }
+  $('jhCrewHoldMark').style.display = !hold.toldAt && mayMarkCrewHoldTold(hasPerm) ? '' : 'none';
+  if (on.facts) on.letter = crewHoldLetterOf(openJob, on);
 }
-async function crewHoldLetterFor(j, hold){
-  const facts = await quoteSendCompanyFacts();
+function crewHoldLetterOf(j, on){
+  const hold = on.hold;
   return crewHoldLetter({
     customerName: j.customer_name || '', address: j.address || '',
     heldOn: hold.since ? hold.since.toLocaleDateString(dateLocale(), { dateStyle: 'long' }) : '',
     reason: hold.reason, mustClear: hold.mustClear,
-    companyName: facts.companyName, companyPhone: facts.companyPhone,
+    companyName: on.facts.companyName, companyPhone: on.facts.companyPhone,
   }, LANG);
+}
+/* Home's list of stopped jobs (crewHolds, read beside the job list) with one
+   job's fresh row; drawn again only when Home's own data is in. */
+function noteCrewHoldRow(jobId, row){
+  if (!Array.isArray(crewHolds)) return;
+  const said = () => {
+    const r = crewHolds.find(x => x && String(x.id) === String(jobId));
+    return r ? [r.blocked_reason, r.blocked_at, r.customer_notified_at].join('|') : '';
+  };
+  const before = said();
+  crewHolds = crewHoldRowsWith(crewHolds, jobId, row);
+  if (said() === before) return;
+  try { renderDash(); } catch (e) { console.warn('renderDash after a crew hold read:', e); }
+}
+async function crewHoldLetterFor(j, on){
+  if (!on.facts) on.facts = await quoteSendCompanyFacts();
+  return crewHoldLetterOf(j, on);
 }
 /** The open job's hold, if the strip on screen is this job's. */
 const crewHoldOfOpenJob = () => crewHoldOn && openJob && crewHoldOn.jobId === openJob.id ? crewHoldOn : null;
 async function copyCrewHoldLetter(){
   const on = crewHoldOfOpenJob(), j = openJob;
   if (!on) return;
-  const letter = on.letter || await crewHoldLetterFor(j, on.hold).catch(() => null);
+  const letter = on.letter || await crewHoldLetterFor(j, on).catch(() => null);
   if (openJob !== j) return;
   try {
     if (!letter || !navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
@@ -24186,7 +24250,7 @@ async function emailCrewHold(){
   if (!canUseMail || !on) return;
   const to = jobMailTo(j);
   if (!to.length) return msg('jhCrewHoldMsg', tr($('j_email').value.trim() ? 'jobMailBadEmail' : 'jobMailNoEmail'), 'err');
-  const letter = on.letter || await crewHoldLetterFor(j, on.hold).catch(() => null);
+  const letter = on.letter || await crewHoldLetterFor(j, on).catch(() => null);
   if (openJob !== j) return;
   if (!letter) return msg('jhCrewHoldMsg', tr('errNetwork'), 'err');
   // The id and not the job object: the compose window can sit open while
@@ -24197,13 +24261,22 @@ async function emailCrewHold(){
 /* Reached from composeSent() alone: a send that failed, was refused or is
    unconfirmed never marks the customer as told. */
 async function markCrewHoldToldAfterEmail(jobId){
-  const got = await markCrewHoldTold(db, jobId, new Date().toISOString());
+  // Never stamped before the hold itself (the phone's clock wrote that one).
+  const held = (crewHoldOn && crewHoldOn.jobId === jobId ? crewHoldOn.hold.since
+    : (crewHolds || []).find(r => r && String(r.id) === String(jobId))?.blocked_at) || null;
+  const at = toldStampIso(held, Date.now());
+  const got = await markCrewHoldTold(db, jobId, at);
   const here = openJob && openJob.id === jobId;
   if (got !== true) {
     const why = got && got.error ? tr('crewHoldStampFailed', plainError(got.error) || tr('errNetwork')) : tr('crewHoldStampNone');
     return msg(here ? 'jhCrewHoldMsg' : 'jobsMsg', why, 'err');
   }
   if (here) { await paintCrewHold(openJob, true); if (openJob && openJob.id === jobId) msg('jhCrewHoldMsg', tr('crewHoldMarked'), 'ok'); }
+  // The job sheet was closed or another job is open: Home still learns it.
+  else {
+    const row = (crewHolds || []).find(r => r && String(r.id) === String(jobId));
+    if (row) noteCrewHoldRow(jobId, { ...row, customer_notified_at: at });
+  }
 }
 /* After a call or a text: the office says so itself. */
 async function markCrewHoldToldByHand(){
@@ -24212,7 +24285,7 @@ async function markCrewHoldToldByHand(){
   if (!confirm(tr('crewHoldMarkAsk'))) return;
   const btn = $('jhCrewHoldMark');
   btn.disabled = true;
-  const got = await markCrewHoldTold(db, j.id, new Date().toISOString());
+  const got = await markCrewHoldTold(db, j.id, toldStampIso(on.hold.since, Date.now()));
   if (openJob !== j) return;
   if (got !== true) {
     btn.disabled = false;
@@ -28132,7 +28205,7 @@ function repaintJobSheetForLang(){
     renderJobHeader, renderReadiness, renderQuoteBlock, paintContactState,
     paintJobReadouts, relabelJobLeadPicker, renderJobCrewAccess, paintJobRuns,
     paintMaterialsWhen, renderJobExtras, paintCancelledNote, paintCancelRequest, paintJobPhotos,
-    paintCancelLinks, paintJobFiles, paintJobSteps,
+    paintCancelLinks, paintJobFiles, paintJobSteps, paintCrewHoldWords,
   ];
   if (jobLedgerFor === sid) panels.push(paintJobLedger);
   if (jobFieldChangesReadFor === sid) panels.push(renderJobFieldChanges);

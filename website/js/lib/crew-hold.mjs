@@ -78,6 +78,71 @@ export async function markCrewHoldTold(db, jobId, atIso) {
   }
 }
 
+/**
+ * The moment to stamp as "customer told": now, but never before the hold
+ * itself. blocked_at is the phone's clock and the stamp is this computer's; a
+ * stamp that lands before the hold would be read (crewHoldShown, and the
+ * phone's own rule) as being about an earlier hold, so "Marked" would be
+ * followed by "NOT told".
+ */
+export function toldStampIso(blockedAt, nowMs) {
+  const since = blockedAt instanceof Date ? blockedAt.getTime() : when(blockedAt)?.getTime();
+  return new Date(Number.isFinite(since) ? Math.max(nowMs, since) : nowMs).toISOString();
+}
+
+// ------------------------------------------------- every stopped job --
+// The strip above is on the open job only, so a crew could still walk off a
+// job and the office hear of it by phone. One small read beside the job list
+// (the reason is not in the list's columns) feeds a line on Home.
+
+export const CREW_HOLD_LIST_COLUMNS = 'id, blocked_reason, blocked_at, customer_must_clear, customer_notified_at';
+
+/**
+ * A hold is news only while the job is still work to do. Crews rarely empty
+ * the reason once they are back and done, so a finished job would otherwise
+ * say "the customer has NOT been told" for ever, on Home and on its sheet.
+ */
+export function crewHoldStillMatters(job) {
+  return !!job && !job.cancelled_at && job.status !== 'COMPLETED' && job.status !== 'DECLINED';
+}
+
+/**
+ * The jobs a crew stopped that are still work to do, the oldest stop first:
+ * [{ job, hold }]. `jobs` is the office's job list (so the trash, test jobs
+ * and other people's jobs are already out); `rows` is the hold read. A job
+ * that is cancelled, declined or finished since has nobody to chase.
+ */
+export function crewStops(jobs, rows) {
+  const byId = new Map();
+  for (const r of Array.isArray(rows) ? rows : []) if (r && r.id != null) byId.set(String(r.id), r);
+  const out = [];
+  for (const job of Array.isArray(jobs) ? jobs : []) {
+    if (!crewHoldStillMatters(job)) continue;
+    const row = byId.get(String(job.id));
+    const hold = row ? crewHoldShown({ ...row, cancelled_at: null }) : null;
+    if (hold) out.push({ job, hold });
+  }
+  const at = (h) => (h.since ? h.since.getTime() : 0);
+  return out.map((s, i) => [s, i]).sort((a, b) => at(a[0].hold) - at(b[0].hold) || a[1] - b[1]).map(([s]) => s);
+}
+
+/** A crew's reason as one line for a list, cut at `max` characters. */
+export function crewHoldLine(reason, max = 140) {
+  const chars = Array.from(crewText(reason).replace(/\s+/g, ' '));
+  return chars.length > max ? chars.slice(0, max - 1).join('').trim() + '…' : chars.join('');
+}
+
+/**
+ * `rows` (the hold read, or null when it never answered) with what a fresh
+ * read of one job saw: its row replaced, or taken out when the reason is gone.
+ * null stays null: one job's answer is not the whole list.
+ */
+export function crewHoldRowsWith(rows, jobId, row) {
+  if (!Array.isArray(rows)) return rows ?? null;
+  const rest = rows.filter((r) => !r || String(r.id) !== String(jobId));
+  return row && crewText(row.blocked_reason) ? [...rest, { ...row, id: jobId }] : rest;
+}
+
 // The letter. The phone's own words (jsec_blocked_msg_*), with one change: the
 // phone sends it the same day and says "today"; the office may write days
 // later, so it names the day the hold was written, or no day at all.

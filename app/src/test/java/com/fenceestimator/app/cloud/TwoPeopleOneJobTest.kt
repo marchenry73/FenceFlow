@@ -3,6 +3,7 @@ package com.fenceestimator.app.cloud
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.jobHoldsUnpushedEdit
+import com.fenceestimator.app.data.withBlockedReason
 import com.fenceestimator.app.estimate.JobMoney
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -170,6 +171,34 @@ class TwoPeopleOneJobTest {
     }
 
     private fun cloudRowOf(job: Job) = before.copy(blockedReason = job.blockedReason, blockedAt = null) to job
+
+    @Test
+    fun `customer told goes with the stop it was about`() {
+        val held = before.copy(blockedReason = "HOA", blockedAt = t0, customerNotifiedAt = t1)
+        val here = refs(held, held.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        assertEquals(ms(t1), here.customerNotifiedAt)
+        // The reason is emptied on an owner's phone: the stamp leaves the cloud too.
+        val cleared = here.edited { withBlockedReason("", ms(t1)) }
+        val payload = before.copy(blockedReason = "", blockedAt = null, customerNotifiedAt = null)
+        val sent = ownerRowToPush(payload, cleared, snap(cleared), decodeSnapshot(here.crewBase), snap(refs(held, held.mergeOnto(cleared))))
+        assertEquals(JsonNull, sent["customer_notified_at"])
+        assertEquals(JsonNull, sent["blocked_at"])
+        // A cloud row an older app left the stamp on (no reason, no day) does not hand it back.
+        val residue = before.copy(blockedReason = "", blockedAt = null, customerNotifiedAt = t1)
+        assertNull(residue.mergeOnto(cleared).customerNotifiedAt)
+        assertNull(residue.mergeOnto(here).customerNotifiedAt)
+        // While the reason stands, the office's stamp is taken and this phone's own is kept.
+        val office = before.copy(blockedReason = "HOA", blockedAt = t0, customerNotifiedAt = t1)
+        assertEquals(ms(t1), office.mergeOnto(here.copy(customerNotifiedAt = null)).customerNotifiedAt)
+        assertEquals(ms(t1), office.copy(customerNotifiedAt = null).mergeOnto(here).customerNotifiedAt)
+        // A phone that never had the stamp sends nothing about it: the office's stays.
+        val untold = before.copy(blockedReason = "HOA", blockedAt = t0)
+        val never = refs(untold, untold.toLocalJob()).let { it.copy(id = 7, crewBase = encodeSnapshot(snap(it))) }
+        val typed = never.edited { copy(phone = "1") }
+        val row = ownerRowToPush(untold.copy(phone = "1"), typed, snap(typed), decodeSnapshot(never.crewBase), snap(refs(office, office.mergeOnto(typed))))
+        assertEquals(JsonPrimitive("1"), row["phone"])
+        assertFalse("customer_notified_at" in row)
+    }
 
     // ---- the office's copy is the newer one ----
 

@@ -23,6 +23,7 @@ import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FieldChange
 import com.fenceestimator.app.data.signedFor
+import com.fenceestimator.app.data.withCustomerToldAboutHold
 import com.fenceestimator.app.data.withTerms
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.Flow
@@ -849,7 +850,7 @@ class JobDetailViewModel(
 
     /** Stamps that the customer has actually been told why the job is held up. */
     fun markCustomerNotified() {
-        update { it.copy(customerNotifiedAt = System.currentTimeMillis()) }
+        update { it.withCustomerToldAboutHold(System.currentTimeMillis()) }
     }
 
     fun deleteChangeOrder(order: ChangeOrder) {

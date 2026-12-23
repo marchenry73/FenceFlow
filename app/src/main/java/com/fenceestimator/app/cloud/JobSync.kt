@@ -2239,7 +2239,10 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     finalSignOffAt = CloudTime.parseMillis(finalSignOffAt) ?: local.finalSignOffAt,
     // No reason and no date there is an answer: somebody cleared it.
     blockedAt = CloudTime.parseMillis(blockedAt) ?: local.blockedAt.takeIf { blockedReason.isNotBlank() },
-    customerNotifiedAt = CloudTime.parseMillis(customerNotifiedAt) ?: local.customerNotifiedAt,
+    // With no reason there is nothing anybody was told about: a stamp the
+    // cloud still holds from an earlier stop is not taken back.
+    customerNotifiedAt = if (blockedReason.isBlank()) null
+        else CloudTime.parseMillis(customerNotifiedAt) ?: local.customerNotifiedAt,
     materialPricesConfirmedAt = CloudTime.parseMillis(materialPricesConfirmedAt) ?: local.materialPricesConfirmedAt,
     locateCalledAt = CloudTime.parseMillis(locateCalledAt) ?: local.locateCalledAt,
     // Taken even when empty, like the ticket number above: the office can clear
@@ -2661,7 +2664,10 @@ private fun withTheirGroups(keys: Set<String>): Set<String> =
  */
 private val COLUMNS_THAT_CAN_BE_CLEARED: Set<String> = setOf(
     "calibration_pixels_per_foot", "calibration_known_feet", "blocked_at", "scheduled_date",
-    "locate_called_at", "locate_dig_after", "locate_expires_at"
+    "locate_called_at", "locate_dig_after", "locate_expires_at",
+    // Emptied with the reason: left in the cloud, "customer told" came back
+    // with the next pull and stood on the next stop of the same job.
+    "customer_notified_at"
 )
 
 /**
