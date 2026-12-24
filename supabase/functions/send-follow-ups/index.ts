@@ -56,6 +56,8 @@ import {
   changeOrderInputs,
   depositFigures,
   dueFollowUp,
+  INSTALL_REMINDER_MAX_DAYS,
+  installReminderKeys,
   isQuietHour,
   jobEmailRefusal,
   missingAcceptanceFlag,
@@ -256,8 +258,12 @@ function letterHtml(inner: string, companyName: string, logoUrl: string | null):
 /** The HTML of a letter that was written as plain text, its one link made live. */
 function textLetterHtml(text: string, url: string, companyName: string, logoUrl: string | null): string {
   const link = escapeHtml(url);
-  const inner = text.split(/\n{2,}/).map((p) =>
-    `<p>${escapeHtml(p).replace(/\n/g, "<br>").replace(link, () => `<a href="${link}">${link}</a>`)}</p>`).join("");
+  // No link (the install reminder has none): replace("") would put an empty
+  // <a> at the start of every paragraph.
+  const inner = text.split(/\n{2,}/).map((p) => {
+    const lines = escapeHtml(p).replace(/\n/g, "<br>");
+    return `<p>${link ? lines.replace(link, () => `<a href="${link}">${link}</a>`) : lines}</p>`;
+  }).join("");
   return letterHtml(inner, companyName, logoUrl);
 }
 
@@ -300,6 +306,13 @@ function balanceLetter(
       `If you'd rather not receive these, just reply and let us know.`,
   };
 }
+
+/** Put before the "on the schedule" letter's subject when it goes as a reminder. */
+const REMINDER_SUBJECT: Record<"en" | "es" | "fr", string> = {
+  en: "Reminder: ",
+  es: "Recordatorio: ",
+  fr: "Rappel : ",
+};
 
 /** A moment as a date in the customer's language, on the company's calendar. */
 function dateFor(iso: string, lang: string, timeZone: string): string {
@@ -599,7 +612,9 @@ Deno.serve(async (req) => {
           // A yes that was not given online, and what quoteExpiryOf reads.
           "signed_at, reapproval_required_at, accepted_total, signed_contract_total, updated_at" +
           // What is left to pay on a finished job.
-          (settings.balance_unpaid_enabled ? ", contract_total, refunded_amount, dispute_amount" : "") + more,
+          (settings.balance_unpaid_enabled ? ", contract_total, refunded_amount, dispute_amount" : "") +
+          // The install reminder (r128): the day, and where the fence goes.
+          (settings.install_reminder_enabled ? ", scheduled_date, address" : "") + more,
         )
         .eq("company_id", companyId)
         .eq("is_test_fixture", false)
@@ -708,6 +723,26 @@ Deno.serve(async (req) => {
         }
       }
 
+      // The install reminders already sent for a day still ahead, so a job that
+      // had its reminder goes on to the next rule (its deposit nudge) instead of
+      // standing on the reminder until the day. A reminder is sent at most
+      // INSTALL_REMINDER_MAX_DAYS before its day, so a day more is all of them.
+      let reminded: Set<string> | null = null;
+      if (settings.install_reminder_enabled) {
+        const { data: reminders, error: remindersErr } = await pagedRows<{ job_sync_id: string; kind: string; stage_key: string }>(() => db
+          .from("follow_up_log")
+          .select("job_sync_id, kind, stage_key")
+          .eq("company_id", companyId)
+          .eq("kind", "install_reminder")
+          .gte("sent_at", new Date(now.getTime() - (INSTALL_REMINDER_MAX_DAYS + 1) * 86_400_000).toISOString()));
+        if (remindersErr) {
+          console.error("send-follow-ups: read install reminders", companyId, remindersErr.message ?? String(remindersErr));
+          results.push({ company_id: companyId, skipped: "could not read earlier install reminders" });
+          continue;
+        }
+        reminded = installReminderKeys(reminders);
+      }
+
       for (const j of jobs) {
         if (mailErrors.length) break;
         if (askedToCancel.has(j.sync_id)) continue;
@@ -716,9 +751,10 @@ Deno.serve(async (req) => {
         // review letter is lost.
         const facts = j as unknown as Record<string, unknown>;
         if (quoteExpiryOf(facts, facts, now.getTime()).expired) continue;
-        const due = dueFollowUp(j, settings, now, untold, owed);
+        const due = dueFollowUp(j, settings, now, untold, owed, reminded);
         if (!due) continue;
         const isChange = due.kind === "drawing_changed";
+        const isReminder = due.kind === "install_reminder";
         if (!isChange && remaining <= 0) continue;
         if (!timeLeft()) break; // before the claim, so nothing is left claimed-but-unsent
 
@@ -728,6 +764,17 @@ Deno.serve(async (req) => {
         if (isChange) {
           const why = jobEmailRefusal("reapproval_needed",
             { recipient: j.email, companyName: company?.name ?? "", quoteUrl });
+          if (why) {
+            results.push({ company_id: companyId, job_sync_id: j.sync_id, kind: due.kind, skipped: why });
+            continue;
+          }
+        }
+        // The reminder is the office's "on the schedule" letter; asked the same
+        // way, before the claim. The date is only written after the claim, in the
+        // customer's language, so any date stands for "there is one" here.
+        if (isReminder) {
+          const why = jobEmailRefusal("scheduled",
+            { recipient: j.email, companyName: company?.name ?? "", scheduledOn: due.stageKey });
           if (why) {
             results.push({ company_id: companyId, job_sync_id: j.sync_id, kind: due.kind, skipped: why });
             continue;
@@ -788,6 +835,20 @@ Deno.serve(async (req) => {
           const lang = await customerLang(db, companyId, j.sync_id);
           ({ subject, text } = balanceLetter(lang, j.customer_name, company?.name ?? "", quoteUrl ?? ""));
           html = textLetterHtml(text, quoteUrl ?? "", company?.name ?? "", companyLogoUrl);
+        } else if (isReminder) {
+          // The same words the office sends when it sets the date (T3): the day,
+          // where, what to clear and mark first, and "tell us if it does not
+          // suit". No link and no money: it is about the visit.
+          const lang = await customerLang(db, companyId, j.sync_id);
+          ({ subject, text } = buildJobEmail("scheduled", {
+            companyName: company?.name ?? "",
+            companyPhone: company?.phone,
+            customerName: j.customer_name,
+            address: (j as unknown as { address?: string | null }).address,
+            scheduledOn: dateFor(due.stageKey, lang, settings.timezone) || due.stageKey.slice(0, 10),
+          }, lang));
+          subject = REMINDER_SUBJECT[lang] + subject;
+          html = textLetterHtml(text, "", company?.name ?? "", companyLogoUrl);
         } else {
           ({ subject, html, text } = buildEmail(
             due.kind, j, company?.name ?? "", quoteUrl, settings.review_url || null, companyLogoUrl));

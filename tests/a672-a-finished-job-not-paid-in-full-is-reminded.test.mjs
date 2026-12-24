@@ -218,7 +218,7 @@ function panel({ settings = SETTINGS, jobs = [job("a"), job("paid", { amount_pai
     followUpSettings: settings, followUpSettingsReadFailed: false, followUpLog: log, FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS,
     canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }),
     fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday,
-    balanceWrittenLately: office.balanceWrittenLately };
+    balanceWrittenLately: office.balanceWrittenLately, installReminderKeys: office.installReminderKeys };
   const real = ["netPaid", "balanceOf", "stillOwed", "stampMs", "anchoredTotalOf", "billableTotalOf", "anchorOrdersOf", "owedOnFinishedJobs", "renderFollowUps"];
   new Function(...Object.keys(scope), real.map(fn).join("\n") + "\nrenderFollowUps();")(...Object.values(scope));
   const rows = els.fuRulesRows.innerHTML, mine = rows.indexOf('data-fu-enabled="balance_unpaid"');
@@ -277,5 +277,8 @@ test("r113 saves both settings in all three lists and drops nothing r86 and r49 
   assert.deepEqual(code(body(r86)).filter((l) => !mine.has(l)), []);
   assert.match(sql, /balance_unpaid_enabled boolean not null default false/);
   const kinds = sql.slice(sql.indexOf("check (kind = any"), sql.indexOf("]));"));
-  for (const k of server.FOLLOW_UP_KINDS) if (k !== "drawing_changed") assert.ok(kinds.includes(`'${k}'`), k);
+  // The install reminder came after r113: r128 makes the list again with it (a745 checks r128 keeps all of r113's).
+  const r128 = read("supabase_r128_remind_the_customer_before_the_install_date.sql");
+  const r128Kinds = r128.slice(r128.indexOf("check (kind = any"), r128.indexOf("]));"));
+  for (const k of server.FOLLOW_UP_KINDS) if (k !== "drawing_changed") assert.ok((k === "install_reminder" ? r128Kinds : kinds).includes(`'${k}'`), k);
 });

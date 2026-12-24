@@ -224,7 +224,8 @@ function panel({ settings = SETTINGS, outstanding = [change("a"), change("b", { 
     $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], runOutQuotes: new Set(),
     followUpSettings: settings, followUpSettingsReadFailed: false, followUpLog: [], FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS,
     canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }),
-    fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday };
+    fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday,
+    installReminderKeys: office.installReminderKeys };
   new Function(...Object.keys(scope), `${fn("untoldDrawingChanges")}\n${fn("renderFollowUps")}\nrenderFollowUps();`)(...Object.values(scope));
   return { rows: els.fuRulesRows.innerHTML, preview: els.fuPreviewRows.innerHTML };
 }
@@ -244,7 +245,7 @@ test("saving keeps the new setting, and says when the database could not", async
   const save = async ({ shown = true, after }) => {
     const said = [], calls = [], els = {};
     const scope = { canEdit: () => true, followUpSettings: SETTINGS, FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS, FOLLOW_UP_KIND_DEFS: KIND_DEFS,
-      $: (id) => (els[id] ??= { value: "1", checked: true }), document: { querySelector: (q) => (/drawing_changed|balance_unpaid/.test(q) && !shown ? null : { checked: true, value: "6" }) },
+      $: (id) => (els[id] ??= { value: "1", checked: true }), document: { querySelector: (q) => (/drawing_changed|balance_unpaid|install_reminder/.test(q) && !shown ? null : { checked: true, value: "6" }) },
       db: { rpc: async (_n, a) => { calls.push(a.p); return {}; } }, followUpSettingsReadFailed: false, loadFollowUpSettings: async () => {},
       renderFollowUps() {}, tr: (k) => k, msg: (_e, t, kind) => said.push([t, kind]) };
     scope.followUpSettings = after;

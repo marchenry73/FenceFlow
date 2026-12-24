@@ -6309,7 +6309,7 @@ import {
 } from './js/lib/pay.mjs';
 import {
   FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp, countSentToday,
-  isQuietHour, approximateUtcOffsetHours, balanceWrittenLately,
+  isQuietHour, approximateUtcOffsetHours, balanceWrittenLately, installReminderKeys,
 } from './js/lib/follow-ups.mjs';
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
@@ -8419,6 +8419,10 @@ const FOLLOW_UP_KIND_DEFS = [
   { key: 'balance_unpaid', enabledField: 'balance_unpaid_enabled',
     delayField: 'balance_unpaid_days', delayUnit: 'days',
     labelKey: 'fuKindBalanceUnpaid', delayLabelKey: 'fuDelayDays' },
+  // Before the work, not after: the days are how long BEFORE the install date (r128).
+  { key: 'install_reminder', enabledField: 'install_reminder_enabled',
+    delayField: 'install_reminder_days', delayUnit: 'days',
+    labelKey: 'fuKindInstallReminder', delayLabelKey: 'fuDelayDaysBefore' },
 ];
 
 /* What is left to pay on each finished job, by the rule the sender uses. A
@@ -8577,8 +8581,12 @@ function renderFollowUps(){
   // followUpLog holds the most recent 100 rows, so on a company that has sent
   // more than that this can only ever OVER-count, never under -- which is the
   // safe direction for a number somebody is deciding to switch sending on by.
+  // The install reminder too: once per date, and a job moved to another day is
+  // reminded again (installReminderKeys, below, is what the sender reads).
   const alreadySent = new Set((followUpLog || []).map(r =>
-    r.job_sync_id + '|' + (r.kind === 'balance_unpaid' ? r.stage_key : r.kind)));
+    r.job_sync_id + '|' + (['balance_unpaid', 'install_reminder'].includes(r.kind) ? r.stage_key : r.kind)));
+  // Only a database with r128 can hold a reminder; before it the rule never asks.
+  const reminded = 'install_reminder_enabled' in s ? installReminderKeys(followUpLog || []) : null;
   // The sender passes over a customer whose request to cancel is waiting (r84),
   // and one whose quote has run out (r83).
   const askedToCancel = new Set(cancelAsks.map(c => c.job_sync_id));
@@ -8589,17 +8597,17 @@ function renderFollowUps(){
     let n = 0;
     for (const j of chasedJobs) {
       if (alreadySent.has(j.sync_id + '|' + def.key)) continue;
-      const due = dueFollowUp(j, only, nowForPreview, untold, owed);
+      const due = dueFollowUp(j, only, nowForPreview, untold, owed, reminded);
       if (due && !alreadySent.has(j.sync_id + '|' + due.stageKey)) n++;
     }
     return n;
   };
 
-  // A saved row without the column is a database r86 (or r113, for the balance)
-  // has not reached. A switch that springs back after Save is worse than none,
-  // so it is left out.
+  // A saved row without the column is a database r86 (or r113, for the balance,
+  // r128 for the install reminder) has not reached. A switch that springs back
+  // after Save is worse than none, so it is left out.
   rowsEl.innerHTML = FOLLOW_UP_KIND_DEFS.filter(def =>
-    !['drawing_changed', 'balance_unpaid'].includes(def.key) || def.enabledField in s).map(def => {
+    !['drawing_changed', 'balance_unpaid', 'install_reminder'].includes(def.key) || def.enabledField in s).map(def => {
     const on = !!s[def.enabledField];
     const delay = s[def.delayField];
     const waiting = waitingFor(def);
@@ -8695,6 +8703,11 @@ async function saveFollowUpSettings(){
   // The same, on a database without r113.
   if (p.balance_unpaid_enabled && !followUpSettingsReadFailed && !('balance_unpaid_enabled' in followUpSettings)) {
     msg('fuMsg', tr('fuBalanceUnpaidNotReady'), 'err');
+    return;
+  }
+  // The same, on a database without r128.
+  if (p.install_reminder_enabled && !followUpSettingsReadFailed && !('install_reminder_enabled' in followUpSettings)) {
+    msg('fuMsg', tr('fuInstallReminderNotReady'), 'err');
     return;
   }
   msg('fuMsg', tr('fuSavedMsg'), 'ok');

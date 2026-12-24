@@ -22,7 +22,11 @@ export const FOLLOW_UP_KINDS = [
   "job_done_review",
   "drawing_changed",
   "balance_unpaid",
+  "install_reminder",
 ];
+
+/** Must equal INSTALL_REMINDER_MAX_DAYS in the server copy (and r128's clamp). */
+export const INSTALL_REMINDER_MAX_DAYS = 7;
 
 /** Must equal REVIEW_MAX_AGE_DAYS in the server copy. See it for why. */
 export const REVIEW_MAX_AGE_DAYS = 30;
@@ -51,6 +55,8 @@ export const DEFAULT_SETTINGS = {
   drawing_changed_hours: 2,
   balance_unpaid_enabled: false,
   balance_unpaid_days: 7,
+  install_reminder_enabled: false,
+  install_reminder_days: 2,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -60,6 +66,16 @@ export const DEFAULT_SETTINGS = {
 
 const hoursSince = (iso, now) => (now.getTime() - new Date(iso).getTime()) / 3_600_000;
 const daysSince = (iso, now) => hoursSince(iso, now) / 24;
+
+/** One job's one install date, by the moment and not the spelling of it. */
+const reminderKey = (syncId, iso) => `${syncId}|${new Date(iso).getTime()}`;
+
+/** The install reminders already sent, for dueFollowUp's `reminded`. Same as
+    the server copy. */
+export function installReminderKeys(log) {
+  return new Set((log || []).filter((r) => r.kind === "install_reminder" && r.stage_key)
+    .map((r) => reminderKey(r.job_sync_id, String(r.stage_key))));
+}
 
 /** Jobs whose last letter about the balance is less than a week old; left out of
     `owed` below. Same as the server copy, which says why. */
@@ -77,8 +93,9 @@ export function balanceWrittenLately(log, now) {
     that applies. `untold`: sync_ids of jobs whose customer has not yet been
     told that the drawing changed; without it "drawing_changed" is never due.
     `owed`: Map of sync_id to what is left to pay on a finished job; without it
-    "balance_unpaid" is never due. */
-export function dueFollowUp(job, settings, now, untold = null, owed = null) {
+    "balance_unpaid" is never due. `reminded`: installReminderKeys() of the
+    reminders already sent; without it "install_reminder" is never due. */
+export function dueFollowUp(job, settings, now, untold = null, owed = null, reminded = null) {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
   if (job.is_test_fixture) return null;
@@ -114,6 +131,19 @@ export function dueFollowUp(job, settings, now, untold = null, owed = null) {
     ) return null;
     const letter = Math.min(BALANCE_MAX_LETTERS, Math.floor(late / BALANCE_EVERY_DAYS) + 1);
     return { kind: "balance_unpaid", stageKey: `${job.completed_at}#${letter}` };
+  }
+
+  // The install date is near: remind the customer, once per date, ahead of the
+  // deposit nudge. Only an agreed job nobody has to approve again; never a day
+  // already begun. The reasons are in the server copy.
+  if (settings.install_reminder_enabled && reminded && job.scheduled_date && job.status !== "COMPLETED") {
+    const agreed = !job.reapproval_required_at &&
+      (job.status === "ACCEPTED" || !!job.signed_at || !!job.quote_approved_at);
+    const ahead = -hoursSince(job.scheduled_date, now);
+    const days = Math.min(INSTALL_REMINDER_MAX_DAYS, Math.max(1, Number(settings.install_reminder_days) || 2));
+    if (agreed && ahead > 0 && ahead <= days * 24 && !reminded.has(reminderKey(job.sync_id, job.scheduled_date))) {
+      return { kind: "install_reminder", stageKey: job.scheduled_date };
+    }
   }
 
   if (
@@ -245,6 +275,7 @@ export function countSentToday(log, settings, now) {
     `sentToday` is the count already read from follow_up_log for today, and
     `log` its rows: a letter already sent for this stage is not sent again. */
 export function previewDueFollowUps(jobs, settings, now, sentToday, untold = null, owed = null, log = []) {
+  const reminded = installReminderKeys(log);
   if (!settings.enabled) return [];
   const offset = approximateUtcOffsetHours(settings.timezone, now);
   if (isQuietHour(now, settings.quiet_hours_start, settings.quiet_hours_end, offset)) {
@@ -255,7 +286,7 @@ export function previewDueFollowUps(jobs, settings, now, sentToday, untold = nul
   const sent = new Set((log || []).map((r) => `${r.job_sync_id}|${r.kind}|${r.stage_key}`));
   const out = [];
   for (const job of jobs || []) {
-    const due = dueFollowUp(job, settings, now, untold, owed);
+    const due = dueFollowUp(job, settings, now, untold, owed, reminded);
     const counts = due?.kind !== "drawing_changed";
     if (!due || (counts && remaining <= 0)) continue;
     if (sent.has(`${job.sync_id}|${due.kind}|${due.stageKey}`)) continue;

@@ -23,7 +23,8 @@ export type FollowUpKind =
   | "approved_no_deposit"
   | "job_done_review"
   | "drawing_changed"
-  | "balance_unpaid";
+  | "balance_unpaid"
+  | "install_reminder";
 
 export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "new_lead_not_contacted",
@@ -33,7 +34,11 @@ export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "job_done_review",
   "drawing_changed",
   "balance_unpaid",
+  "install_reminder",
 ];
+
+/** "Your fence is N days away": N may be 1 to this (r128 clamps it the same). */
+export const INSTALL_REMINDER_MAX_DAYS = 7;
 
 /**
  * How long after completion a review request may still go out.
@@ -74,6 +79,10 @@ export interface FollowUpSettings {
   job_done_review_days: number;
   drawing_changed_hours: number;
   balance_unpaid_days: number;
+  /** r128. Missing on an older database: then never on. */
+  install_reminder_enabled?: boolean;
+  /** Days BEFORE the install date, 1 to INSTALL_REMINDER_MAX_DAYS. */
+  install_reminder_days?: number;
   /** Where the review is left. Blank means no request can be sent. */
   review_url: string;
   quiet_hours_start: number; // 0-23, local
@@ -98,6 +107,8 @@ export const DEFAULT_SETTINGS: FollowUpSettings = {
   job_done_review_days: 3,
   drawing_changed_hours: 2,
   balance_unpaid_days: 7,
+  install_reminder_enabled: false,
+  install_reminder_days: 2,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -135,6 +146,8 @@ export interface FollowUpJob {
   /** A drawing change withdrew the approval; the page asks for it again. */
   reapproval_required_at?: string | null;
   updated_at?: string | null;
+  /** The install date (a moment on the company's day: the phone writes 8:00). */
+  scheduled_date?: string | null;
 }
 
 export interface DueFollowUp {
@@ -165,10 +178,14 @@ const daysSince = (iso: string, now: Date): number => hoursSince(iso, now) / 24;
  * `owed`: what is left to pay on finished jobs, by sync_id, worked out by the
  * caller because it takes the change orders. Without it "balance_unpaid" is
  * never due.
+ *
+ * `reminded`: [installReminderKeys] of the reminders already sent. Without it
+ * "install_reminder" is never due.
  */
 export function dueFollowUp(
   job: FollowUpJob, settings: FollowUpSettings, now: Date,
   untold: ReadonlySet<string> | null = null, owed: ReadonlyMap<string, number> | null = null,
+  reminded: ReadonlySet<string> | null = null,
 ): DueFollowUp | null {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
@@ -234,6 +251,25 @@ export function dueFollowUp(
     ) return null;
     const letter = Math.min(BALANCE_MAX_LETTERS, Math.floor(late / BALANCE_EVERY_DAYS) + 1);
     return { kind: "balance_unpaid", stageKey: `${job.completed_at}#${letter}` };
+  }
+
+  /* THE INSTALL DATE IS NEAR: remind the customer, once per date.
+     Ahead of the deposit nudge, because the day is close and the letter says
+     what to clear before the crew comes; once it is sent (`reminded`) the job
+     falls through to the rules below, so neither letter holds the other up.
+     Only a job the customer agreed to (signed, approved online, or marked
+     accepted) and nobody has to approve again: a date on a draft is a pencil
+     mark. The stage is the date itself, so a job moved to another day is
+     reminded of the new one. Never about a day already begun, and switching it
+     on writes only to jobs whose day is still ahead. */
+  if (settings.install_reminder_enabled && reminded && job.scheduled_date && job.status !== "COMPLETED") {
+    const agreed = !job.reapproval_required_at &&
+      (job.status === "ACCEPTED" || !!job.signed_at || !!job.quote_approved_at);
+    const ahead = -hoursSince(job.scheduled_date, now);
+    const days = Math.min(INSTALL_REMINDER_MAX_DAYS, Math.max(1, Number(settings.install_reminder_days) || 2));
+    if (agreed && ahead > 0 && ahead <= days * 24 && !reminded.has(reminderKey(job.sync_id, job.scheduled_date))) {
+      return { kind: "install_reminder", stageKey: job.scheduled_date };
+    }
   }
 
   if (
@@ -315,6 +351,17 @@ export function dueFollowUp(
   }
 
   return null;
+}
+
+/** One job's one install date, by the moment and not the spelling of it. */
+const reminderKey = (syncId: string, iso: string): string => `${syncId}|${new Date(iso).getTime()}`;
+
+/** The install reminders already sent, for [dueFollowUp]'s `reminded`. */
+export function installReminderKeys(
+  log: readonly { job_sync_id: string; kind: string; stage_key?: string | null }[],
+): Set<string> {
+  return new Set(log.filter((r) => r.kind === "install_reminder" && r.stage_key)
+    .map((r) => reminderKey(r.job_sync_id, String(r.stage_key))));
 }
 
 /**
