@@ -215,6 +215,7 @@ class FenceEstimatorApp : Application() {
         com.fenceestimator.app.cloud.SettingsSync.mayExchange = { company ->
             dataOwnership.mayExchangeWith(company ?: session.state.value.companyId)
         }
+        com.fenceestimator.app.cloud.SettingsSync.signedInCompany = { session.state.value.companyId }
         // So the app knows who it belongs to before it can reach the network.
         session.appContext = applicationContext
 

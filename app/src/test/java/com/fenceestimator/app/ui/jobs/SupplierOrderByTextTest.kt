@@ -41,6 +41,10 @@ class SupplierOrderByTextTest {
         assertFalse(canTextOrderTo("ask for Dana"))
         assertFalse(canTextOrderTo("ext 214"))
         assertFalse(canTextOrderTo("555-010"))
+        // Ten digits in the box, but no number in it that a phone would dial.
+        assertFalse(canTextOrderTo("555-010 ext 4321"))
+        // Two numbers: the first is the one the draft goes to.
+        assertTrue(canTextOrderTo("555-010-4321 / 555-010-9999"))
     }
 
     @Test

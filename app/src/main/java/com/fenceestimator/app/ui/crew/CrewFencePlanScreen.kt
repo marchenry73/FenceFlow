@@ -197,7 +197,9 @@ private fun RunCard(job: Job, run: FenceRun) {
         Column(Modifier.padding(Space.card), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Text(run.label.ifBlank { stringResource(R.string.crew_plan_run_untitled) }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
-            if (feet <= 0.0) {
+            // A gate on its own (no fence line, no typed length) is still work
+            // to do: its card names the gate instead of "nothing measured".
+            if (feet <= 0.0 && gates.isEmpty()) {
                 Text(
                     stringResource(R.string.crew_plan_not_measured),
                     style = MaterialTheme.typography.bodyMedium,
@@ -207,7 +209,7 @@ private fun RunCard(job: Job, run: FenceRun) {
             }
 
             SpecRow(stringResource(R.string.crew_plan_spec_type), run.fenceType.label())
-            SpecRow(
+            if (feet > 0.0) SpecRow(
                 stringResource(R.string.crew_plan_spec_length),
                 stringResource(R.string.rep_fmt_ft, "%.0f".format(feet)) +
                     if (usingManual) stringResource(R.string.crew_plan_measured_on_site) else ""

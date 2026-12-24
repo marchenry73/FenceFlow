@@ -4,8 +4,6 @@ import com.fenceestimator.app.data.BusinessProfile
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,7 +74,7 @@ class TwoPeopleOneSettingTest {
     @Test
     fun `what each side changed is kept`() {
         val mine = start.copy(reviewRequestTemplate = "New words")
-        val next = pull(mine, rowWith("markup" to JsonPrimitive(20.0)), unsent = true)!!
+        val next = pull(mine, rowWith("markup" to JsonPrimitive(20.0)), unsent = true)
         assertEquals("New words", next.profile.reviewRequestTemplate)
         assertEquals(20.0, next.profile.defaultMarkupPercent, 0.0)
         // And only this phone's own change is left to send.
@@ -87,14 +85,14 @@ class TwoPeopleOneSettingTest {
     fun `both changed the same one - the newer stands`() {
         val mine = start.copy(defaultMarkupPercent = 18.0)
         val row = rowWith("markup" to JsonPrimitive(20.0))
-        assertEquals(20.0, pull(mine, row, unsent = true, cloudNewer = true)!!.profile.defaultMarkupPercent, 0.0)
-        assertEquals(18.0, pull(mine, row, unsent = true, cloudNewer = false)!!.profile.defaultMarkupPercent, 0.0)
+        assertEquals(20.0, pull(mine, row, unsent = true, cloudNewer = true).profile.defaultMarkupPercent, 0.0)
+        assertEquals(18.0, pull(mine, row, unsent = true, cloudNewer = false).profile.defaultMarkupPercent, 0.0)
     }
 
     @Test
     fun `a newer row that did not touch my setting does not undo it`() {
         val mine = start.copy(defaultMarkupPercent = 18.0)
-        val next = pull(mine, rowWith("phone" to JsonPrimitive("1")), unsent = true)!!
+        val next = pull(mine, rowWith("phone" to JsonPrimitive("1")), unsent = true)
         assertEquals(18.0, next.profile.defaultMarkupPercent, 0.0)
         assertEquals("1", next.profile.phone)
     }
@@ -102,24 +100,26 @@ class TwoPeopleOneSettingTest {
     @Test
     fun `a phone whose clock runs ahead still takes the office's change`() {
         val next = pull(start, rowWith("labor_rate" to JsonPrimitive(14.0)), cloudNewer = false)
-        assertEquals(14.0, next!!.profile.defaultLaborRatePerFt, 0.0)
+        assertEquals(14.0, next.profile.defaultLaborRatePerFt, 0.0)
     }
 
     @Test
     fun `my overtime rule survives a pull that says nothing of it`() {
         val mine = start.copy(overtimeAfterHours = 44.0)
         val cloud = office(JsonObject(base - "ot_after_hours").toString())
-        assertEquals(44.0, pull(mine, cloud, unsent = true)!!.profile.overtimeAfterHours, 0.0)
+        assertEquals(44.0, pull(mine, cloud, unsent = true).profile.overtimeAfterHours, 0.0)
     }
 
     @Test
-    fun `the first pull after the update behaves as before`() {
-        assertNull(pull(start, rowWith("markup" to JsonPrimitive(20.0)), base = null, cloudNewer = false))
+    fun `the first pull takes what the cloud says and knows only that`() {
         val next = pull(start, office("""{"markup":20}"""), base = null)
-        assertNotNull(next)
-        assertEquals(20.0, next!!.profile.defaultMarkupPercent, 0.0)
+        assertEquals(20.0, next.profile.defaultMarkupPercent, 0.0)
         assertEquals(11.25, next.profile.defaultLaborRatePerFt, 0.0)
         assertEquals("only what the cloud said is known", setOf("markup"), next.base.keys)
+        // Review, 24 Dec: also when this phone's own stamp is the newer one. That
+        // pull used to be refused (null) for good; see NeverReadNeverOverwritesTest.
+        val ahead = pull(start, rowWith("markup" to JsonPrimitive(20.0)), base = null, cloudNewer = false)
+        assertEquals(20.0, ahead.profile.defaultMarkupPercent, 0.0)
     }
 
     @Test
@@ -140,7 +140,7 @@ class TwoPeopleOneSettingTest {
 
     @Test
     fun `words cleared with no signal stay cleared`() {
-        val next = pull(start.copy(reviewRequestTemplate = "", updatedAt = 2_000L), rowWith(), unsent = true)!!
+        val next = pull(start.copy(reviewRequestTemplate = "", updatedAt = 2_000L), rowWith(), unsent = true)
         assertEquals("", next.profile.reviewRequestTemplate)
         assertEquals(JsonPrimitive(""), settingsToPush(companySnapshot(next.profile), next.base)["review_template"])
     }

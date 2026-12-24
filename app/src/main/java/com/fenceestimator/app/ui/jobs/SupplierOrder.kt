@@ -28,11 +28,13 @@ internal fun supplierOrder(sheet: PullSheetState): SupplierOrder {
 }
 
 /**
- * Can the order go to this number as a text? A number somebody could dial:
- * seven digits or more. A supplier saved with "ask for Dana" or an extension
- * alone in the phone box gets no Text button rather than a draft to nobody.
+ * Can the order go to this number as a text? Only when the box holds a number
+ * the phone itself would dial ([firstPhone], the rule the draft is addressed
+ * by). A supplier saved with "ask for Dana", an extension alone, or
+ * "555-010 ext 4321" gets no Text button rather than a draft to nobody.
  */
-internal fun canTextOrderTo(phone: String?): Boolean = phone.orEmpty().count { it.isDigit() } >= 7
+internal fun canTextOrderTo(phone: String?): Boolean =
+    com.fenceestimator.app.ui.components.firstPhone(phone.orEmpty()).isNotEmpty()
 
 /** 22, not 22.0, and 2.5 kept as 2.5. */
 internal fun quantityWord(quantity: Double): String =

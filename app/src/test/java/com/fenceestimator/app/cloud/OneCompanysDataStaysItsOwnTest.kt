@@ -41,7 +41,7 @@ class OneCompanysDataStaysItsOwnTest {
         val mine = a.copy(phone = "", updatedAt = 9_000L)
         val b = CloudSettings(businessName = "B", phone = "555-0199")
 
-        val next = pulledSettings(mine, b, base, unsent = true, cloudNewer = false)!!
+        val next = pulledSettings(mine, b, base, unsent = true, cloudNewer = false)
         // This is the push the gate has to stop: nothing in the merge can tell
         // whose settings they were.
         assertEquals(JsonPrimitive(""), settingsToPush(companySnapshot(next.profile), next.base)["phone"])

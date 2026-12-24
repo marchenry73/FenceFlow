@@ -128,17 +128,26 @@ class SettingsViewModel(
             // the cloud is unreachable or the user backs out immediately. This
             // write is never gated on the push below, so a dead connection
             // cannot slow down or block the local save.
+            val guest = guestDemo()
             withContext(NonCancellable) {
                 SettingsSync.writing.withLock {
                     val stored = settingsStore.profile.first()
-                    val profile = if (guestDemo()) {
-                        profile.guestEditableOver(stored)
+                    if (guest) {
+                        // The theme and the language, as the phone's own (never
+                        // stamped, never marked unsent). Through [save] a
+                        // visitor's switch to Spanish stamped the COMPANY
+                        // settings as edited here, which outlives the demo: the
+                        // company that signed in next had its settings kept out
+                        // by that stamp, and this phone's defaults sent up.
+                        val mine = profile.guestEditableOver(stored)
+                        settingsStore.saveDevicePrefs(mine.themeMode, mine.language, stored.autoLockMinutes, stored.biometricUnlockEnabled)
                     } else {
-                        settingsFormOver(profile, opened, stored)
+                        settingsStore.save(settingsFormOver(profile, opened, stored))
                     }
-                    settingsStore.save(profile)
                 }
             }
+            // A demo has no company to send to.
+            if (guest) { _saved.tryEmit(true); return@launch }
 
             // Then push to the company account so a reinstall or a second phone
             // gets the same setup. This used to fail silently -- the "Saved"

@@ -203,11 +203,32 @@ object SettingsSync {
     @Volatile
     var mayExchange: suspend (companyId: String?) -> Boolean = { true }
 
+    /** The company signed in, or null when none is. Set at launch, beside [mayExchange]. */
+    @Volatile
+    var signedInCompany: () -> String? = { null }
+
     // Read here and not handed in: a save that waited its turn behind a pull
     // carried the markup from before it, and sent that back.
     private suspend fun send(store: SettingsStore): Result<Unit> = runCatching {
         // Left unsent, not lost: it goes up when its own company signs in.
         check(mayExchange(null)) { "These settings belong to another company" }
+        // A PHONE THAT HAS NEVER READ THE COMPANY'S SETTINGS READS THEM FIRST.
+        // With nothing known, everything this phone holds used to go up, and
+        // on a phone that had not pulled yet that is the factory's tax, markup,
+        // labour rate and minimums over the company's own (a Save, or "These
+        // prices are right", in the seconds before the first pull came back,
+        // or on a phone whose own clock stamp kept every pull out). So it
+        // asks first: what the company holds is taken, and only the rest goes.
+        // Cannot ask (no company, no signal): nothing is sent, and it stays
+        // unsent for the next pull to bring up.
+        if (decodeBase(store.companyBase()) == null) {
+            val company = checkNotNull(signedInCompany()) { "Not known yet which company these settings are for" }
+            val row = SupabaseModule.client.postgrest.from("company_settings")
+                .select { filter { eq("company_id", company) } }
+                .decodeSingleOrNull<SettingsRow>()
+            // No row: a company that has saved nothing yet. All of it goes, as before.
+            if (row != null) absorb(store, row)
+        }
         val mine = companySnapshot(store.profile.first())
         val base = decodeBase(store.companyBase())
         val changed = settingsToPush(mine, base)
@@ -263,42 +284,44 @@ object SettingsSync {
                     return@runCatching true
                 }
 
-            writing.lock()
-            var retry = false
-            val changedHere = try {
-                val local = store.profile.first()
-
-                // The cloud only wins when it is genuinely newer.
-                //
-                // This used to overwrite every local value unconditionally, and it
-                // runs on every session refresh -- so a save whose push had not
-                // landed was quietly undone on the next app start. The user saw a
-                // setting they had changed revert after an update and reasonably
-                // concluded the save was broken. It was not: it was being
-                // overwritten by an older copy.
-                //
-                // That clock now only decides for a phone with no record of what
-                // the cloud held, and between two people who changed the same
-                // setting. Everything else is settled setting by setting.
-                val base = decodeBase(store.companyBase())
-                val unsent = store.hasUnsentCompanyEdit()
-                val next = pulledSettings(local, row.settings, base, unsent, cloudIsNewer(row.updatedAt, local.updatedAt))
-                    ?: return@runCatching false
-
-                // Newer is not the same as complete, and that gap was the bug. The
-                // row that wins here may carry two keys out of twenty-three -- the
-                // office saving one thing stamps updated_at for all of them. The
-                // merge is per-field for exactly that reason: winning the timestamp
-                // earns the cloud the fields it actually sent, and nothing else.
-                if (next.profile != local) store.save(next.profile, stamp = false)
-                store.recordCompanyBase(next.base.toString(), sent = base == null)
-                // A save made with no signal used to stay on this phone for good.
-                retry = base != null && unsent
-                next.profile != local
-            } finally { writing.unlock() }
-            if (retry) send(store)
-            changedHere
+            val taken = absorb(store, row)
+            // A save made with no signal used to stay on this phone for good.
+            if (taken.unsent) send(store)
+            taken.changedHere
         }
+
+    private class Absorbed(val changedHere: Boolean, val unsent: Boolean)
+
+    /** One cloud row into the store, and what the cloud is now known to hold. */
+    private suspend fun absorb(store: SettingsStore, row: SettingsRow): Absorbed = writing.withLock {
+        val local = store.profile.first()
+
+        // This used to overwrite every local value unconditionally, and it
+        // runs on every session refresh -- so a save whose push had not
+        // landed was quietly undone on the next app start. The user saw a
+        // setting they had changed revert after an update and reasonably
+        // concluded the save was broken. It was not: it was being
+        // overwritten by an older copy.
+        //
+        // The clock now only decides between two people who changed the same
+        // setting. Everything else is settled setting by setting, and a phone
+        // with no record of what the cloud held takes what the cloud says
+        // ([pulledSettings]).
+        val base = decodeBase(store.companyBase())
+        val unsent = store.hasUnsentCompanyEdit()
+        val next = pulledSettings(local, row.settings, base, unsent, cloudIsNewer(row.updatedAt, local.updatedAt))
+
+        // Newer is not the same as complete, and that gap was the bug. The
+        // row that wins here may carry two keys out of twenty-three -- the
+        // office saving one thing stamps updated_at for all of them. The
+        // merge is per-field for exactly that reason: winning the timestamp
+        // earns the cloud the fields it actually sent, and nothing else.
+        if (next.profile != local) store.save(next.profile, stamp = false)
+        // Still unsent while there is an edit of this phone's: the send that
+        // follows clears it once the cloud has taken what is left to say.
+        store.recordCompanyBase(next.base.toString(), sent = !unsent)
+        Absorbed(changedHere = next.profile != local, unsent = unsent)
+    }
 }
 
 /** The company settings on this phone, as a push would send them. */
@@ -325,8 +348,17 @@ internal class PulledSettings(val profile: BusinessProfile, val base: JsonObject
 
 /**
  * [local] after taking [cloud], keeping what was changed here and not sent.
- * Where both sides changed the same setting the newer one stands. Null when
- * there is nothing to go by ([base] is null) and this phone's copy is newer.
+ * Where both sides changed the same setting the newer one stands.
+ *
+ * With nothing to go by ([base] is null: this phone has never read the
+ * company's settings) what the cloud says stands, whatever the clocks say.
+ * It used to be refused whenever this phone's own stamp was the newer one, and
+ * a stamp is easy to come by with no real edit behind it: "These prices are
+ * right" pressed before the first pull came back, a demo's theme change, work
+ * done signed out. The pull was then refused for good, the phone priced new
+ * jobs on the factory's tax, markup and labour rate, and its next save sent
+ * those up as the company's. The settings the cloud does NOT say are still
+ * this phone's own, and are what is left to send.
  */
 internal fun pulledSettings(
     local: BusinessProfile,
@@ -334,12 +366,16 @@ internal fun pulledSettings(
     base: JsonObject?,
     unsent: Boolean,
     cloudNewer: Boolean
-): PulledSettings? {
-    if (base == null && !cloudNewer) return null
+): PulledSettings {
     val taken = local.mergedWith(cloud)
     val said = SettingsSync.json.encodeToJsonElement(CloudSettings.serializer(), cloud).jsonObject.keys
     val theirs = companySnapshot(taken)
-    val known = JsonObject(theirs.filterKeys { it in said })
+    // What the cloud is known to hold is what it SAID. "Prices reviewed" is the
+    // one key whose merge keeps this phone's answer over a stored false, and
+    // recording the merged true here as the cloud's made that answer look sent:
+    // it never went up (review, 24 Dec, NeverReadNeverOverwritesTest).
+    val known = JsonObject(theirs.filterKeys { it in said } +
+        listOfNotNull(cloud.pricesReviewed?.let { "prices_reviewed" to JsonPrimitive(it) }))
     if (base == null || !unsent) return PulledSettings(taken, known)
 
     val kept = settingsToPush(companySnapshot(local), base)
