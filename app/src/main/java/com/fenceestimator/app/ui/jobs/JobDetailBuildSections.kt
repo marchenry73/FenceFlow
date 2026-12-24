@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -673,35 +674,54 @@ internal fun OrderFields(
     // The order, composed and waiting to be read over. Null until the button
     // is pressed; the press itself sends nothing.
     var orderLetter by remember { mutableStateOf<String?>(null) }
-    Button(
-        onClick = {
-            val to = selected?.email.orEmpty()
-            // No materials worked out: the fences themselves, with their size.
-            val what = order.lines.ifEmpty {
-                building.map {
-                    val feet = TemplateFiller.feetWord(com.fenceestimator.app.estimate.EstimateEngine.linearFeet(job, listOf(it)))
-                    val ft = context.getString(R.string.word_ft)
-                    val high = TemplateFiller.feetWord(it.shownHeightFt)
-                    "- " + listOf(
-                        it.label, context.getString(it.fenceType.labelRes()), it.colorOrFinish,
-                        if (feet.isEmpty()) "" else "$feet $ft",
-                        if (high.isEmpty()) "" else context.getString(R.string.jd_order_high, high)
-                    ).filter { part -> part.isNotBlank() }.distinct().joinToString(", ")
-                }
+    // One letter for both ways of sending it, written when a button is pressed.
+    val composeOrder: () -> String = {
+        // No materials worked out: the fences themselves, with their size.
+        val what = order.lines.ifEmpty {
+            building.map {
+                val feet = TemplateFiller.feetWord(com.fenceestimator.app.estimate.EstimateEngine.linearFeet(job, listOf(it)))
+                val ft = context.getString(R.string.word_ft)
+                val high = TemplateFiller.feetWord(it.shownHeightFt)
+                "- " + listOf(
+                    it.label, context.getString(it.fenceType.labelRes()), it.colorOrFinish,
+                    if (feet.isEmpty()) "" else "$feet $ft",
+                    if (high.isEmpty()) "" else context.getString(R.string.jd_order_high, high)
+                ).filter { part -> part.isNotBlank() }.distinct().joinToString(", ")
             }
-            orderLetter = TemplateFiller.fillOrderTemplate(
-                template = profile.orderEmailTemplate,
-                customerName = job.customerName,
-                address = job.address,
-                lineItems = what.joinToString("\n"),
-                total = askPrice,
-                businessName = profile.businessName
-            )
-        },
+        }
+        TemplateFiller.fillOrderTemplate(
+            template = profile.orderEmailTemplate,
+            customerName = job.customerName,
+            address = job.address,
+            lineItems = what.joinToString("\n"),
+            total = askPrice,
+            businessName = profile.businessName
+        )
+    }
+    Button(
+        onClick = { orderLetter = composeOrder() },
         enabled = selected != null,
         modifier = Modifier.fillMaxWidth()
     ) {
         Text(if (selected == null) stringResource(R.string.jd_add_manufacturer_first) else stringResource(R.string.jd_email_order_to, selected.name))
+    }
+    // BY TEXT TOO: many yards take orders on the counter's mobile. The same
+    // letter opens as a draft in the phone's own texting app, to the number
+    // saved for the supplier; the person reads it there and sends it, so
+    // nothing leaves without a look. Only for a supplier with a number that
+    // can be dialled: no button is better than a draft to nobody.
+    if (selected != null && canTextOrderTo(selected.phone)) {
+        val textFailed = stringResource(R.string.jd_text_order_failed)
+        OutlinedButton(
+            onClick = {
+                if (!IntentHelpers.openSmsDraft(context, selected.phone, composeOrder())) {
+                    android.widget.Toast.makeText(context, textFailed, android.widget.Toast.LENGTH_LONG).show()
+                }
+            },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) {
+            Text(stringResource(R.string.jd_text_order_to, selected.name))
+        }
     }
     // SENT BY FENCEFLOW, from the company's own address, so the supplier's
     // reply and their order confirmation come back to the business rather

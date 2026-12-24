@@ -760,6 +760,8 @@
     <string name="jd_order_subject">Pedido nuevo -- %1$s, %2$s</string>
     <string name="jd_add_manufacturer_first">Agrega un fabricante primero</string>
     <string name="jd_email_order_to">Enviar pedido por correo a %1$s</string>
+    <string name="jd_text_order_to">Enviar pedido por mensaje a %1$s</string>
+    <string name="jd_text_order_failed">No se abrió ninguna app de mensajes en este dispositivo. Envía el pedido por correo.</string>
     <string name="jd_hoa_name">Nombre de la HOA</string>
     <string name="jd_hoa_email">Correo de la HOA</string>
     <string name="jd_hoa_status">Estado de aprobación de la HOA</string>

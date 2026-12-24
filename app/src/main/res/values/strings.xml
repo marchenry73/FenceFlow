@@ -798,6 +798,8 @@
     <string name="jd_order_subject">New Order -- %1$s, %2$s</string>
     <string name="jd_add_manufacturer_first">Add a manufacturer first</string>
     <string name="jd_email_order_to">Email Order to %1$s</string>
+    <string name="jd_text_order_to">Text Order to %1$s</string>
+    <string name="jd_text_order_failed">No texting app opened on this device. Email the order instead.</string>
     <string name="jd_hoa_name">HOA name</string>
     <string name="jd_hoa_email">HOA email</string>
     <string name="jd_hoa_status">HOA approval status</string>

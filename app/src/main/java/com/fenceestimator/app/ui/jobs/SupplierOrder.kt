@@ -27,6 +27,13 @@ internal fun supplierOrder(sheet: PullSheetState): SupplierOrder {
     return SupplierOrder(lines, sheet.runsWithoutTakeoff + sheet.runsNotMeasurable)
 }
 
+/**
+ * Can the order go to this number as a text? A number somebody could dial:
+ * seven digits or more. A supplier saved with "ask for Dana" or an extension
+ * alone in the phone box gets no Text button rather than a draft to nobody.
+ */
+internal fun canTextOrderTo(phone: String?): Boolean = phone.orEmpty().count { it.isDigit() } >= 7
+
 /** 22, not 22.0, and 2.5 kept as 2.5. */
 internal fun quantityWord(quantity: Double): String =
     String.format(Locale.US, "%.2f", quantity).trimEnd('0').trimEnd('.')
