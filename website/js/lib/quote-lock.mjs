@@ -53,6 +53,43 @@ export async function unlockAvailable(db) {
   }
 }
 
+// A NEW LINK (review, 24 Dec). Clearing the lock does not stop whoever holds
+// the link from locking it again a minute later; nothing can, while they hold
+// a link that works. A new quote_token ends it: the old link stops opening for
+// everyone, and only the link the office sends next works. No SQL: the token
+// is an ordinary column a login that sees money may write (hold_money_columns
+// puts it back, with no error, for any other login, so the answer is judged
+// by what was stored). The lock and the miss count stay on the job: they are
+// the office's to clear (r126), or run out by themselves within a day.
+
+/** A fresh link token: a random UUID, as the database makes them. Null when the browser cannot make one. */
+export function newQuoteToken(cryptoLike = globalThis.crypto) {
+  try {
+    const t = cryptoLike && typeof cryptoLike.randomUUID === 'function' ? String(cryptoLike.randomUUID()).toLowerCase() : '';
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(t) ? t : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Gives the job a new link. The token when it was stored; false when the job
+ * kept its old one (this login may not change it, or the job is gone);
+ * { error } with the reason.
+ */
+export async function renewQuoteLink(db, jobId, token) {
+  if (!token) return { error: 'no token' };
+  try {
+    const { data, error } = await db.from('jobs').update({ quote_token: token })
+      .eq('id', jobId).is('deleted_at', null).select('id, quote_token');
+    if (error) return { error: error.message || 'error' };
+    const row = Array.isArray(data) ? data[0] : null;
+    return row && String(row.quote_token).toLowerCase() === token ? token : false;
+  } catch (e) {
+    return { error: String(e?.message || e) };
+  }
+}
+
 /** Lifts the lock. 'CLEARED' | 'NOT_LOCKED' | 'NOT_FOUND', or { error } with the reason. */
 export async function clearQuoteLock(db, jobId) {
   try {

@@ -388,6 +388,9 @@
      own ink. The page's --line border is about 1.3:1 on --warn-bg in the
      light theme, so a plain .btn-ghost would read as loose text there. */
   #q_reapproval .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}
+  /* The same on the amber "quote link is locked" strip (Make a new link). */
+  #q_phone_lock .btn-ghost{border-color:var(--warn);color:var(--warn-fg)}
+  #q_phone_lock .btn-ghost:hover{background:transparent;border-color:var(--warn-fg)}
   /* Calendar */
   .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap}
   .cal-head .nav{display:flex;gap:6px;flex-wrap:wrap}
@@ -5332,10 +5335,14 @@
       <!-- The link's phone check is locked (js/lib/quote-lock.mjs). Shown only
            while a lock stands; the button only to the owner and a manager and
            only once supabase_r126 answers. It lifts the lock and keeps the
-           miss count, so it is never the guesser's reset. -->
+           miss count, so it is never the guesser's reset. "Make a new link"
+           (owner and manager, no SQL needed) is for a link somebody else
+           holds: the old link stops opening, so nobody can lock the new one. -->
       <div id="q_phone_lock" role="status" style="display:none;margin-top:9px;padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg)">
         <div id="q_phone_lock_text" style="overflow-wrap:anywhere"></div>
-        <button class="btn btn-sm" id="q_phone_unlock" style="display:none;margin-top:8px;min-height:44px" data-t="qLockClearBtn">Clear the lock</button>
+        <div id="q_phone_newlink_hint" style="display:none;margin-top:6px;overflow-wrap:anywhere" data-t="qLockNewLinkHint">If it was not them, somebody else has the link. Make a new link and send it to the customer: the old one stops opening.</div>
+        <button class="btn btn-sm" id="q_phone_unlock" style="display:none;margin:8px 8px 0 0;min-height:44px" data-t="qLockClearBtn">Clear the lock</button>
+        <button class="btn btn-sm btn-ghost" id="q_phone_newlink" type="button" style="display:none;margin:8px 0 0 0;min-height:44px" data-t="qLockNewLinkBtn">Make a new link</button>
         <div class="msg" id="q_phone_lock_msg" style="margin-top:6px"></div>
       </div>
       <div class="msg err" id="q_block" style="display:none"></div>
@@ -6341,7 +6348,7 @@ import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
-import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
+import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock, newQuoteToken, renewQuoteLink } from './js/lib/quote-lock.mjs';
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
   CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith, crewHoldSameAs } from './js/lib/crew-hold.mjs';
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
@@ -24493,9 +24500,12 @@ async function paintQuotePhoneLock(j, keepMsg){
   if (openJob !== j) return;
   const lock = row && !j.cancelled_at ? quoteLockShown(row, Date.now()) : null;
   box.style.display = lock || keepMsg ? '' : 'none';
-  if (!lock) { $('q_phone_lock_text').textContent = ''; $('q_phone_unlock').style.display = 'none'; return; }
+  const newLink = on => { $('q_phone_newlink').style.display = $('q_phone_newlink_hint').style.display = on ? '' : 'none'; $('q_phone_newlink').disabled = false; };
+  if (!lock) { $('q_phone_lock_text').textContent = ''; $('q_phone_unlock').style.display = 'none'; newLink(false); return; }
   const until = lock.until.toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const may = mayClearQuoteLock(profile && profile.role);
+  // A new link needs no SQL of its own, so it is offered before r126 too.
+  newLink(may);
   // A probe that failed (no signal, a session being renewed) is asked again
   // at the next paint; only a real answer is kept for the page.
   if (may && quoteUnlockLive === null) quoteUnlockLive = await unlockAvailable(db);
@@ -24506,6 +24516,31 @@ async function paintQuotePhoneLock(j, keepMsg){
   const btn = $('q_phone_unlock');
   btn.style.display = canClear ? '' : 'none';
   btn.disabled = false;
+}
+/* Somebody else holds the link and keeps locking it: the job gets a new one.
+   The old link stops opening for everyone, so the office is asked first and
+   told to send the new one. Judged by what was stored (renewQuoteLink). */
+async function renewQuoteLinkOfOpenJob(){
+  const j = openJob;
+  if (!j || !mayClearQuoteLock(profile && profile.role)) return;
+  if (!confirm(tr('qLockNewLinkAsk'))) return;
+  const btn = $('q_phone_newlink');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  const token = newQuoteToken();
+  const got = token ? await renewQuoteLink(db, j.id, token) : { error: tr('qLockNewLinkNoBrowser') };
+  if (got !== token) {
+    if (openJob !== j) return;
+    btn.disabled = false;
+    return msg('q_phone_lock_msg', got && got.error ? tr('qLockNewLinkFailed', plainError(got.error) || tr('errNetwork')) : tr('qLockNewLinkNone'), 'err');
+  }
+  // The job's own object, so the list, Copy link and Email all hand out the new link.
+  j.quote_token = token;
+  if (openJob !== j) return;
+  $('q_link').textContent = quoteLinkFor(j);
+  await paintQuotePhoneLock(j, true);
+  if (openJob !== j) return;
+  msg('q_phone_lock_msg', tr('qLockNewLinkDone'), 'ok');
 }
 async function clearQuotePhoneLock(){
   const j = openJob;
@@ -39807,6 +39842,7 @@ $('reapprovalHistoryRows').addEventListener('click', async (e) => {
    beside the one the banner already has, so both live in one place. */
 $('q_reapproval_tell').addEventListener('click', offerReapprovalEmail);
 $('q_phone_unlock').addEventListener('click', clearQuotePhoneLock);
+$('q_phone_newlink').addEventListener('click', renewQuoteLinkOfOpenJob);
 $('jhCrewHoldCopy').addEventListener('click', copyCrewHoldLetter);
 $('jhCrewHoldEmail').addEventListener('click', emailCrewHold);
 $('jhCrewHoldMark').addEventListener('click', markCrewHoldToldByHand);
