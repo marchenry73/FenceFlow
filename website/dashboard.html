@@ -24307,12 +24307,24 @@ async function emailCrewHold(){
 /* Reached from composeSent() alone: a send that failed, was refused or is
    unconfirmed never marks the customer as told. */
 async function markCrewHoldToldAfterEmail(jobId){
+  const hereNow = () => openJob && openJob.id === jobId;
+  // The hand button's rule: only a login that may edit jobs writes "told".
+  // The email itself went; the strip keeps saying NOT told.
+  if (!mayMarkCrewHoldTold(hasPerm)) return msg(hereNow() ? 'jhCrewHoldMsg' : 'jobsMsg', tr('crewHoldStampNone'), 'err');
+  // Told about this hold already (an earlier email, a call): the first day
+  // stands, here and on the phone. A failed read stamps, as before.
+  const stored = await readCrewHold(db, jobId).catch(() => undefined);
+  const shown = stored ? crewHoldShown(stored) : null;
+  if (shown && shown.toldAt) {
+    if (hereNow()) { await paintCrewHold(openJob, true); if (hereNow()) msg('jhCrewHoldMsg', tr('crewHoldMarked'), 'ok'); }
+    return;
+  }
   // Never stamped before the hold itself (the phone's clock wrote that one).
-  const held = (crewHoldOn && crewHoldOn.jobId === jobId ? crewHoldOn.hold.since
+  const held = (stored && stored.blocked_at) || (crewHoldOn && crewHoldOn.jobId === jobId ? crewHoldOn.hold.since
     : (crewHolds || []).find(r => r && String(r.id) === String(jobId))?.blocked_at) || null;
   const at = toldStampIso(held, Date.now());
   const got = await markCrewHoldTold(db, jobId, at);
-  const here = openJob && openJob.id === jobId;
+  const here = hereNow();
   if (got !== true) {
     const why = got && got.error ? tr('crewHoldStampFailed', plainError(got.error) || tr('errNetwork')) : tr('crewHoldStampNone');
     return msg(here ? 'jhCrewHoldMsg' : 'jobsMsg', why, 'err');
