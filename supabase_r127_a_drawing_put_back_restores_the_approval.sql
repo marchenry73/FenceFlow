@@ -46,18 +46,37 @@
 -- an older hole that was written up on 28 Sep and never applied
 -- (supabase_r10_restore_change_order_latch.sql, STATUS: UNAPPLIED): the
 -- approval coming back fires "90_mark_change_orders_accepted", which marks
--- EVERY unmarked change order as already inside the agreed price, also one
--- the customer signed while the approval was withdrawn. That order's money
--- would drop off the bill. Until tonight's fix no signed-in restore landed,
--- so nobody could reach it; with section 1 alone anybody could. So:
---   2. mark_change_orders_accepted(): r10's body, word for word (during a
---      restore, an order signed after the withdrawal stays unmarked and
---      billable; every other approval is unchanged).
+-- EVERY unmarked change order as already inside the agreed price. That
+-- order's money would drop off the bill. Until tonight's fix no signed-in
+-- restore landed, so nobody could reach it; with section 1 alone anybody
+-- could. So:
+--   2. mark_change_orders_accepted(): r6's body (live) with one early return:
+--      during a restore NO order is marked. A restore puts back the approval
+--      of the first yes and leaves accepted_total as that yes fixed it; every
+--      order that price covers was marked at that moment. An order that is
+--      still unmarked when the drawing is put back (added since, signed or
+--      not) is by construction NOT inside accepted_total, and the bill is
+--      accepted_total plus the unmarked orders signed since. So after a
+--      restore the bill is exactly what it would be had the drawing never
+--      been touched. Every other approval marks as before.
+--      (Review 24 Dec: r10's own rule, "mark what was signed before the
+--      withdrawal", was first copied here and is wrong for that reason: an
+--      order added and signed between the first yes and the withdrawal was
+--      marked by the restore and its money left the bill; one still unsigned
+--      was marked and never billed when signed later.)
 --   3. reapp_restore_approval(): r93's body (applied 12 Dec, the newest) with
---      r10's three lines that tell the mark the moment of the withdrawal.
---      r10's own restore is NOT used: it predates r93 and would measure a job
---      with no saved scale the old way again.
--- Do NOT run supabase_r10_restore_change_order_latch.sql after this file.
+--      (a) two lines that tell the mark a restore is under way
+--      (app.reapproval_restore), and (b) a look at the row after the write:
+--      if the approval is not the one being put back (an older hold run
+--      again after this file, or the customer's own new yes landed in the
+--      same moment), everything this call wrote is undone and it answers
+--      false: the wait, the history and the audit rows never again say
+--      "restored" over a job that is not approved. The same for the refusal
+--      of r125 (another option of the quote was chosen meanwhile): the
+--      drawing's save goes through, the approval does not come back.
+-- Do NOT run supabase_r10_restore_change_order_latch.sql at all: this file
+-- replaces it. Running supabase_r6_price_stability.sql, r8, r10 or r93 again
+-- after this file takes sections 2 or 3 back out: run this file again then.
 --
 -- The body below also carries r126's branch (the office clears the phone
 -- lock), and r126's file carries this one: the two files state the SAME
@@ -77,22 +96,26 @@
 -- (tests/a736 works these three values out from the files and fails if this
 -- header and the files ever disagree.)
 --
--- TO TRY on the copy (three checks, all as role authenticated with
+-- TO TRY on the copy (four checks, all as role authenticated with
 -- request.jwt.claims set to a member of the job's company):
 --   1. approve a job, change a run's points (approval goes, reapproval set),
 --      put the points back: quote_approved_at is back to the first approval's
 --      time and name, reapproval_required_at is null.
 --   2. update jobs set quote_approved_at = now() where id = <an unapproved
 --      job>: still null afterwards (the hold is as tight as before).
---   3. sign a change order while the approval is withdrawn, then put the
---      points back: the approval returns and that order's in_accepted_total
---      is still false; an order signed before the withdrawal is true.
+--   3. after the approval, add two change orders and sign one; change the
+--      points (approval goes), add and sign a third, put the points back:
+--      the approval returns and all three orders' in_accepted_total are
+--      still false (an order that existed at the first approval stays true).
+--   4. select public.reapp_restore_approval(...) as authenticated: refused
+--      (permission denied).
 -- scripts/test-r127-restore-as-signed-in-sql.mjs does 1 and 2 on PGlite
 -- (written with this file, NEVER RUN: PGlite is not installed on the shift
--- PC); 3 is the probe in tests/a16-latch-restore-change-order.test.mjs.
+-- PC); 3 and 4 have no script yet.
 --
--- KIND: three function bodies. No column, no constraint, no data, no grant
--- (create or replace keeps each function's grants as they are).
+-- KIND: three function bodies, and one revoke said again (section 3; the
+-- same as supabase_r8_restore_proof_whole_job.sql's, already live). No
+-- column, no constraint, no data.
 -- ALREADY AFFECTED JOBS are not repaired here: the last query lists them.
 -- TO UNDO: where r126 was never run, run section 4 of
 -- supabase_reapproval_on_drawing_change.sql again. Where r126 is in, run this
@@ -168,51 +191,43 @@ begin
 end;
 $function$;
 
--- ---------- 2. a restore does not cover an order signed since ------------
--- supabase_r10_restore_change_order_latch.sql PART 1, unchanged.
+-- ---------- 2. a restore marks no change order ----------------------------
+-- supabase_r6_price_stability.sql's body (live) with the one early return.
 create or replace function public.mark_change_orders_accepted()
  returns trigger
  language plpgsql
  security definer
  set search_path to 'public'
 as $function$
-declare
-    restore_cutoff timestamptz;
 begin
+    -- r127: set by reapp_restore_approval() alone, around its one UPDATE. The
+    -- approval being put back fixed accepted_total at the first yes, and
+    -- every order that price covers was marked then. One still unmarked is
+    -- not inside it and stays billable once signed, as if the drawing had
+    -- never been touched. Absent on every other approval: unchanged.
+    if coalesce(current_setting('app.reapproval_restore', true), '') = '1' then
+        return null;
+    end if;
     if (tg_op = 'INSERT' and new.accepted_total is not null)
        or (tg_op = 'UPDATE' and (
                (new.quote_approved_at is not null and new.quote_approved_at is distinct from old.quote_approved_at)
             or (new.signed_at is not null and new.signed_at is distinct from old.signed_at)
             or (new.accepted_total is not null and new.accepted_total is distinct from old.accepted_total))) then
-
-        -- Set by reapp_restore_approval() alone, to the moment
-        -- (quote_reapprovals.at) the approval it is putting back was
-        -- withdrawn. Absent on every ordinary approval -- a fresh online
-        -- approval, a drawn signature, an office correction to
-        -- accepted_total -- so current_setting(..., true) reads null and the
-        -- extra AND below is a no-op: those paths are unchanged.
-        restore_cutoff := nullif(current_setting('app.reapproval_restore_signed_cutoff', true), '')::timestamptz;
-
         update public.change_orders co
            set in_accepted_total = true
          where co.company_id = new.company_id
            and co.job_sync_id = new.sync_id
            and co.deleted_at is null
-           and not co.in_accepted_total
-           -- The only change: during a restore, an order signed AFTER the
-           -- withdrawal it is undoing never existed, signed, at the price
-           -- being put back -- it stays unmarked, and billable. One signed
-           -- before the withdrawal (or never signed) was already inside that
-           -- price and is marked exactly as it always has been.
-           and (restore_cutoff is null or co.signed_at is null or co.signed_at <= restore_cutoff);
+           and not co.in_accepted_total;
     end if;
     return null;
 end;
 $function$;
 
--- ---------- 3. the restore says when the approval was withdrawn ----------
--- supabase_r93_a_job_with_no_saved_scale_is_measured_too.sql's body, plus the
--- three set_config lines that name app.reapproval_restore_signed_cutoff.
+-- ---------- 3. the restore says it is one, and checks that it landed ------
+-- supabase_r93_a_job_with_no_saved_scale_is_measured_too.sql's body, plus
+-- the set_config lines that name app.reapproval_restore, the look at the row
+-- after the write, and the handler that undoes a restore that did not land.
 create or replace function public.reapp_restore_approval(
     jid uuid, run_sync uuid, q public.quote_reapprovals)
 returns boolean
@@ -225,6 +240,7 @@ declare
     who uuid := auth.uid();
     who_email text;
     job_now text;
+    landed_at timestamptz;
 begin
     select * into j from public.jobs where id = jid;
     if not found then return false; end if;
@@ -263,10 +279,10 @@ begin
        and run_sync_id is not distinct from run_sync
        and resolved_at is null;
 
-    -- r10: tell mark_change_orders_accepted() the moment THIS approval was
-    -- withdrawn. Local to this transaction, cleared beside the flag below
-    -- and in the exception handler.
-    perform set_config('app.reapproval_restore_signed_cutoff', q.at::text, true);
+    -- Tell mark_change_orders_accepted() (section 2) this approval is one
+    -- coming back. Local to this transaction, cleared beside the flag below
+    -- and in the exception handlers.
+    perform set_config('app.reapproval_restore', '1', true);
 
     -- The flag hold_quote_gate_columns() (section 1) and
     -- 11_hold_reapproval_columns let this one UPDATE through on.
@@ -279,7 +295,16 @@ begin
         reapproval_reason                  = ''
       where id = jid;
     perform set_config('app.reapproval_clear', '0', true);
-    perform set_config('app.reapproval_restore_signed_cutoff', '', true);
+    perform set_config('app.reapproval_restore', '0', true);
+
+    -- Never say restored on trust: a hold that pinned the approval (an older
+    -- hold_quote_gate_columns() run again after this file) gives no error, and
+    -- the customer's own new yes may have landed first. The handler below
+    -- takes back everything written above; the job keeps waiting as it was.
+    select quote_approved_at into landed_at from public.jobs where id = jid;
+    if landed_at is distinct from q.prior_approved_at then
+        raise exception 'restore_not_landed' using errcode = 'FF127';
+    end if;
 
     -- On the record, in the same two places a withdrawal is recorded, so a
     -- restored approval is never something that just happened quietly.
@@ -301,17 +326,30 @@ begin
         coalesce(who_email, 'system'), '');
 
     return true;
-exception when others then
-    perform set_config('app.reapproval_clear', '0', true);
-    perform set_config('app.reapproval_restore_signed_cutoff', '', true);
-    raise;
+exception
+    -- FF127: the look above. FF409: r125, another option of this quote was
+    -- chosen meanwhile. Entering a handler undoes every write of this call,
+    -- so the drawing's own save goes on and nothing says "restored".
+    when sqlstate 'FF127' or sqlstate 'FF409' then
+        perform set_config('app.reapproval_clear', '0', true);
+        perform set_config('app.reapproval_restore', '0', true);
+        return false;
+    when others then
+        perform set_config('app.reapproval_clear', '0', true);
+        perform set_config('app.reapproval_restore', '0', true);
+        raise;
 end;
 $fn$;
+
+-- As supabase_r8_restore_proof_whole_job.sql left it (live): nobody calls the
+-- restore by hand. Said again here because since section 1 it really approves.
+revoke all on function public.reapp_restore_approval(uuid, uuid, public.quote_reapprovals)
+    from public, anon, authenticated;
 
 commit;
 
 -- Checks, one row each; every row should read true after the file.
-select 'the hold is still the first trigger on jobs' as check,
+select 'the hold''s trigger is on jobs' as check,
        exists (select 1 from pg_trigger
                 where tgname = '00_hold_quote_gate'
                   and tgrelid = 'public.jobs'::regclass and not tgisinternal) as ok
@@ -320,7 +358,17 @@ select 'the hold knows the restore',
        position('old.reapproval_required_at is not null' in
                 (select prosrc from pg_proc
                   where pronamespace = 'public'::regnamespace
-                    and proname = 'hold_quote_gate_columns')) > 0;
+                    and proname = 'hold_quote_gate_columns')) > 0
+union all
+select 'a restore marks no change order',
+       position('app.reapproval_restore' in
+                (select prosrc from pg_proc
+                  where pronamespace = 'public'::regnamespace
+                    and proname = 'mark_change_orders_accepted')) > 0
+union all
+select 'no signed-in caller can run the restore by hand',
+       not has_function_privilege('authenticated',
+           'public.reapp_restore_approval(uuid, uuid, public.quote_reapprovals)', 'execute');
 
 -- Jobs the fault already reached: a restore was recorded ("Back to the
 -- approved drawing") and the job is neither approved nor waiting for a new

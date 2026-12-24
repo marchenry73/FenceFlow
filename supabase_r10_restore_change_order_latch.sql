@@ -3,6 +3,13 @@
 -- it never priced
 -- Run in: Supabase -> SQL Editor -> New query -> Run  (safe to re-run)
 --
+-- DO NOT RUN (24 Dec 2026): replaced by
+-- supabase_r127_a_drawing_put_back_restores_the_approval.sql. This file's
+-- rule still marks an order added and signed between the first approval and
+-- the withdrawal (its money leaves the bill: accepted_total never held it),
+-- and an order still unsigned at the restore; its restore also predates r93.
+-- Kept for the record and for tests/a16.
+--
 -- STATUS: UNAPPLIED. Nothing in this file has been run against the live
 -- database. It is a drafted, reviewed fix, staged for whoever decides to
 -- apply it. Two functions are replaced, in place, same signatures, same

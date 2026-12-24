@@ -221,9 +221,13 @@ test("r127 is written and not run; r126 and r127 state one and the same hold, so
   const code = noComments(R127);
   const NAMES = ["hold_quote_gate_columns", "mark_change_orders_accepted", "reapp_restore_approval"];
   assert.equal((code.match(/create or replace function/g) ?? []).length, 3);
-  const outside = NAMES.reduce((s, n) => s.replace(body(code, n), ""), code);
+  // One revoke, r8's own (live), said again: since section 1 the restore really approves (a741).
+  const revoke = /revoke all on function public\.reapp_restore_approval\(uuid, uuid, public\.quote_reapprovals\)\s+from public, anon, authenticated;/;
+  assert.match(code, revoke);
+  assert.match(noComments(R8), revoke);
+  const outside = NAMES.reduce((s, n) => s.replace(body(code, n), ""), code).replace(revoke, "");
   assert.doesNotMatch(outside, /\b(drop|alter|delete|truncate|insert|update|grant|revoke)\b/i,
-    "three function bodies; outside them no data touched, no repair, no grant moved");
+    "three function bodies; outside them no data touched, no repair, no grant given");
   assert.equal(body(R127, "hold_quote_gate_columns"), body(R126, "hold_quote_gate_columns"));
 
   // The hold, less the two added branches, is the live text.
@@ -252,30 +256,38 @@ test("r127 is written and not run; r126 and r127 state one and the same hold, so
   assert.match(PRINT, /^COLUMN field_changes\.at timestamp with time zone/m, "the list's date column exists");
 });
 
-test("a restore that lands must not cover a change order signed since: r10's rule goes in with it, on r93's restore", () => {
-  // r10 (UNAPPLIED since 28 Sep) wrote this up; while no signed-in restore
-  // landed nobody could reach it. Its restore predates r93, so r127 carries
-  // r10's mark word for word and r93's restore plus r10's three lines.
-  const R10 = read("supabase_r10_restore_change_order_latch.sql");
+test("a restore that lands must not cover a change order the first yes did not: the mark steps aside, on r93's restore", () => {
+  // r10 (UNAPPLIED since 28 Sep) wrote the hole up; while no signed-in restore
+  // landed nobody could reach it. The 24 Dec review found r10's own rule still
+  // loses money (a741 runs it), so r127 carries r6's live mark with one early
+  // return and r93's restore with the lines below.
   const R93 = read("supabase_r93_a_job_with_no_saved_scale_is_measured_too.sql");
   const R6 = read("supabase_r6_price_stability.sql");
   const lastDef = (sql, n) => body(sql.slice(sql.lastIndexOf(`\ncreate or replace function public.${n}(`)), n);
 
-  const mark = lastDef(R127, "mark_change_orders_accepted");
-  assert.equal(mark, lastDef(R10, "mark_change_orders_accepted"));
-  assert.match(squash(noComments(mark)), /and not co\.in_accepted_total and \(restore_cutoff is null or co\.signed_at is null or co\.signed_at <= restore_cutoff\);/);
+  const mark = squash(noComments(lastDef(R127, "mark_change_orders_accepted")));
+  const aside = "if coalesce(current_setting('app.reapproval_restore', true), '') = '1' then return null; end if; ";
+  assert.equal(mark.split(aside).length, 2, "one early return");
+  assert.ok(mark.startsWith("begin " + aside), "before anything is marked");
+  assert.equal(mark.replace(aside, ""), squash(noComments(lastDef(R6, "mark_change_orders_accepted"))), "everything else is r6's mark");
   assert.equal(liveMd5("mark_change_orders_accepted"), md5(lastDef(R6, "mark_change_orders_accepted")), "what the mark replaces is r6's");
 
   const restore = squash(noComments(lastDef(R127, "reapp_restore_approval")));
-  const cutoffOn = "perform set_config('app.reapproval_restore_signed_cutoff', q.at::text, true);";
-  const cutoffOff = "perform set_config('app.reapproval_restore_signed_cutoff', '', true);";
-  assert.equal(restore.split(cutoffOn).length, 2, "set once");
-  assert.equal(restore.split(cutoffOff).length, 3, "cleared after the write and in the exception handler");
-  assert.ok(restore.indexOf(cutoffOn) < restore.indexOf("update public.jobs set"));
-  assert.ok(restore.indexOf(cutoffOff) > restore.indexOf("update public.jobs set"));
-  assert.match(restore, /exception when others then perform set_config\('app\.reapproval_clear', '0', true\); perform set_config\('app\.reapproval_restore_signed_cutoff', '', true\); raise; end;$/);
-  const less = squash(restore.replace(cutoffOn, "").replaceAll(cutoffOff, ""));
-  assert.equal(less, squash(noComments(lastDef(R93, "reapp_restore_approval"))), "everything else is r93's restore");
+  const on = "perform set_config('app.reapproval_restore', '1', true);";
+  const off = "perform set_config('app.reapproval_restore', '0', true);";
+  assert.equal(restore.split(on).length, 2, "set once");
+  assert.equal(restore.split(off).length, 4, "cleared after the write and in both exception handlers");
+  assert.ok(restore.indexOf(on) < restore.indexOf("update public.jobs set"));
+  assert.ok(restore.indexOf(off) > restore.indexOf("update public.jobs set"));
+  // The look after the write, and the handler that undoes a restore that did not land.
+  const look = "select quote_approved_at into landed_at from public.jobs where id = jid; if landed_at is distinct from q.prior_approved_at then raise exception 'restore_not_landed' using errcode = 'FF127'; end if;";
+  const handlers = "exception when sqlstate 'FF127' or sqlstate 'FF409' then perform set_config('app.reapproval_clear', '0', true); return false; when others then perform set_config('app.reapproval_clear', '0', true); raise; end;";
+  const less = squash(restore.replace(on, "").replaceAll(off, "").replace("landed_at timestamptz;", ""));
+  assert.ok(less.includes(look) && less.endsWith(handlers), "the look and the two handlers");
+  assert.ok(less.indexOf(look) > less.indexOf("update public.jobs set") && less.indexOf(look) < less.indexOf("insert into public.audit_log"),
+    "after the write, before anything is put on record");
+  assert.equal(squash(less.replace(look, "").replace(handlers, "exception when others then perform set_config('app.reapproval_clear', '0', true); raise; end;")),
+    squash(noComments(lastDef(R93, "reapp_restore_approval"))), "everything else is r93's restore");
   assert.match(restore, /public\.drawing_scale\(j\)/, "r93's scale, not r10's older measure");
 
   // The header's three hashes are the files' own, so "compare before running" compares the right thing.
