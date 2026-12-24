@@ -145,6 +145,53 @@ async function logoUrlFor(admin: ReturnType<typeof createClient>, path: unknown)
   }
 }
 
+// ---------------------------------------------------------------------------
+// ONE SENDER CANNOT FILL THE COMPANY'S HOUR.
+//
+// The company cap below (20 website leads an hour) was the only flood check,
+// so a script holding the form's link used up all 20 every hour: real
+// homeowners read "Too many requests" and the pipeline took the junk. One
+// sender now gets SENDER_LIMIT saved requests an hour per company, ahead of
+// that cap. A household or a shared office connection sends far fewer.
+//
+// Best effort, as quote-map's limiter: the count is this copy of the
+// function's memory, so another copy counts afresh. The sender is the address
+// the platform passes (cf-connecting-ip first, set by Cloudflare when it is in
+// front; else the first x-forwarded-for hop, as quote-map reads it; whether
+// the platform's proxy replaces a caller-typed one was not checked). With no address the
+// request is not counted by sender at all: never "everybody is one sender".
+// ---------------------------------------------------------------------------
+const SENDER_LIMIT = 3;
+const SENDER_WINDOW_MS = 3600_000;
+const MAX_TRACKED_SENDERS = 5000;
+const sent = new Map<string, number[]>();
+
+/** "<company>|<address>", or null when no address was passed. */
+function senderKey(req: Request, companyId: string): string | null {
+  const ip = (req.headers.get("cf-connecting-ip") ?? "").trim() ||
+    (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
+    (req.headers.get("x-real-ip") ?? "").trim();
+  return ip ? `${companyId}|${ip}` : null;
+}
+
+/** The times within the hour this sender took a slot (saved, or being saved). */
+function sentWithinHour(key: string, now: number): number[] {
+  const kept = (sent.get(key) ?? []).filter((t) => now - t < SENDER_WINDOW_MS);
+  if (kept.length) sent.set(key, kept);
+  else sent.delete(key);
+  return kept;
+}
+
+function noteSent(key: string, now: number): void {
+  if (!sent.has(key) && sent.size >= MAX_TRACKED_SENDERS) {
+    // Sweep before growing; still full means the traffic is current. Forgetting
+    // the counts is a smaller harm than a map that grows for ever.
+    for (const k of [...sent.keys()]) sentWithinHour(k, now);
+    if (sent.size >= MAX_TRACKED_SENDERS) sent.clear();
+  }
+  sent.set(key, [...sentWithinHour(key, now), now]);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST" && req.method !== "GET") return json({ error: "POST only." }, 405);
@@ -271,6 +318,24 @@ Deno.serve(async (req) => {
     return json({ error: "A phone number or an email — they need a way to reach you.", code: "contact" }, 400);
   }
 
+  // One sender first (see SENDER_LIMIT): only requests that are saved count.
+  // The slot is taken here, before any wait, so twenty requests sent at once
+  // cannot all pass; it is given back below if nothing is saved.
+  const sender = senderKey(req, co.id);
+  const takenAt = Date.now();
+  if (sender) {
+    if (sentWithinHour(sender, takenAt).length >= SENDER_LIMIT) {
+      return json({ error: "Try again in a little while.", code: "busy" }, 429);
+    }
+    noteSent(sender, takenAt);
+  }
+  const giveBack = () => {
+    if (!sender) return;
+    const times = sent.get(sender) ?? [];
+    const i = times.indexOf(takenAt);
+    if (i >= 0) times.splice(i, 1);
+  };
+
   // Flood check: a real neighbourhood produces a handful of requests a day,
   // not a hundred an hour.
   const hourAgo = new Date(Date.now() - 3600_000).toISOString();
@@ -281,7 +346,10 @@ Deno.serve(async (req) => {
     .gte("created_at", hourAgo);
   // Open on purpose: a real lead is worth more than one uncounted request.
   if (countError) console.error("lead-intake: flood count", co.id, countError.message);
-  if ((count ?? 0) >= 20) return json({ error: "Try again in a little while.", code: "busy" }, 429);
+  if ((count ?? 0) >= 20) {
+    giveBack();
+    return json({ error: "Try again in a little while.", code: "busy" }, 429);
+  }
 
   // What she picked, and the range that goes with it, so whoever calls back
   // knows which figures she has in mind. Worked out again here: never a figure
@@ -306,7 +374,10 @@ Deno.serve(async (req) => {
     notes: said ? "From the website: " + said : "",
     referral_source: "Website",
   });
-  if (error) return json({ error: "Could not save the request just now.", code: "not_saved" }, 500);
+  if (error) {
+    giveBack();
+    return json({ error: "Could not save the request just now.", code: "not_saved" }, 500);
+  }
 
   return json({ ok: true, company: co.name });
 });
