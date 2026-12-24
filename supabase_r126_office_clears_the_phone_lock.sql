@@ -27,7 +27,10 @@
 --   2. hold_quote_gate_columns(): one branch added, reached only inside
 --      quote_phone_unlock(), which lets quote_phone_locked_until become null
 --      and nothing else. Every other behaviour is the text of
---      supabase_reapproval_on_drawing_change.sql section 4, unchanged.
+--      supabase_reapproval_on_drawing_change.sql section 4, unchanged, plus
+--      (24 Dec) r127's branch: a drawing put back restores the approval. The
+--      body here and in supabase_r127_a_drawing_put_back_restores_the_approval.sql
+--      is the SAME text (tests/a736), so the two files run in either order.
 --   3. quote_phone_try(): r124's body, plus 'LOCKED_DAY' on each try that
 --      starts a 24-hour lockout (the 25th wrong answer and every fifth after
 --      it), so the office is told, with the way out, also when the link is
@@ -58,6 +61,17 @@ begin
 
     if tg_op = 'UPDATE' then
         if coalesce(current_setting('app.reapproval_clear', true), '') = '1' then
+            -- r127: the drawing was put back (reapp_restore_approval). The
+            -- approval may return only to a row that is unapproved and
+            -- waiting for a new yes, in the UPDATE that ends that wait.
+            if old.quote_approved_at is null
+               and old.reapproval_required_at is not null
+               and new.reapproval_required_at is null
+               and new.quote_approved_at is not null then
+                new.quote_phone_attempts     := old.quote_phone_attempts;
+                new.quote_phone_locked_until := old.quote_phone_locked_until;
+                return new;
+            end if;
             -- Clear-only. Anything that is not "become unapproved" is pinned.
             new.quote_approved_at :=
                 case when new.quote_approved_at is null

@@ -248,7 +248,14 @@ test("quote_phone_unlock: the owner or a manager, the job's own company, the loc
 });
 
 test("the hold: one branch added, the count pinned before it, and only 'lifted' gets through", () => {
-  const now = fnText(SQL_CODE, "hold_quote_gate_columns");
+  // 24 Dec: the body also carries r127's branch (a drawing put back restores
+  // the approval; a736 pins and runs it). Taken out here, so this test still
+  // says: apart from the two named branches, the hold is the live text.
+  const both = fnText(SQL_CODE, "hold_quote_gate_columns");
+  const r127From = both.indexOf("if old.quote_approved_at is null");
+  const r127 = both.slice(r127From, both.indexOf("end if;", r127From) + 7);
+  assert.match(r127, /^if old\.quote_approved_at is null\s+and old\.reapproval_required_at is not null\s+and new\.reapproval_required_at is null\s+and new\.quote_approved_at is not null then\s+new\.quote_phone_attempts\s+:= old\.quote_phone_attempts;\s+new\.quote_phone_locked_until := old\.quote_phone_locked_until;\s+return new;\s+end if;$/);
+  const now = both.replace(r127, "");
   const was = fnText(REAPP, "hold_quote_gate_columns");
   const added = now.slice(now.indexOf("if coalesce(current_setting('app.quote_phone_unlock'"), now.indexOf("end if;", now.indexOf("app.quote_phone_unlock")) + 7);
   assert.match(added, /= '1'\s+and new\.quote_phone_locked_until is null then\s+return new;/);
