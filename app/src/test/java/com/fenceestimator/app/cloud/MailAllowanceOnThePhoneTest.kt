@@ -67,9 +67,34 @@ class MailAllowanceOnThePhoneTest {
         val vm = main("java/com/fenceestimator/app/ui/mail/MailViewModels.kt")
         assertTrue("its own launch, so a slow answer never holds the letter or the send",
             vm.contains("viewModelScope.launch { allowance = MailApi.allowance() }"))
+        assertTrue("a signed-out phone (the demo) never asks",
+            api.contains("suspend fun allowance(): MailAllowance? = if (myId == null) null else"))
         val screen = main("java/com/fenceestimator/app/ui/mail/MailComposeScreen.kt")
-        assertTrue(screen.contains("vm.allowance?.let"))
-        assertTrue(screen.contains("R.string.mail_allowance_hour") && screen.contains("R.string.mail_allowance_day"))
+        assertTrue(screen.contains("MailAllowanceLine(vm.allowance)"))
+        val line = main("java/com/fenceestimator/app/ui/components/MailAllowanceLine.kt")
+        assertTrue(line.contains("R.string.mail_allowance_hour") && line.contains("R.string.mail_allowance_day"))
+    }
+
+    @Test fun the_job_screen_send_dialog_shows_it_too() {
+        // Same mail-send function, same allowance: the blocked-job notice, the
+        // review request, the project update and the order letter show the line.
+        val dialog = main("java/com/fenceestimator/app/ui/components/MailReviewDialog.kt")
+        assertTrue(dialog.contains("MailAllowanceLine(readAgain = allowanceRead)"))
+        assertTrue("read again after a send that did not go",
+            dialog.contains("if (result !is AppMailApi.Result.Sent) allowanceRead++"))
+        val line = main("java/com/fenceestimator/app/ui/components/MailAllowanceLine.kt")
+        assertTrue(line.contains("LaunchedEffect(readAgain) { allowance = MailApi.allowance() }"))
+    }
+
+    @Test fun the_line_only_reads_it_never_sends() {
+        // It holds the LaunchedEffect MailReviewGateTest keeps out of the dialog,
+        // so it must never hold a send either.
+        val code = main("java/com/fenceestimator/app/ui/components/MailAllowanceLine.kt")
+            .lines().filterNot { it.trim().startsWith("*") || it.trim().startsWith("/") || it.trim().startsWith("//") }
+            .joinToString("\n")
+        assertFalse(Regex("""\bsend\w*\(""", RegexOption.IGNORE_CASE).containsMatchIn(code))
+        assertFalse(code.contains("AppMailApi"))
+        assertTrue(code.contains("MailApi.allowance()"))
     }
 
     @Test fun said_in_every_language_with_every_number() {

@@ -322,9 +322,10 @@ object MailApi {
     /**
      * How many sends are left today (and this hour). Null when the server
      * does not answer or refuses: the line is then simply not shown, and
-     * nothing that sends ever waits on it.
+     * nothing that sends ever waits on it. A signed-out phone (the demo)
+     * does not ask at all.
      */
-    suspend fun allowance(): MailAllowance? = (ask {
+    suspend fun allowance(): MailAllowance? = if (myId == null) null else (ask {
         SupabaseModule.client.postgrest.rpc("my_mail_allowance").decodeAs<JsonElement>()
     } as? MailResult.Ok)?.value?.let { MailAllowance.from(it) }
 

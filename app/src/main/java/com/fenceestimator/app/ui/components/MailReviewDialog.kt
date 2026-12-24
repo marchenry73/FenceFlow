@@ -72,6 +72,9 @@ fun MailReviewDialog(
     // opens, not on the press: a job carrying two addresses should say so
     // while there is still something to do about it.
     val addressOk = remember(to) { IntentHelpers.looksLikeOneAddress(to) }
+    // "Emails left today" reads itself (MailAllowanceLine.kt); bumped after a
+    // send that did not go, so it follows what the server now counts.
+    var allowanceRead by remember { mutableStateOf(0) }
 
     AlertDialog(
         // A press outside must not cancel a letter somebody has typed into,
@@ -111,6 +114,7 @@ fun MailReviewDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                MailAllowanceLine(readAgain = allowanceRead)
                 problem?.let {
                     Text(
                         it,
@@ -181,6 +185,8 @@ fun MailReviewDialog(
                             is AppMailApi.Result.Failed ->
                                 problem = notSent + " " + result.why.take(140)
                         }
+                        // Still open: the line follows what the server now counts.
+                        if (result !is AppMailApi.Result.Sent) allowanceRead++
                     }
                 },
                 enabled = !sending && addressOk && body.isNotBlank()
