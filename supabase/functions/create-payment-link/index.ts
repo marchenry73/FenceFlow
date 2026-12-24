@@ -746,6 +746,26 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
   return failed ? json({ error: `${failed} job(s) could not be checked`, ...counts }, 500) : json({ ok: true, ...counts });
 }
 
+/**
+ * The quote link's own close on a Declined job leaves alone the links made after
+ * the customer said no (quote_declines, r87). With no such date the office
+ * marked it Declined, and the office and the database closed the links at that
+ * moment, so this door is only a later try and keeps the hourly step's day of
+ * grace. A failed read is that too: closing fewer is the side a stranger
+ * holding the token cannot use.
+ */
+async function linksOpenedBeforeHerNo(
+  admin: ReturnType<typeof createClient>,
+  job: { company_id: unknown; sync_id: unknown },
+): Promise<number> {
+  const grace = Date.now() - DECLINED_LINK_GRACE_MS;
+  const { data, error } = await admin.from("quote_declines").select("declined_at")
+    .eq("company_id", job.company_id).eq("job_sync_id", job.sync_id).maybeSingle();
+  if (error && !["PGRST205", "42P01"].includes(String(error.code ?? ""))) console.error("create-payment-link decline", error.message);
+  const at = Date.parse(String((data as { declined_at?: string } | null)?.declined_at ?? ""));
+  return Number.isFinite(at) ? Math.min(at, Date.now()) : grace;
+}
+
 /** Constant-time compare of a shared secret, as in attention-sweep. */
 function secretMatches(supplied: string, expected: string): boolean {
   if (supplied.length !== expected.length) return false;
@@ -961,9 +981,12 @@ Deno.serve(async (req) => {
       // A cancelled job's links are closed by the office, the database or the clock.
       if (body.closeOpenLinks === true) {
         if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
-        // Or the moment she says no: the job is Declined by then.
-        const done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id, Infinity,
-          qjob.status === "DECLINED" ? "over" : "asked");
+        // Or the moment she says no: the job is Declined by then. Only links made
+        // before her no: one the office made since, for a fresh quote, is not
+        // hers to close, and anyone with the token can send this.
+        const declined = qjob.status === "DECLINED";
+        const done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id,
+          declined ? await linksOpenedBeforeHerNo(admin, qjob) : Infinity, declined ? "over" : "asked");
         return done.ok ? json({ ok: true }) : await withoutOfficeWords(done);
       }
 
