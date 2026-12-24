@@ -44,6 +44,11 @@
 --   drop function if exists public.quote_phone_unlock(uuid);
 -- ============================================================
 
+-- One transaction (review, 24 Dec): the hold's trigger is dropped and made
+-- again below, and run statement by statement that left a moment with no
+-- hold on the approval columns at all.
+begin;
+
 -- ---------- 1. the hold, with the office's clear-only branch ------------
 create or replace function public.hold_quote_gate_columns()
 returns trigger
@@ -232,6 +237,8 @@ $function$;
 
 -- Only the quote-view edge function (service role) may call it, as before.
 revoke all on function public.quote_phone_try(uuid) from public, anon, authenticated;
+
+commit;
 
 -- The office page learns this file is in by calling quote_phone_unlock(null);
 -- a stale API schema cache would answer "no such function" and hide the button.

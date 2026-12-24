@@ -215,6 +215,10 @@ test("r126 is written and not run, and adds what it says", () => {
   assert.match(SQL_CODE, /grant execute on function public\.quote_phone_unlock\(uuid\) to authenticated;/);
   assert.match(SQL_CODE, /revoke all on function public\.quote_phone_try\(uuid\) from public, anon, authenticated;/);
   assert.doesNotMatch(SQL_CODE, /function public\.quote_phone_clear/, "a right answer's clear is unchanged");
+  // Review, 24 Dec: one transaction, so the hold's trigger is never missing between its drop and its create.
+  const begin = SQL_CODE.indexOf("\nbegin;\n"), commit = SQL_CODE.indexOf("\ncommit;\n");
+  assert.ok(begin >= 0 && begin < SQL_CODE.indexOf('drop trigger if exists "00_hold_quote_gate"'));
+  assert.ok(commit > SQL_CODE.lastIndexOf("revoke all on function") && commit < SQL_CODE.indexOf("notify pgrst"));
   assert.doesNotMatch(SQL_CODE, /\b(drop\s+(table|column|index|function)|alter\s+table|delete\s+from|truncate)\b/i);
 });
 
