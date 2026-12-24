@@ -186,7 +186,8 @@ test("'customer told' is stamped only after a confirmed send, or by the button a
   assert.doesNotMatch(email, /markCrewHoldTold\(/, "opening the letter tells nobody anything");
   assert.match(DASH, /crewHoldToldFor: o\.crewHoldToldFor \|\| null,/);
   const sent = fnBody("function composeSent(c, body){", "\n}\n");
-  assert.match(sent, /if \(c\.crewHoldToldFor\) markCrewHoldToldAfterEmail\(c\.crewHoldToldFor\);/);
+  // With what the letter said (a743): a hold the crew rewrote meanwhile is not stamped.
+  assert.match(sent, /if \(c\.crewHoldToldFor\) markCrewHoldToldAfterEmail\(c\.crewHoldToldFor, c\.crewHoldAbout\);/);
   assert.equal((DASH.match(/markCrewHoldToldAfterEmail\(/g) ?? []).length, 2, "defined once, called once: from composeSent");
 
   const after = fnBody("async function markCrewHoldToldAfterEmail(", "async function markCrewHoldToldByHand(");
@@ -207,7 +208,7 @@ test("'customer told' is stamped only after a confirmed send, or by the button a
 test("every new office text in en, es and fr", () => {
   const keys = ["crewHoldHead", "crewHoldHeadOn", "crewHoldWhat", "crewHoldMustClear", "crewHoldNotTold", "crewHoldToldOn",
     "crewHoldEmailBtn", "crewHoldCopyBtn", "crewHoldMarkBtn", "crewHoldCopied", "crewHoldCopyFailed", "crewHoldMarkAsk",
-    "crewHoldMarked", "crewHoldMarkFailed", "crewHoldMarkNone", "crewHoldStampFailed", "crewHoldStampNone"];
+    "crewHoldMarked", "crewHoldMarkFailed", "crewHoldMarkNone", "crewHoldStampFailed", "crewHoldStampNone", "crewHoldChanged"];
   const used = [...DASH.matchAll(/(?:tr\(|data-t=")'?(crewHold\w+)/g)].map((m) => m[1]);
   for (const k of used) assert.ok(keys.includes(k), `${k} is listed here`);
   for (const lang of ["en", "es", "fr"]) {

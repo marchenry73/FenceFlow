@@ -6343,7 +6343,7 @@ import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock } from './js/lib/quote-lock.mjs';
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
-  CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith } from './js/lib/crew-hold.mjs';
+  CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith, crewHoldSameAs } from './js/lib/crew-hold.mjs';
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
 import { mayEditTip, tipBoxValue, tipPatchOf, tipsOfPeriod, tipsLineHtml } from './js/lib/job-tip.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
@@ -24302,11 +24302,15 @@ async function emailCrewHold(){
   // The id and not the job object: the compose window can sit open while
   // another job is opened, and the stamp belongs to the job written about.
   openCompose({ to: to.join(', '), subject: letter.subject, body: letter.text,
-    jobSyncId: j.sync_id || null, crewHoldToldFor: j.id });
+    jobSyncId: j.sync_id || null, crewHoldToldFor: j.id,
+    // What this letter says stopped the job: the compose window can sit open
+    // while the crew writes something else on the phone.
+    crewHoldAbout: { reason: on.hold.reason, mustClear: on.hold.mustClear } });
 }
 /* Reached from composeSent() alone: a send that failed, was refused or is
-   unconfirmed never marks the customer as told. */
-async function markCrewHoldToldAfterEmail(jobId){
+   unconfirmed never marks the customer as told. `about` is what the letter
+   said (emailCrewHold). */
+async function markCrewHoldToldAfterEmail(jobId, about){
   const hereNow = () => openJob && openJob.id === jobId;
   // The hand button's rule: only a login that may edit jobs writes "told".
   // The email itself went; the strip keeps saying NOT told.
@@ -24315,6 +24319,13 @@ async function markCrewHoldToldAfterEmail(jobId){
   // stands, here and on the phone. A failed read stamps, as before.
   const stored = await readCrewHold(db, jobId).catch(() => undefined);
   const shown = stored ? crewHoldShown(stored) : null;
+  // The crew wrote a different reason (or list to clear) while the letter was
+  // being written: the customer was told about the old one, so this hold is
+  // not marked, and the strip is read again so the office sees the new words.
+  if (shown && about && !crewHoldSameAs(shown, about)) {
+    if (hereNow()) await paintCrewHold(openJob, true);
+    return msg(hereNow() ? 'jhCrewHoldMsg' : 'jobsMsg', tr('crewHoldChanged'), 'err');
+  }
   if (shown && shown.toldAt) {
     if (hereNow()) { await paintCrewHold(openJob, true); if (hereNow()) msg('jhCrewHoldMsg', tr('crewHoldMarked'), 'ok'); }
     return;
@@ -29325,12 +29336,16 @@ async function wizPatchJob(patch){
   // nothing on the server still advanced the wizard as if it had saved.
   // Centralised here rather than at each call site, same as saveSettings'
   // labour-floor fix.
-  const { data, error } = await db.from('jobs').update(patch).eq('id', wiz.job.id).select().maybeSingle();
+  // The job is held before the wait: the wizard may be closed (wiz is null
+  // then, and reading it threw, so the caller's next write never ran) or open
+  // on another job, whose row must not take this one's answer.
+  const job = wiz.job;
+  const { data, error } = await db.from('jobs').update(patch).eq('id', job.id).select().maybeSingle();
   if(error) return { error };
   if(!data) return { error: { message: tr('wizSaveNothingChangedErr') } };
-  Object.assign(wiz.job, data);
-  const idx = jobs.findIndex(j2=>String(j2.id)===String(wiz.job.id));
-  if(idx>=0) jobs[idx]=wiz.job; else jobs.push(wiz.job);
+  Object.assign(job, data);
+  const idx = jobs.findIndex(j2=>String(j2.id)===String(job.id));
+  if(idx>=0) jobs[idx]=job; else jobs.push(job);
   return { data };
 }
 
@@ -30956,9 +30971,12 @@ function wizWireSend(){
     }
     // Handing the link over is sending it, copied or read off the screen:
     // the stamp follows the intent, which is why it is outside the branch.
-    if(!wiz.job.quote_sent_at) await wizMarkSent(false);
+    // Said when it did not land (no signal): the link is in the customer's
+    // hands and the job would go on reading "not sent yet" without a word.
+    const unsent = !wiz.job.quote_sent_at, failed = unsent && await wizMarkSent(false);
+    if(failed && wiz === started) msg('wizMsg', tr('quoteLinkStampFailed'), 'err');
     // A later copy restarts the quote's 30 days (see q_copy); the status stays.
-    else if(copied){
+    else if(!unsent && copied){
       const {error} = await wizPatchJob({ quote_sent_at: wiz.job.quote_sent_at });
       if(error) msg('wizMsg', tr('quoteLinkStampFailed'), 'err');
     }
@@ -30993,10 +31011,13 @@ function wizWireSend(){
 async function markSentUnlessAgreed(syncId){
   const { data, error } = await db.from('jobs').update({ status: 'SENT' })
     .eq('sync_id', syncId).in('status', ['DRAFT', 'DECLINED'])
-    .is('quote_approved_at', null).is('signed_at', null).is('cancelled_at', null).select('id');
-  return { error, moved: !!(data || []).length };
+    .is('quote_approved_at', null).is('signed_at', null).is('cancelled_at', null).select('id, status, updated_at');
+  // `row`: the status and the edit clock as this write left them. A status
+  // change moves updated_at, and the wizard's price step sends that back.
+  return { error, moved: !!(data || []).length, row: (data || [])[0] || null };
 }
 
+/** Answers the error when the stamp or the status did not land, else nothing. */
 async function wizMarkSent(announce){
   // The job is held from the start: the wizard may be finished or closed while
   // the stamp is on its way, and the quote has still gone out.
@@ -31006,10 +31027,13 @@ async function wizMarkSent(announce){
     // (wiz.job may be a newer object after a list reload: see wizRefreshJob.)
     const job = wiz === started ? wiz.job : held, sent = await markSentUnlessAgreed(job.sync_id);
     error = sent.error;
-    if(sent.moved) job.status = 'SENT';
+    // With the row's own updated_at: kept from before this second write, "Change"
+    // on Price and then "Looks right" was answered "somebody else changed this
+    // job" every time, until the wizard was opened again.
+    if(sent.moved) Object.assign(job, { status: 'SENT' }, sent.row && sent.row.updated_at ? { updated_at: sent.row.updated_at } : null);
   }
-  if(wiz !== started) return;
-  if(error){ if(announce) msg('wizMsg', error.message, 'err'); return; }
+  if(wiz !== started) return error || undefined;
+  if(error){ if(announce) msg('wizMsg', error.message, 'err'); return error; }
   if(announce) await wizRenderStep();
 }
 
@@ -37111,6 +37135,7 @@ async function openCompose(opts){
     // Set only by emailCrewHold(): the job whose "customer told" this send
     // stamps IF it goes out. Read in composeSent() and nowhere else.
     crewHoldToldFor: o.crewHoldToldFor || null,
+    crewHoldAbout: o.crewHoldAbout || null,
     // Set only by writeSupplierOrder(): the jobs to offer to mark as ordered
     // IF it goes out. Read in composeSent() and nowhere else.
     supplierOrderFor: o.supplierOrderFor || null,
@@ -37838,7 +37863,7 @@ function composeSent(c, body){
   // withdrawn: the record is written here, where the send is confirmed, and
   // nowhere else.
   if (c.reapprovalTellFor) markReapprovalToldAfterEmail(c.reapprovalTellFor, c.sentTo, body.message_id);
-  if (c.crewHoldToldFor) markCrewHoldToldAfterEmail(c.crewHoldToldFor);
+  if (c.crewHoldToldFor) markCrewHoldToldAfterEmail(c.crewHoldToldFor, c.crewHoldAbout);
   if (c.supplierOrderFor) offerMarkOrdered(c.supplierOrderFor);
   if (mailTabOpen()) {
     msg('mailMsg', tr('mailSentOk'), 'ok');

@@ -746,6 +746,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     jobStepsKindWalk:'Visite avec le client', jobStepsKindInstall:'Pose', jobStepsKindFinal:'Visite finale',
     jobStepsCount:'%s sur %s faits', jobStepsDone:'Fait', jobStepsDoneOn:'Fait le %s', jobStepsNotDone:'Pas fait', jobStepsWithCustomer:'Vérifié avec le client',
     crewHoldStampFailed:'Le courriel est parti, mais le chantier n’a pas été marqué comme prévenu : %s', crewHoldStampNone:'Le courriel est parti, mais le chantier n’a pas été marqué comme prévenu : l’équipe l’a peut-être levé, ou cet identifiant ne peut pas modifier le chantier.',
+    crewHoldChanged:'Le courriel est parti, mais l’équipe a modifié depuis ce qui a arrêté ce chantier ; il n’a donc pas été marqué comme prévenu. Lisez ce qu’elle a écrit maintenant et prévenez le client.',
     qValidUntil:'Valable jusqu’au %s.', qExpired:'Expiré après le %s : le client ne peut plus l’approuver. Renvoyez-le pour repartir sur 30 jours.',
     quoteLinkStampFailed:'Le lien est copié, mais le chantier n’a pas pu être marqué comme envoyé. Vérifiez votre connexion et appuyez de nouveau sur « Copier le lien ».',
     qStatusViewed:'Consulté le %s, pas encore approuvé.', qStatusSent:'Envoyé le %s, pas encore ouvert.', qStatusNotSent:'Pas encore envoyé.',

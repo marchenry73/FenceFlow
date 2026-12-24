@@ -746,6 +746,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     jobStepsKindWalk:'Recorrido con el cliente', jobStepsKindInstall:'Instalación', jobStepsKindFinal:'Recorrido final',
     jobStepsCount:'%s de %s hechos', jobStepsDone:'Hecho', jobStepsDoneOn:'Hecho el %s', jobStepsNotDone:'Sin hacer', jobStepsWithCustomer:'Revisado con el cliente',
     crewHoldStampFailed:'El email se envió, pero el trabajo no se marcó como avisado: %s', crewHoldStampNone:'El email se envió, pero el trabajo no se marcó como avisado: puede que la cuadrilla ya lo haya resuelto, o este usuario no puede cambiar el trabajo.',
+    crewHoldChanged:'El email se envió, pero la cuadrilla cambió después lo que detuvo este trabajo, así que no se marcó como avisado. Lee lo que escribieron ahora y avisa al cliente.',
     qValidUntil:'Válido hasta el %s.', qExpired:'Venció después del %s, así que el cliente no puede aprobarlo. Envíelo otra vez para empezar otros 30 días.',
     quoteLinkStampFailed:'El enlace se copió, pero el trabajo no se pudo marcar como enviado. Revise su conexión y pulse «Copiar enlace» otra vez.',
     qStatusViewed:'Visto el %s, todavía sin aprobar.', qStatusSent:'Enviado el %s, todavía sin abrir.', qStatusNotSent:'Todavía no se ha enviado.',

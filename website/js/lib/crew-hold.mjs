@@ -47,6 +47,16 @@ export function crewHoldShown(row) {
   return { reason, mustClear: crewText(row.customer_must_clear), since, toldAt };
 }
 
+/**
+ * Is the hold as stored now (`shown`, from crewHoldShown) the one a letter was
+ * written about (`about`: { reason, mustClear } as the strip showed them)?
+ * The words, not the date: a crew that saves the same text again changed
+ * nothing the customer was told.
+ */
+export function crewHoldSameAs(shown, about) {
+  return !!shown && !!about && shown.reason === crewText(about.reason) && shown.mustClear === crewText(about.mustClear);
+}
+
 /** Who may write "customer told" on the job: whoever may edit jobs. */
 export function mayMarkCrewHoldTold(hasPerm) {
   return typeof hasPerm === 'function' && hasPerm('EDIT_JOBS') === true;
