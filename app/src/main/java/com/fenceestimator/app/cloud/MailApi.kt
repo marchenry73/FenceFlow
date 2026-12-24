@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -317,6 +318,15 @@ object MailApi {
             order("name", Order.ASCENDING)
         }.decodeList<MailTemplate>()
     } as? MailResult.Ok)?.value.orEmpty()
+
+    /**
+     * How many sends are left today (and this hour). Null when the server
+     * does not answer or refuses: the line is then simply not shown, and
+     * nothing that sends ever waits on it.
+     */
+    suspend fun allowance(): MailAllowance? = (ask {
+        SupabaseModule.client.postgrest.rpc("my_mail_allowance").decodeAs<JsonElement>()
+    } as? MailResult.Ok)?.value?.let { MailAllowance.from(it) }
 
     @Serializable
     private data class JobTotal(@SerialName("contract_total") val contractTotal: Double? = null)

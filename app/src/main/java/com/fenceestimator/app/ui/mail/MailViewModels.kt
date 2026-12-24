@@ -291,6 +291,8 @@ class MailComposeViewModel(
     var templateMissing by mutableStateOf<List<String>?>(null); private set
     /** A template is being filled in (the job's total is asked for). */
     var templating by mutableStateOf(false); private set
+    /** Sends left today, as the office's Mail page shows it. Null: no line. Never waited on by a send. */
+    var allowance by mutableStateOf<com.fenceestimator.app.cloud.MailAllowance?>(null); private set
 
     private var replyTo: String? = null
     private var forwardOf: String? = null
@@ -315,7 +317,10 @@ class MailComposeViewModel(
     /** Something was written that Drafts does not have. */
     val changed: Boolean get() = !loading && cannotOpen == null && now() != kept
 
-    init { viewModelScope.launch { open() } }
+    init {
+        viewModelScope.launch { open() }
+        viewModelScope.launch { allowance = MailApi.allowance() }
+    }
 
     private suspend fun open() {
         val s = (MailApi.senders() as? MailResult.Ok)?.value
@@ -732,6 +737,9 @@ class MailComposeViewModel(
                     }
                     MailApi.SendState.REFUSED -> says = ComposeSays(ComposeNote.NOT_SENT, r.why, bad = true)
                 }
+                // Still on this screen: the line follows what the server now counts
+                // (a refusal for the limit is then explained by the line itself).
+                if (r.state != MailApi.SendState.SENT) viewModelScope.launch { allowance = MailApi.allowance() }
             } finally {
                 sending = false
             }

@@ -86,6 +86,8 @@
     <string name="mail_send_failed">Non envoyé.</string>
     <string name="mail_sender_own_address">Ce message dit venir d’une de vos propres adresses, mais il est arrivé par l’adresse de réponse d’E-mail FenceFlowApp, où l’expéditeur ne peut pas être vérifié. Si vous ne l’avez pas envoyé, considérez-le comme falsifié.</string>
     <string name="mail_sending">Envoi…</string>
+    <string name="mail_allowance_day">Il reste %1$d courriels sur %2$d aujourd’hui.</string>
+    <string name="mail_allowance_hour">Il reste %1$d courriels sur %2$d aujourd’hui — mais seulement %3$d de plus cette heure.</string>
     <string name="mail_sent_ok">Envoyé.</string>
     <string name="mail_show_cc_btn">Cc / Cci</string>
     <string name="mail_show_images_btn">Afficher les images</string>

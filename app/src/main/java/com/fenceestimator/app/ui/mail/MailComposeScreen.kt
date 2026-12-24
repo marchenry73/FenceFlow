@@ -179,6 +179,14 @@ fun MailComposeScreen(start: ComposeStart, onBack: () -> Unit) {
                 }
                 vm.says?.let { Note(saysText(it), bad = it.bad) }
                 if (vm.sending) LinearProgressIndicator(Modifier.fillMaxWidth())
+                vm.allowance?.let { a ->
+                    Text(
+                        if (a.hourIsTighter) stringResource(R.string.mail_allowance_hour, a.dayLeft, a.dayCap, a.hourLeft)
+                        else stringResource(R.string.mail_allowance_day, a.dayLeft, a.dayCap),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Button(
                     onClick = { vm.clearSays(); vm.send { say(sent); onBack() } },
                     enabled = on && vm.from.isNotBlank(), modifier = Modifier.fillMaxWidth()

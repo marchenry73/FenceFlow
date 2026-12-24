@@ -86,6 +86,9 @@
     <string name="mail_send_failed">Not sent.</string>
     <string name="mail_sender_own_address">This says it is from one of your own addresses, but it came in through the FenceFlowApp mail reply address, where the sender cannot be checked. If you did not send it, treat it as forged.</string>
     <string name="mail_sending">Sending…</string>
+    <!-- The office's Mail page says the same (mailAllowanceDay / mailAllowanceHour). -->
+    <string name="mail_allowance_day">%1$d of %2$d emails left today.</string>
+    <string name="mail_allowance_hour">%1$d of %2$d emails left today — but only %3$d more this hour.</string>
     <string name="mail_sent_ok">Sent.</string>
     <string name="mail_show_cc_btn">Cc / Bcc</string>
     <string name="mail_show_images_btn">Show pictures</string>
