@@ -1483,7 +1483,13 @@ async function makeLink(
     const live = liveNow();
     // Door two works its balance out as everything still owed. The office types
     // its own figure, which may be for part of it.
-    const everything = publicDoor && sameAsk(kind, "balance");
+    // Only once the fence is up, the one case quote.html asks for the balance
+    // (quote-view's workFinished). Before that, anyone holding the link could
+    // send {kind:"balance"} and switch off every open link on the job, the
+    // deposit link the office emailed included, and the office's next deposit
+    // request was then refused as more than owed. Earlier, a balance from this
+    // door replaces only balance links and counts the others like any request.
+    const everything = publicDoor && sameAsk(kind, "balance") && jobRow.status === "COMPLETED";
     const plan = planOpenLinks(billedJob, openLinks as OpenLink[], { kind, amountCents: amount, everything }, live);
     if (!plan.ok) {
       // First, so a job cancelled while a re-approval was pending is never told
