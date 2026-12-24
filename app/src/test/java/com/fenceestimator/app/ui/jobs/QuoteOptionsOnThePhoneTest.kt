@@ -1,5 +1,6 @@
 package com.fenceestimator.app.ui.jobs
 
+import com.fenceestimator.app.cloud.QuoteOptionsApi
 import com.fenceestimator.app.cloud.QuoteOptionsApi.OptionRow
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -75,6 +76,40 @@ class QuoteOptionsOnThePhoneTest {
         val t = "2026-12-22T09:00:00Z"
         val v = QuoteOptions.view("a1", listOf(row("a1", "Good", approved = t), row("a2", "Better", approved = t)))
         assertEquals(QuoteOptions.View.ChosenElsewhere("Good", "Better"), v)
+    }
+
+    // --- The cap of 25 can no longer leave this job out (24 Dec review). ---
+
+    private fun own(id: String, deleted: String? = null, cancelled: String? = null, approved: String? = null) =
+        QuoteOptionsApi.OwnRow(group = "g", syncId = id, label = "Mine", status = "SENT", approvedAt = approved,
+            createdAt = "2026-12-20T10:00:00Z", deletedAt = deleted, cancelledAt = cancelled)
+
+    @Test
+    fun `this job is in the list even when the capped group read left it out`() {
+        val group = (1..QuoteOptionsApi.MAX_OPTIONS).map { row("o" + it.toString().padStart(2, '0'), "Option $it") }
+        val rows = QuoteOptionsApi.withOwnRow(own("me"), group)
+        assertEquals(QuoteOptionsApi.MAX_OPTIONS + 1, rows.size)
+        assertTrue(QuoteOptions.view("me", rows) is QuoteOptions.View.Offered)
+        assertNull("without it, the card vanished", QuoteOptions.view("me", group))
+    }
+
+    @Test
+    fun `the own row is read once, the fresher copy wins, and a deleted or cancelled job is left out as before`() {
+        val t = "2026-12-23T09:00:00Z"
+        val rows = QuoteOptionsApi.withOwnRow(own("a1", approved = t), listOf(row("a1", "Good"), row("a2", "Better")))
+        assertEquals(listOf("a2", "a1"), rows.map { it.syncId })
+        assertEquals(QuoteOptions.View.ChosenHere("Mine", listOf("Better")), QuoteOptions.view("a1", rows))
+        assertNull(QuoteOptions.view("a1", QuoteOptionsApi.withOwnRow(own("a1", deleted = t), listOf(row("a1"), row("a2")))))
+        assertNull(QuoteOptions.view("a1", QuoteOptionsApi.withOwnRow(own("a1", cancelled = t), listOf(row("a2"), row("a3")))))
+    }
+
+    @Test
+    fun `the group is read oldest first so the same rows come back every time`() {
+        val api = File(root, "cloud/QuoteOptionsApi.kt").readText()
+        val read = api.substring(api.indexOf("eq(\"option_group\", group)"), api.indexOf("decodeList<OptionRow>()"))
+        assertTrue(read.contains("order(\"created_at\", Order.ASCENDING)"))
+        assertTrue(read.indexOf("order(") < read.indexOf("limit(MAX_OPTIONS.toLong())"))
+        assertTrue(api.contains("withOwnRow(own, rows)"))
     }
 
     // --- The read never becomes a write, and the screen keeps its order. ---

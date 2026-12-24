@@ -5087,3 +5087,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** a second email rewrote the day the customer was first told (office and, at its next pull, the phone); a login without EDIT_JOBS could write the column the hand button refuses it.
 - **Strongest argument against:** one more read per confirmed send, and the read and write are not one step (two sends in the same second can both stamp). A conditional update would be atomic but PostgREST cannot compare two columns; acceptable for a click-driven path.
 - **Tests:** a740 4/4, a729 + a731 23/23 with it; page gates 28/28; full suite under the sandbox 5960 tests, 5828 pass, 0 fail, 130 skipped, 2 todo (exit 0). Not seen in a browser.
+
+## 2026-12-24 cycle 3c: the phone's option card cannot lose this job to the 25-row cap
+- **What:** `QuoteOptionsApi.group`: the first read takes this job's whole row (`OwnRow`: group + the card's columns + deleted/cancelled); the group read is ordered by `created_at` before `limit(25)`; `withOwnRow` adds this job when the cap left it out (never a deleted or cancelled one). Still two requests, still read-only.
+- **Why:** a group over 25 rows (a mis-grouped company) read in no order could drop this job, and the card vanished.
+- **Strongest argument against:** no real quote has 25 options, so this mostly buys determinism; a chosen option beyond the 25th is still unseen. A third read for chosen rows was judged not worth one more request per job opening.
+- **Tests:** QuoteOptionsOnThePhoneTest 13/13 (3 new; the old pin `if (group.isNullOrBlank()) return@withContext emptyList()` kept). The new tests use the new function, so they could not be run on the old code; the first one asserts the old capped list gives no card. `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL in 4m 30s (the task ran), no result file with a failure or error. Not seen on a phone.

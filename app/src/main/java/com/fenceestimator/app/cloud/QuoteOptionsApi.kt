@@ -2,6 +2,7 @@ package com.fenceestimator.app.cloud
 
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,8 +37,32 @@ object QuoteOptionsApi {
         @SerialName("created_at") val createdAt: String? = null,
     )
 
+    /** This job's own row, read with its group so the cap below can never leave it out. */
     @Serializable
-    private data class GroupRow(@SerialName("option_group") val group: String? = null)
+    internal data class OwnRow(
+        @SerialName("option_group") val group: String? = null,
+        @SerialName("sync_id") val syncId: String,
+        @SerialName("option_label") val label: String? = null,
+        val status: String? = null,
+        @SerialName("quote_approved_at") val approvedAt: String? = null,
+        @SerialName("signed_at") val signedAt: String? = null,
+        @SerialName("reapproval_required_at") val reapprovalRequiredAt: String? = null,
+        @SerialName("created_at") val createdAt: String? = null,
+        @SerialName("deleted_at") val deletedAt: String? = null,
+        @SerialName("cancelled_at") val cancelledAt: String? = null,
+    ) {
+        fun asOption() = OptionRow(syncId, label, status, approvedAt, signedAt, reapprovalRequiredAt, createdAt)
+    }
+
+    /**
+     * The group as read (oldest first, at most [MAX_OPTIONS]) with this job's own
+     * row put in when the cap left it out, the way quote-view lists it: not when
+     * it is deleted or cancelled. The fresher own row wins over the group's copy.
+     */
+    internal fun withOwnRow(own: OwnRow, rows: List<OptionRow>): List<OptionRow> {
+        val rest = rows.filter { it.syncId != own.syncId }
+        return if (own.deletedAt != null || own.cancelledAt != null) rest else rest + own.asOption()
+    }
 
     /** More than any real Good / Better / Best; the read is capped at this many rows. */
     const val MAX_OPTIONS = 25
@@ -56,16 +81,18 @@ object QuoteOptionsApi {
     suspend fun group(companyId: String, jobSyncId: String): List<OptionRow>? = withContext(Dispatchers.IO) {
         if (companyId.isBlank() || jobSyncId.isBlank() || !SupabaseModule.hasLiveSession()) return@withContext null
         try {
-            val group = SupabaseModule.client.postgrest.from("jobs")
-                .select(Columns.list("option_group")) {
+            val own = SupabaseModule.client.postgrest.from("jobs")
+                .select(Columns.list("option_group", *ROW_COLUMNS, "deleted_at", "cancelled_at")) {
                     filter {
                         eq("company_id", companyId)
                         eq("sync_id", jobSyncId)
                     }
                 }
-                .decodeList<GroupRow>().firstOrNull()?.group
+                .decodeList<OwnRow>().firstOrNull()
+                ?: return@withContext emptyList()
+            val group = own.group
             if (group.isNullOrBlank()) return@withContext emptyList()
-            SupabaseModule.client.postgrest.from("jobs")
+            val rows = SupabaseModule.client.postgrest.from("jobs")
                 .select(Columns.list(*ROW_COLUMNS)) {
                     filter {
                         eq("company_id", companyId)
@@ -75,9 +102,12 @@ object QuoteOptionsApi {
                     }
                     // A quote has a handful of options; the cap keeps a
                     // mis-grouped company from pulling its whole job list.
+                    // Oldest first, so the same options are read every time.
+                    order("created_at", Order.ASCENDING)
                     limit(MAX_OPTIONS.toLong())
                 }
                 .decodeList<OptionRow>()
+            withOwnRow(own, rows)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
