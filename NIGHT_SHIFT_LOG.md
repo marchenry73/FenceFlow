@@ -5135,3 +5135,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** asked for by the owner (inventory section 2); it was email only, and many supply yards take orders on a mobile.
 - **Strongest argument against:** not seen on a phone: the button's place under the filled one, and how a long letter looks in a texting app (a long text goes as several messages or as MMS, the carrier's choice). Nothing records that an order was texted (nothing records the emailed one on the phone either). The office's multi-job order window still writes an email only.
 - **Tests:** SupplierOrderByTextTest 4/4; `./gradlew testDebugUnitTest` BUILD SUCCESSFUL in 12m 41s (the task ran), no result file with a failure or error; website suite 5990 / 0 fail on the same tree.
+
+## 2026-12-24 03:40: the hand button follows a743's rule (a743 +2)
+- **What:** `markCrewHoldToldByHand` reads the hold before it writes; words that differ from the strip's are shown (strip read again) and nothing is marked (`crewHoldChangedHand`, en/es/fr); the stamp uses the stored `blocked_at`, so a crew that saved the same words again later does not turn "Marked" into "NOT told".
+- **Why:** the gap part 3 left: the strip is as old as the sheet, and "I told the customer" stamped whatever reason stood now.
+- **Strongest argument against:** one more read per press; the office that really did tell the customer about the new reason by phone has to press twice.
+- **Tests:** a743 8/8; a729 and a731 (one expectation each moved to the new text), a740 pass.

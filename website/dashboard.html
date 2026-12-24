@@ -24361,7 +24361,18 @@ async function markCrewHoldToldByHand(){
   if (!confirm(tr('crewHoldMarkAsk'))) return;
   const btn = $('jhCrewHoldMark');
   btn.disabled = true;
-  const got = await markCrewHoldTold(db, j.id, toldStampIso(on.hold.since, Date.now()));
+  // The strip is as old as the sheet. If the crew wrote something else since,
+  // the customer was told about the old words: show the new ones and mark
+  // nothing (the email's rule, a743). A failed read stamps, as before.
+  const stored = await readCrewHold(db, j.id).catch(() => undefined);
+  if (openJob !== j) return;
+  const shown = stored ? crewHoldShown(stored) : null;
+  if (shown && !crewHoldSameAs(shown, on.hold)) {
+    await paintCrewHold(j, true);
+    if (openJob !== j) return;
+    return msg('jhCrewHoldMsg', tr('crewHoldChangedHand'), 'err');
+  }
+  const got = await markCrewHoldTold(db, j.id, toldStampIso((stored && stored.blocked_at) || on.hold.since, Date.now()));
   if (openJob !== j) return;
   if (got !== true) {
     btn.disabled = false;

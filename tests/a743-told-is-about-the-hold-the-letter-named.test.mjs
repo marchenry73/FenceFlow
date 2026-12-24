@@ -74,6 +74,60 @@ test("a caller that names no letter (none today) stamps as a740 pins it", async 
   assert.equal(p.writes.length, 1);
 });
 
+/** The hand button ("I told the customer"), with the strip as it was read when the job was opened. */
+function hand({ row, strip, say = true, readFails = false }) {
+  const writes = [], notes = [], painted = [];
+  const btn = { disabled: false };
+  const db = { from: () => {
+    const q = {
+      select: () => q, eq: () => q, neq: () => q,
+      update: (p) => { q.p = p; return q; },
+      maybeSingle: async () => (readFails ? { data: null, error: { message: "offline" } } : { data: { ...row }, error: null }),
+      then: (ok) => { if (q.p) { writes.push(q.p); Object.assign(row, q.p); } return ok({ data: [{ id: "j1" }], error: null }); },
+    };
+    return q;
+  } };
+  const markCrewHoldTold = async (d, id, at) => {
+    await d.from("jobs").update({ customer_notified_at: at }).eq("id", id).neq("blocked_reason", "").select("id");
+    return true;
+  };
+  const fns = load(["markCrewHoldToldByHand"], {
+    db, markCrewHoldTold, readCrewHold, crewHoldShown, crewHoldSameAs, toldStampIso, mayMarkCrewHoldTold,
+    hasPerm: () => true, tr: (k) => k, plainError: (e) => e, confirm: () => say, $: () => btn,
+    msg: (box, text, kind) => notes.push([box, text, kind]),
+    paintCrewHold: async (j, fresh) => { painted.push([j.id, fresh]); btn.disabled = false; },
+    ON: { jobId: "j1", hold: crewHoldShown(strip) },
+  }, "let openJob = { id: 'j1', status: 'ACCEPTED' }; const crewHoldOfOpenJob = () => ON;");
+  return { ...fns, writes, notes, painted, row, btn };
+}
+
+test("the hand button: a hold the crew rewrote since the sheet was opened is shown, not marked", async () => {
+  const strip = { blocked_reason: "dog in the yard", blocked_at: HELD, customer_must_clear: "" };
+  const p = hand({ strip, row: { blocked_reason: "hit a gas line", blocked_at: "2026-12-21T08:00:00.000Z", customer_must_clear: "", customer_notified_at: null } });
+  await p.markCrewHoldToldByHand();
+  assert.deepEqual(p.writes, []);
+  assert.deepEqual(p.painted, [["j1", true]]);
+  assert.deepEqual(p.notes, [["jhCrewHoldMsg", "crewHoldChangedHand", "err"]]);
+  assert.equal(p.btn.disabled, false, "the button works again on the new words");
+});
+
+test("the hand button: the same hold is marked as before, never before the hold's own stored time; a failed read still marks", async () => {
+  const strip = { blocked_reason: "dog in the yard", blocked_at: HELD, customer_must_clear: "the shed" };
+  const later = "2099-01-01T00:00:00.000Z";   // the phone's clock, ahead of this computer's
+  const p = hand({ strip, row: { ...strip, blocked_at: later, customer_notified_at: null } });
+  await p.markCrewHoldToldByHand();
+  assert.equal(p.writes.length, 1);
+  assert.equal(p.row.customer_notified_at, later, "stamped at the stored hold time, so it reads as told about THIS hold");
+  assert.deepEqual(p.notes.at(-1), ["jhCrewHoldMsg", "crewHoldMarked", "ok"]);
+
+  const off = hand({ strip, row: { ...strip, customer_notified_at: null }, readFails: true });
+  await off.markCrewHoldToldByHand();
+  assert.equal(off.writes.length, 1);
+  const no = hand({ strip, row: { ...strip, customer_notified_at: null }, say: false });
+  await no.markCrewHoldToldByHand();
+  assert.deepEqual(no.writes, [], "No in the question writes nothing");
+});
+
 test("crewHoldSameAs compares the words the strip showed, cleaned the same way", () => {
   const shown = crewHoldShown({ blocked_reason: "dog in the yard", customer_must_clear: "the shed", blocked_at: HELD });
   assert.equal(crewHoldSameAs(shown, { reason: shown.reason, mustClear: shown.mustClear }), true);
@@ -90,5 +144,6 @@ test("the send carries what the letter said, and the words exist in en, es and f
   assert.match(page, /if \(c\.crewHoldToldFor\) markCrewHoldToldAfterEmail\(c\.crewHoldToldFor, c\.crewHoldAbout\);/);
   for (const lang of ["en", "es", "fr"]) {
     assert.equal(tlLangText(lang).split("crewHoldChanged:'").length, 2, lang);
+    assert.equal(tlLangText(lang).split("crewHoldChangedHand:'").length, 2, lang);
   }
 });

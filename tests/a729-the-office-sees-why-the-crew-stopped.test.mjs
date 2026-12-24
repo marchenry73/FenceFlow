@@ -198,7 +198,8 @@ test("'customer told' is stamped only after a confirmed send, or by the button a
   const hand = fnBody("async function markCrewHoldToldByHand(", "\n}\n");
   assert.match(hand, /if \(!on \|\| !mayMarkCrewHoldTold\(hasPerm\)\) return;/);
   assert.ok(hand.indexOf("confirm(tr('crewHoldMarkAsk'))") < hand.indexOf("markCrewHoldTold(db"), "asked first");
-  assert.ok(hand.indexOf("paintCrewHold(j, true)") > hand.indexOf("markCrewHoldTold(db"), "read back after the write");
+  // (lastIndexOf: since a743 the strip is also read again, earlier, when the crew changed the hold and nothing is written.)
+  assert.ok(hand.lastIndexOf("paintCrewHold(j, true)") > hand.indexOf("markCrewHoldTold(db"), "read back after the write");
   assert.equal((DASH.match(/markCrewHoldTold\(db/g) ?? []).length, 2, "two writers: after a send, and by hand");
   for (const [id, fn] of [["jhCrewHoldCopy", "copyCrewHoldLetter"], ["jhCrewHoldEmail", "emailCrewHold"], ["jhCrewHoldMark", "markCrewHoldToldByHand"]])
     assert.match(DASH, new RegExp(`\\$\\('${id}'\\)\\.addEventListener\\('click', ${fn}\\);`), id);
@@ -208,7 +209,7 @@ test("'customer told' is stamped only after a confirmed send, or by the button a
 test("every new office text in en, es and fr", () => {
   const keys = ["crewHoldHead", "crewHoldHeadOn", "crewHoldWhat", "crewHoldMustClear", "crewHoldNotTold", "crewHoldToldOn",
     "crewHoldEmailBtn", "crewHoldCopyBtn", "crewHoldMarkBtn", "crewHoldCopied", "crewHoldCopyFailed", "crewHoldMarkAsk",
-    "crewHoldMarked", "crewHoldMarkFailed", "crewHoldMarkNone", "crewHoldStampFailed", "crewHoldStampNone", "crewHoldChanged"];
+    "crewHoldMarked", "crewHoldMarkFailed", "crewHoldMarkNone", "crewHoldStampFailed", "crewHoldStampNone", "crewHoldChanged", "crewHoldChangedHand"];
   const used = [...DASH.matchAll(/(?:tr\(|data-t=")'?(crewHold\w+)/g)].map((m) => m[1]);
   for (const k of used) assert.ok(keys.includes(k), `${k} is listed here`);
   for (const lang of ["en", "es", "fr"]) {

@@ -182,6 +182,6 @@ test("both writers of 'customer told' stamp through toldStampIso", () => {
   assert.match(after, /const at = toldStampIso\(held, Date\.now\(\)\);/);
   assert.match(after, /markCrewHoldTold\(db, jobId, at\)/);
   const hand = fnBody("async function markCrewHoldToldByHand(", "\n}\n");
-  assert.match(hand, /markCrewHoldTold\(db, j\.id, toldStampIso\(on\.hold\.since, Date\.now\(\)\)\)/);
+  assert.match(hand, /markCrewHoldTold\(db, j\.id, toldStampIso\(\(stored && stored\.blocked_at\) \|\| on\.hold\.since, Date\.now\(\)\)\)/);
   assert.doesNotMatch(DASH, /markCrewHoldTold\(db, [^)]*new Date\(\)\.toISOString\(\)/);
 });

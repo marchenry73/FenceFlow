@@ -767,6 +767,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     jobStepsKindWalk:'Walkthrough with the customer', jobStepsKindInstall:'Install', jobStepsKindFinal:'Final walkthrough',
     jobStepsCount:'%s of %s done', jobStepsDone:'Done', jobStepsDoneOn:'Done %s', jobStepsNotDone:'Not done', jobStepsWithCustomer:'Checked with the customer',
     crewHoldStampFailed:'The email went, but the job was not marked as told: %s', crewHoldStampNone:'The email went, but the job was not marked as told: the crew may have cleared it, or this login cannot change the job.',
+    crewHoldChangedHand:'The crew has changed what stopped this job since you opened it, so nothing was marked. Read what they wrote now; if the customer knows about that too, press the button again.',
     crewHoldChanged:'The email went, but the crew has since changed what stopped this job, so it was not marked as told. Read what they wrote now and tell the customer.',
     qValidUntil:'Valid until %s.', qExpired:'Expired after %s, so the customer can’t approve it. Send it again to start a new 30 days.',
     quoteLinkStampFailed:'The link was copied, but the job could not be marked as sent. Check your connection and press “Copy link” again.',
