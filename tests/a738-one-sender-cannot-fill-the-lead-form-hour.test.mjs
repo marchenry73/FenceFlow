@@ -109,6 +109,41 @@ test("one address counts per company: the same sender on another company's form 
   assert.match(fn, /companyId/);
 });
 
+test("review 24 Dec: one IPv6 line is one sender, whichever of its addresses each request comes from", async () => {
+  // A home or phone line is given a whole /64; a script rotating inside it had a new key every time.
+  const s = server();
+  const codes = [];
+  for (const tail of ["::1", ":0:0:0:2", ":aaaa:bbbb:cccc:dddd", ":1:2:3:4", ":ffff:ffff:ffff:ffff"]) {
+    codes.push((await s.send(from("2001:db8:12:3400" + tail))).status);
+  }
+  assert.deepEqual(codes, [200, 200, 200, 429, 429]);
+  assert.equal(s.inserted.length, 3);
+  // The same line written another way, and with a port, is still that line.
+  assert.equal((await s.send(from("[2001:0DB8:0012:3400::9]:4711"))).status, 429);
+  // The neighbour's line (another /64) and a short-form address get through.
+  assert.equal((await s.send(from("2001:db8:12:3401::1"))).status, 200);
+  assert.equal((await s.send(from("2001:db8::7"))).status, 200);
+  assert.equal(s.inserted.length, 5);
+});
+
+test("review 24 Dec: IPv4 written inside IPv6, or with a port, is that IPv4 sender and not 'everybody'", async () => {
+  const s = server();
+  for (const ip of ["203.0.113.9", "::ffff:203.0.113.9", "203.0.113.9:4711"]) assert.equal((await s.send(from(ip))).status, 200, ip);
+  assert.equal((await s.send(from("::ffff:203.0.113.9"))).status, 429);
+  assert.equal((await s.send(from("::ffff:198.51.100.4"))).status, 200, "another IPv4 inside IPv6 is another sender");
+});
+
+test("review 24 Dec: a request that throws after its slot was taken gives the slot back", async () => {
+  let down = true;
+  const s = server({ insertFails: () => { if (down) throw new Error("fetch failed"); return false; } });
+  for (let i = 0; i < 3; i++) {
+    const r = await s.send(from("203.0.113.9"));
+    assert.deepEqual([r.status, r.code], [500, "not_saved"]);
+  }
+  down = false;
+  for (let i = 0; i < 3; i++) assert.equal((await s.send(from("203.0.113.9"))).status, 200, `request ${i + 1}`);
+});
+
 test("no address passed: not counted by sender, the company's cap still stands", async () => {
   const s = server({ companyCount: (rows) => rows.length });
   for (let i = 0; i < 20; i++) assert.equal((await s.send()).status, 200, `request ${i + 1}`);

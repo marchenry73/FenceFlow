@@ -166,12 +166,30 @@ const SENDER_WINDOW_MS = 3600_000;
 const MAX_TRACKED_SENDERS = 5000;
 const sent = new Map<string, number[]>();
 
-/** "<company>|<address>", or null when no address was passed. */
+/**
+ * Who an address counts as. An IPv6 home or phone line is handed a whole /64
+ * (2^64 addresses) and a script can use a new one for every request, so IPv6
+ * counts by its first four groups. An IPv4 address, also one written inside
+ * an IPv6 one (::ffff:203.0.113.9), counts as itself.
+ */
+function senderOf(ip: string): string {
+  // Without a port, if a proxy wrote one: 203.0.113.9:4711, [2001:db8::1]:4711.
+  const s = ip.toLowerCase().replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, "$1").replace(/^\[(.*)\](?::\d+)?$/, "$1").split("%")[0];
+  if (!s.includes(":")) return s;
+  const v4 = s.match(/(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4) return v4[1];
+  const [head, tail = ""] = s.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const groups = s.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+/** "<company>|<sender>", or null when no address was passed. */
 function senderKey(req: Request, companyId: string): string | null {
   const ip = (req.headers.get("cf-connecting-ip") ?? "").trim() ||
     (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
     (req.headers.get("x-real-ip") ?? "").trim();
-  return ip ? `${companyId}|${ip}` : null;
+  return ip ? `${companyId}|${senderOf(ip)}` : null;
 }
 
 /** The times within the hour this sender took a slot (saved, or being saved). */
@@ -335,6 +353,8 @@ Deno.serve(async (req) => {
     const i = times.indexOf(takenAt);
     if (i >= 0) times.splice(i, 1);
   };
+  // Anything that throws from here on saved nothing either.
+  try {
 
   // Flood check: a real neighbourhood produces a handful of requests a day,
   // not a hundred an hour.
@@ -380,4 +400,10 @@ Deno.serve(async (req) => {
   }
 
   return json({ ok: true, company: co.name });
+
+  } catch (e) {
+    giveBack();
+    console.error("lead-intake: not saved", co.id, String((e as Error)?.message ?? e));
+    return json({ error: "Could not save the request just now.", code: "not_saved" }, 500);
+  }
 });
