@@ -733,6 +733,13 @@
     <string name="jd_schedule_no_permission">Esta cuenta no puede cambiar la fecha ni la cuadrilla. Un propietario o un capataz sí.</string>
     <string name="jd_scheduled_on">Programado: %1$s</string>
     <string name="jd_set_job_date">Fijar fecha del trabajo</string>
+    <string name="jd_open_day_for">Primer día disponible para %1$s: %2$s.</string>
+    <string name="jd_open_day_any">Primer día disponible: %1$s, con %2$s libre.</string>
+    <string name="jd_open_day_span">El trabajo dura %1$d días, hasta %2$s.</string>
+    <string name="jd_open_day_none">Ningún día de los próximos %1$d deja a %2$s libre para todo el trabajo.</string>
+    <string name="jd_open_day_anyone">nadie de la cuadrilla</string>
+    <string name="jd_open_day_unnamed">(sin nombre)</string>
+    <string name="jd_open_day_use">Usar esta fecha</string>
     <string name="jd_est_duration">Duración estimada (horas)</string>
     <string name="jd_duration_manual">Fijada a mano -- ya no seguirá el metraje.</string>
     <string name="jd_recalculate">Recalcular</string>

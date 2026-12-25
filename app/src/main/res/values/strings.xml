@@ -771,6 +771,13 @@
     <string name="jd_schedule_no_permission">This account cannot change the date or the crew. An owner or a foreman can.</string>
     <string name="jd_scheduled_on">Scheduled: %1$s</string>
     <string name="jd_set_job_date">Set Job Date</string>
+    <string name="jd_open_day_for">First open day for %1$s: %2$s.</string>
+    <string name="jd_open_day_any">First open day: %1$s, with %2$s free.</string>
+    <string name="jd_open_day_span">The job takes %1$d days, to %2$s.</string>
+    <string name="jd_open_day_none">No day in the next %1$d days has %2$s free for the whole job.</string>
+    <string name="jd_open_day_anyone">anyone on the crew</string>
+    <string name="jd_open_day_unnamed">(no name)</string>
+    <string name="jd_open_day_use">Use this date</string>
     <string name="jd_est_duration">Estimated duration (hours)</string>
     <string name="jd_duration_manual">Set by hand -- it won\'t follow the footage any more.</string>
     <string name="jd_recalculate">Recalculate</string>

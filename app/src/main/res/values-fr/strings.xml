@@ -733,6 +733,13 @@
     <string name="jd_schedule_no_permission">Ce compte ne peut pas changer la date ni l’équipe. Un propriétaire ou un chef d’équipe peut le faire.</string>
     <string name="jd_scheduled_on">Prévu : %1$s</string>
     <string name="jd_set_job_date">Fixer la date du chantier</string>
+    <string name="jd_open_day_for">Premier jour disponible pour %1$s : %2$s.</string>
+    <string name="jd_open_day_any">Premier jour disponible : %1$s, avec %2$s libre.</string>
+    <string name="jd_open_day_span">Le chantier dure %1$d jours, jusqu’au %2$s.</string>
+    <string name="jd_open_day_none">Aucun jour des %1$d prochains ne laisse %2$s libre pour tout le chantier.</string>
+    <string name="jd_open_day_anyone">personne de l’équipe</string>
+    <string name="jd_open_day_unnamed">(sans nom)</string>
+    <string name="jd_open_day_use">Utiliser cette date</string>
     <string name="jd_est_duration">Durée estimée (heures)</string>
     <string name="jd_duration_manual">Définie à la main -- elle ne suivra plus le métrage.</string>
     <string name="jd_recalculate">Recalculer</string>

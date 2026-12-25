@@ -111,6 +111,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.BusinessProfile
+import com.fenceestimator.app.ui.schedule.FirstOpenDay
 import com.fenceestimator.app.data.ChangeOrder
 import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Expense
@@ -348,6 +349,60 @@ internal fun TemplateMenuItem(template: com.fenceestimator.app.data.BuildTemplat
 
 
 /**
+ * "First open day for Ana: Tue, Dec 29." and "Use this date", under the date
+ * button of a job with no date ([FirstOpenDay]: the phone's own calendar rule).
+ * The tap writes what the date button writes (eight in the morning), and
+ * makes the free person lead when nobody was on the job. Nothing shows while
+ * the extra crew of every job is still being read, or cannot be.
+ */
+@Composable
+internal fun FirstOpenDayOffer(job: Job, profile: BusinessProfile, detail: JobDetailViewModel) {
+    val app = com.fenceestimator.app.ui.components.currentApp()
+    val schedule: com.fenceestimator.app.ui.schedule.ScheduleViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+        key = "first_open_day",
+        factory = com.fenceestimator.app.ui.components.GenericViewModelFactory {
+            com.fenceestimator.app.ui.schedule.ScheduleViewModel(app.repository, app.session, app.connectivity.online)
+        }
+    )
+    val jobs by detail.allJobs.collectAsState()
+    val employees by detail.employees.collectAsState()
+    val extra by schedule.extraCrew.collectAsState()
+    val workday = (profile.workdayHours - profile.breakHoursPerDay).coerceAtLeast(1.0)
+    val answer = remember(job, jobs, employees, extra, workday) {
+        FirstOpenDay.find(job, jobs, employees, extra, workday)
+    } ?: return
+    val day = com.fenceestimator.app.ui.components.rememberDayText(com.fenceestimator.app.ui.components.DayText.SHORT)
+    val unnamed = stringResource(R.string.jd_open_day_unnamed)
+    fun names(list: List<com.fenceestimator.app.data.Employee>) = list.joinToString(", ") { it.name.ifBlank { unnamed } }
+    val line = when (answer) {
+        is FirstOpenDay.Answer.Open -> (
+            if (answer.newLead != null) stringResource(R.string.jd_open_day_any, day.format(Date(answer.start)), names(answer.who))
+            else stringResource(R.string.jd_open_day_for, names(answer.who), day.format(Date(answer.start)))
+            ) + if (answer.totalDays > 1) " " + stringResource(R.string.jd_open_day_span, answer.totalDays, day.format(Date(answer.lastDay))) else ""
+        is FirstOpenDay.Answer.NoneFree -> stringResource(
+            R.string.jd_open_day_none, FirstOpenDay.LOOK_AHEAD,
+            if (answer.who.isEmpty()) stringResource(R.string.jd_open_day_anyone) else names(answer.who)
+        )
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (answer is FirstOpenDay.Answer.Open) {
+            OutlinedButton(
+                onClick = {
+                    detail.update { j ->
+                        j.copy(
+                            scheduledDate = FirstOpenDay.startAt(answer.start),
+                            assignedEmployeeId = j.assignedEmployeeId ?: answer.newLead?.id
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text(stringResource(R.string.jd_open_day_use)) }
+        }
+    }
+}
+
+/**
  * The date and the hours.
  *
  * [canMoveDate] (SCHEDULE_AND_ASSIGN) and [canSetDuration] (EDIT_JOBS or
@@ -415,6 +470,10 @@ internal fun ScheduleFields(
             modifier = Modifier.padding(top = 4.dp)
         )
     }
+
+    // The signed customer booked for the next available time: only where the
+    // date button itself is live, and only while the job has no date.
+    if (canMoveDate && FirstOpenDay.applies(job)) FirstOpenDayOffer(job, profile, viewModel)
 
     val pxPerFt = job.calibrationPixelsPerFoot
         ?: com.fenceestimator.app.ui.survey.SurveyViewModel.PIXELS_PER_FOOT_GRID
