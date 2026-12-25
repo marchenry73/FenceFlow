@@ -1035,11 +1035,14 @@ fun JobDetailScreen(
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                             } else {
+                                // The company looking, not her: no reader's language recorded.
                                 runCatching {
                                     context.startActivity(
                                         android.content.Intent(
                                             android.content.Intent.ACTION_VIEW,
-                                            android.net.Uri.parse(url)
+                                            android.net.Uri.parse(
+                                                com.fenceestimator.app.cloud.QuoteOutboxRules.officeQuoteUrl(url)
+                                            )
                                         )
                                     )
                                 }

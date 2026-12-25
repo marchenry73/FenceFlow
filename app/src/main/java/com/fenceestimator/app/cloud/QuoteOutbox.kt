@@ -137,6 +137,15 @@ internal object QuoteOutboxRules {
         if (LINK !in body || url.isBlank()) null else body.replace(LINK, url)
 
     fun quoteUrl(token: String): String = "https://fenceflowapp.com/quote.html?t=$token"
+
+    /**
+     * The same page, opened by the company itself (the job screen's "Open quote
+     * page"): `&office=1` keeps quote.html from telling quote-view its language,
+     * so the owner checking a Spanish customer's quote in English does not turn
+     * her next automatic letters English (r130, as the office's Preview it).
+     * Never for a link that is shared or emailed: that one is hers.
+     */
+    fun officeQuoteUrl(url: String): String = url + (if ('?' in url) "&" else "?") + "office=1"
 }
 
 /**
