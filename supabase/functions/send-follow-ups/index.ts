@@ -234,13 +234,144 @@ async function pagedRows<T>(build: () => any): Promise<{ data: T[]; error: any }
   return { data: all, error: null };
 }
 
-const SUBJECT: Record<string, string> = {
-  new_lead_not_contacted: "Following up on your fence quote request",
-  quote_sent_no_view: "Your fence quote is ready",
-  quote_viewed_not_approved: "Still thinking it over?",
-  approved_no_deposit: "One more step to get your fence scheduled",
-  job_done_review: "How did we do?",
+type Lang = "en" | "es" | "fr";
+
+/** buildEmail's words, in the customer's language (Ideas 2026-12-25: these five
+ *  went out in English to a customer who had said yes in Spanish or French).
+ *  `built` is the deposit letter for a fence already up. */
+const NUDGE: Record<Lang, {
+  subject: Record<string, string>; built: string;
+  body: (kind: string, name: string, company: string, built: boolean) => string;
+  name: string; company: string; until: string; view: string; review: string; paste: string; stop: string;
+}> = {
+  en: {
+    subject: {
+      new_lead_not_contacted: "Following up on your fence quote request",
+      quote_sent_no_view: "Your fence quote is ready",
+      quote_viewed_not_approved: "Still thinking it over?",
+      approved_no_deposit: "One more step to get your fence scheduled",
+      job_done_review: "How did we do?",
+    },
+    built: "A payment is still open for your fence",
+    body: (kind, name, company, built) => ({
+      new_lead_not_contacted:
+        `Hi ${name}, thanks for reaching out to ${company} about a fence. ` +
+        `We wanted to make sure your request didn't slip through the cracks -- ` +
+        `someone will be in touch shortly, or feel free to call us directly.`,
+      quote_sent_no_view:
+        `Hi ${name}, ${company} sent you a fence quote and wanted to check ` +
+        `you received it. You can view the full details and photos any time ` +
+        `using the link below.`,
+      quote_viewed_not_approved:
+        `Hi ${name}, thanks for taking a look at the fence quote from ${company}. ` +
+        `Let us know if you have any questions -- we're happy to walk through ` +
+        `it with you. You can review and approve it any time below.`,
+      approved_no_deposit: built
+        ? `Hi ${name}, your fence from ${company} is finished, and our records ` +
+          `show a payment is still open. You can see what is left and pay it ` +
+          `using the link below. If you have already paid, just reply and tell us.`
+        : `Hi ${name}, thanks for approving your fence quote with ${company}! ` +
+          `To get your job on the schedule, the next step is the deposit -- you ` +
+          `can take care of that using the link below.`,
+      job_done_review:
+        `Hi ${name}, thanks for choosing ${company} -- your fence is finished, ` +
+        `and we hope you're happy with how it came out. If you have a minute, ` +
+        `a short review genuinely helps a small local business, and it is the ` +
+        `main way new neighbors find us.`,
+    } as Record<string, string>)[kind],
+    name: "there", company: "your fence contractor",
+    // The quote page's own words (agreeUntil).
+    until: "This price holds until %s.",
+    view: "View your quote", review: "Leave a review", paste: "Or paste this into your browser:",
+    stop: "If you'd rather not receive these, just reply and let us know.",
+  },
+  es: {
+    subject: {
+      new_lead_not_contacted: "Sobre su solicitud de presupuesto de cerca",
+      quote_sent_no_view: "Su presupuesto de cerca está listo",
+      quote_viewed_not_approved: "¿Todavía lo está pensando?",
+      approved_no_deposit: "Un paso más para programar su cerca",
+      job_done_review: "¿Qué tal lo hicimos?",
+    },
+    built: "Queda un pago pendiente por su cerca",
+    body: (kind, name, company, built) => {
+      const hi = `Hola${name ? ` ${name}` : ""}, `;
+      return ({
+        new_lead_not_contacted:
+          `${hi}gracias por contactar a ${company} por una cerca. Queríamos asegurarnos de que su solicitud ` +
+          `no se quedara sin respuesta: alguien se pondrá en contacto con usted en breve, o si lo prefiere, llámenos directamente.`,
+        quote_sent_no_view:
+          `${hi}${company} le envió un presupuesto de cerca y quería confirmar que lo recibió. ` +
+          `Puede ver todos los detalles y las fotos cuando quiera con el enlace de abajo.`,
+        quote_viewed_not_approved:
+          `${hi}gracias por revisar el presupuesto de cerca de ${company}. Si tiene alguna pregunta, díganos: ` +
+          `con gusto lo repasamos con usted. Puede revisarlo y aprobarlo cuando quiera con el enlace de abajo.`,
+        approved_no_deposit: built
+          ? `${hi}su cerca de ${company} está terminada y, según nuestros registros, queda un pago pendiente. ` +
+            `Puede ver cuánto queda y pagarlo con el enlace de abajo. Si ya pagó, responda a este correo y díganoslo.`
+          : `${hi}¡gracias por aprobar su presupuesto de cerca con ${company}! Para poner su trabajo en el calendario, ` +
+            `el siguiente paso es el depósito: puede encargarse de eso con el enlace de abajo.`,
+        job_done_review:
+          `${hi}gracias por elegir a ${company}: su cerca está terminada y esperamos que le guste cómo quedó. ` +
+          `Si tiene un minuto, una breve reseña ayuda de verdad a un pequeño negocio local, ` +
+          `y es la forma principal en que nuevos vecinos nos encuentran.`,
+      } as Record<string, string>)[kind];
+    },
+    name: "", company: "su contratista de cercas",
+    until: "Este precio es válido hasta el %s.",
+    view: "Ver su presupuesto", review: "Dejar una reseña", paste: "O pegue esto en su navegador:",
+    stop: "Si prefiere no recibir estos mensajes, responda y avísenos.",
+  },
+  fr: {
+    subject: {
+      new_lead_not_contacted: "Suite à votre demande de devis de clôture",
+      quote_sent_no_view: "Votre devis de clôture est prêt",
+      quote_viewed_not_approved: "Vous y réfléchissez encore ?",
+      approved_no_deposit: "Plus qu’une étape pour planifier votre clôture",
+      job_done_review: "Comment s’est passé votre projet ?",
+    },
+    built: "Un paiement reste à faire pour votre clôture",
+    body: (kind, name, company, built) => {
+      const hi = `Bonjour${name ? ` ${name}` : ""}, `;
+      return ({
+        new_lead_not_contacted:
+          `${hi}merci d’avoir contacté ${company} au sujet d’une clôture. Nous voulions nous assurer que votre demande ` +
+          `n’avait pas été oubliée : quelqu’un vous contactera sous peu, ou vous pouvez nous appeler directement.`,
+        quote_sent_no_view:
+          `${hi}${company} vous a envoyé un devis de clôture et voulait s’assurer que vous l’aviez bien reçu. ` +
+          `Vous pouvez en voir tous les détails et les photos à tout moment avec le lien ci-dessous.`,
+        quote_viewed_not_approved:
+          `${hi}merci d’avoir consulté le devis de clôture de ${company}. Si vous avez des questions, dites-le-nous : ` +
+          `nous serons ravis de le parcourir avec vous. Vous pouvez le consulter et le valider à tout moment avec le lien ci-dessous.`,
+        approved_no_deposit: built
+          ? `${hi}votre clôture par ${company} est terminée et, d’après nos comptes, un paiement reste à faire. ` +
+            `Vous pouvez voir ce qu’il reste et le régler avec le lien ci-dessous. Si vous avez déjà payé, répondez simplement pour nous le dire.`
+          : `${hi}merci d’avoir validé votre devis de clôture avec ${company} ! Pour inscrire vos travaux au calendrier, ` +
+            `la prochaine étape est l’acompte : vous pouvez le régler avec le lien ci-dessous.`,
+        job_done_review:
+          `${hi}merci d’avoir choisi ${company} : votre clôture est terminée et nous espérons que le résultat vous plaît. ` +
+          `Si vous avez une minute, un court avis aide vraiment une petite entreprise locale, ` +
+          `et c’est surtout ainsi que de nouveaux voisins nous trouvent.`,
+      } as Record<string, string>)[kind];
+    },
+    name: "", company: "votre entrepreneur en clôtures",
+    until: "Ce prix est valable jusqu’au %s.",
+    view: "Voir votre devis", review: "Laisser un avis", paste: "Ou collez ceci dans votre navigateur :",
+    stop: "Si vous préférez ne plus recevoir ces messages, répondez pour nous le dire.",
+  },
 };
+
+/** quote-view's validUntil (a calendar date, YYYY-MM-DD) as the quote page
+ *  prints it: that same date, read in UTC, in the customer's language. */
+function calendarDateFor(ymd: string | null | undefined, lang: Lang): string {
+  const at = new Date(String(ymd ?? "") + "T12:00:00Z");
+  if (isNaN(at.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat(lang, { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" }).format(at);
+  } catch {
+    return "";
+  }
+}
 
 /** The card every letter here is printed on, with the company's logo on top. */
 function letterHtml(inner: string, companyName: string, logoUrl: string | null): string {
@@ -343,62 +474,47 @@ function buildEmail(
    * what should appear in its place.
    */
   logoUrl: string | null = null,
+  /**
+   * `lang`: the customer's (customerLang); English when not known.
+   * `validUntil`: quoteExpiryOf's date. Named only in the two letters that ask
+   * for a yes, so the customer knows how long the price holds, as the page
+   * says; ignored by the others (an agreed quote never runs out).
+   */
+  { lang = "en", validUntil = null }: { lang?: Lang; validUntil?: string | null } = {},
 ): { subject: string; html: string; text: string } {
-  const name = (job.customer_name || "").trim().split(" ")[0] || "there";
-  const company = companyName || "your fence contractor";
+  if (!NUDGE[lang]) lang = "en";
+  const w = NUDGE[lang];
+  const name = (job.customer_name || "").trim().split(" ")[0] || w.name;
+  const company = companyName || w.company;
   // The money is still owed, but this customer is not waiting for a date.
   const built = kind === "approved_no_deposit" && job.status === "COMPLETED";
-  const subject = built ? "A payment is still open for your fence" : SUBJECT[kind] ?? "Following up";
+  const subject = built ? w.built : w.subject[kind] ?? (lang === "en" ? "Following up" : w.subject.quote_sent_no_view);
 
-  const lines: Record<string, string> = {
-    new_lead_not_contacted:
-      `Hi ${name}, thanks for reaching out to ${company} about a fence. ` +
-      `We wanted to make sure your request didn't slip through the cracks -- ` +
-      `someone will be in touch shortly, or feel free to call us directly.`,
-    quote_sent_no_view:
-      `Hi ${name}, ${company} sent you a fence quote and wanted to check ` +
-      `you received it. You can view the full details and photos any time ` +
-      `using the link below.`,
-    quote_viewed_not_approved:
-      `Hi ${name}, thanks for taking a look at the fence quote from ${company}. ` +
-      `Let us know if you have any questions -- we're happy to walk through ` +
-      `it with you. You can review and approve it any time below.`,
-    approved_no_deposit: built
-      ? `Hi ${name}, your fence from ${company} is finished, and our records ` +
-        `show a payment is still open. You can see what is left and pay it ` +
-        `using the link below. If you have already paid, just reply and tell us.`
-      : `Hi ${name}, thanks for approving your fence quote with ${company}! ` +
-        `To get your job on the schedule, the next step is the deposit -- you ` +
-        `can take care of that using the link below.`,
-    job_done_review:
-      `Hi ${name}, thanks for choosing ${company} -- your fence is finished, ` +
-      `and we hope you're happy with how it came out. If you have a minute, ` +
-      `a short review genuinely helps a small local business, and it is the ` +
-      `main way new neighbors find us.`,
-  };
-  const body = lines[kind] ?? lines.quote_sent_no_view;
+  const asksForYes = kind === "quote_sent_no_view" || kind === "quote_viewed_not_approved";
+  const until = asksForYes ? calendarDateFor(validUntil, lang) : "";
+  const body = (w.body(kind, name, company, built) ?? w.body("quote_sent_no_view", name, company, false)) +
+    (until ? " " + w.until.replace("%s", until) : "");
 
   /* WHERE THE BUTTON GOES, and what it says.
      The review request must not carry "View your quote" to a customer whose
      fence is already in the ground -- it points at the review page and says
      so. Every other kind is unchanged. */
   const link = kind === "job_done_review"
-    ? (reviewUrl ? { url: reviewUrl, label: "Leave a review" } : null)
-    : (quoteUrl ? { url: quoteUrl, label: "View your quote" } : null);
+    ? (reviewUrl ? { url: reviewUrl, label: w.review } : null)
+    : (quoteUrl ? { url: quoteUrl, label: w.view } : null);
 
   const linkHtml = link
     ? `<p><a href="${escapeHtml(link.url)}" style="display:inline-block;background:#FF5A1F;color:#fff;` +
       `text-decoration:none;font-weight:700;padding:10px 18px;border-radius:8px">${escapeHtml(link.label)}</a></p>` +
-      `<p style="font-size:12px;color:#8A93A0;word-break:break-all">Or paste this into your browser: ${escapeHtml(link.url)}</p>`
+      `<p style="font-size:12px;color:#8A93A0;word-break:break-all">${escapeHtml(w.paste)} ${escapeHtml(link.url)}</p>`
     : "";
   const linkText = link ? `\n${link.label}: ${link.url}\n` : "";
 
   const html = letterHtml(
     `<p>${escapeHtml(body)}</p>${linkHtml}` +
-    `<p style="font-size:12px;color:#8A93A0;margin-top:20px">` +
-    `If you'd rather not receive these, just reply and let us know.</p>`,
+    `<p style="font-size:12px;color:#8A93A0;margin-top:20px">${escapeHtml(w.stop)}</p>`,
     companyName, logoUrl);
-  const text = `${body}${linkText}\n\nIf you'd rather not receive these, just reply and let us know.`;
+  const text = `${body}${linkText}\n\n${w.stop}`;
 
   return { subject, html, text };
 }
@@ -850,8 +966,12 @@ Deno.serve(async (req) => {
           subject = REMINDER_SUBJECT[lang] + subject;
           html = textLetterHtml(text, "", company?.name ?? "", companyLogoUrl);
         } else {
+          // In the language she last answered the quote page in, as the letters
+          // above; English when she never has (a lead, a quote not yet answered).
+          const lang = await customerLang(db, companyId, j.sync_id);
           ({ subject, html, text } = buildEmail(
-            due.kind, j, company?.name ?? "", quoteUrl, settings.review_url || null, companyLogoUrl));
+            due.kind, j, company?.name ?? "", quoteUrl, settings.review_url || null, companyLogoUrl,
+            { lang, validUntil: quoteExpiryOf(facts, facts, now.getTime()).validUntil }));
         }
 
         const payload = JSON.stringify({

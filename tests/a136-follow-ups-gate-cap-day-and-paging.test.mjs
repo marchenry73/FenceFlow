@@ -139,7 +139,12 @@ function fakeDb({ settings = [], companies = [], jobs = [], log = [], rpc = { da
     eq(k, v) { this.filters.push((r) => String(r[k]) === String(v)); return this; }
     is(k, v) { this.filters.push((r) => (v === null ? (r[k] === null || r[k] === undefined) : r[k] === v)); return this; }
     not(k, op, v) {
-      assert.equal(op, "eq", "the fake only models .not(col, 'eq', v)");
+      // customerLang's read (the letters' language, a753): .not("lang", "is", null).
+      if (op === "is" && v === null) {
+        this.filters.push((r) => r[k] !== null && r[k] !== undefined);
+        return this;
+      }
+      assert.equal(op, "eq", "the fake only models .not(col, 'eq', v) and .not(col, 'is', null)");
       this.filters.push((r) => String(r[k] ?? "") !== String(v));
       return this;
     }
