@@ -1022,6 +1022,25 @@ internal fun catalogRowIsOwed(
 ): Boolean =
     if (cloudHoldsThisId) lastUpdated > cloudUpdatedAt else !identityHeldUnderAnotherId
 
+/**
+ * Whether this phone owes the cloud this pricing tier as a whole row (one with
+ * no mark: CatalogBase.kt).
+ *
+ * [catalogRowIsOwed]'s rule, asked by the tier's own sync id first. It used to
+ * be asked by name only, so a tier renamed in the office ("Residential" to
+ * "Homes") found no cloud tier called "Residential" and the phone sent its
+ * whole stale row back over the office's name and rates, whatever the clocks
+ * said (found 25 Dec 2026). Still never sent when another tier already holds
+ * that name: one name is one tier.
+ */
+internal fun tierRowIsOwed(
+    updatedAt: Long,
+    cloudHoldsThisId: Boolean,
+    cloudUpdatedAt: Long,
+    nameHeldUnderAnotherId: Boolean
+): Boolean =
+    !nameHeldUnderAnotherId && (!cloudHoldsThisId || updatedAt > cloudUpdatedAt)
+
 /** What a pushed catalog row says about its supplier. See [catalogSupplierSay]. */
 internal enum class SupplierSay {
     /** Nothing: the key is left out of the row, and whatever the cloud holds stands. */
@@ -2940,7 +2959,8 @@ object EntitySync {
             eq("company_id", companyId)
         }
         val cloudByName = cloudTiers.associateBy { it.name.trim().lowercase() }
-        val cloudIds = cloudTiers.mapTo(HashSet()) { it.syncId }
+        val cloudById = cloudTiers.associateBy { it.syncId }
+        val cloudIds = cloudById.keys
 
         // A tier the cloud holds and this phone has a mark for: a PATCH of the
         // columns changed here, renamed or not, and nothing when there are none
@@ -2970,13 +2990,16 @@ object EntitySync {
 
         val rows = unmarked.filter { tier ->
             val claimed = cloudByName[tier.name.trim().lowercase()]
-            // Push it when the cloud has no tier by that name -- a duplicate of
-            // somebody else's copy is the only thing excluded here, not
-            // staleness. When the cloud row IS this row, though, only push
-            // when this phone's copy is actually newer: otherwise a phone that
-            // only pulled the tier re-pushes its now-stale copy every sync and
-            // clobbers a rate changed in the office in between.
-            claimed == null || (claimed.syncId == tier.syncId && tier.updatedAt > claimed.updatedAtMillis())
+            val held = cloudById[tier.syncId]
+            // A duplicate of somebody else's copy is never sent. A tier the
+            // cloud holds under this id goes up only when this phone's copy is
+            // newer, renamed on either side or not: otherwise a phone that only
+            // pulled it re-sends its stale copy and clobbers the office's
+            // rates, or its name (tierRowIsOwed).
+            tierRowIsOwed(
+                tier.updatedAt, held != null, held?.updatedAtMillis() ?: 0L,
+                nameHeldUnderAnotherId = claimed != null && claimed.syncId != tier.syncId
+            )
         }.map { it.toCloudTier(companyId) }
         val sent = runCatching { upsert("pricing_tiers", rows) }
         sent.onSuccess { pushed += it }
