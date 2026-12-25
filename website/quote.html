@@ -1438,7 +1438,14 @@ async function load(){
   if(!token){ fail(tr('linkMissing')); return; }
   let r;
   // lang: the language she reads it in, so the automatic follow-ups use it too.
-  try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)+'&lang='+LANG); }
+  // Not when the office opened it (&office=1, its Open buttons): the owner
+  // checking her quote in his own language is not her reading it.
+  /* READER LANG */
+  let office = false;
+  try { office = new URLSearchParams(location.search).get('office') === '1'; } catch (e) { /* no URL API */ }
+  const READER_LANG = office ? '' : '&lang='+LANG;
+  /* END READER LANG */
+  try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)+READER_LANG); }
   catch(e){ fail(tr('noServer')); return; }
   const j=await r.json().catch(()=>({}));
   // 400 and 404 are the server saying there is no such quote. Anything else is

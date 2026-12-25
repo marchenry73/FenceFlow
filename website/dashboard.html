@@ -23681,6 +23681,13 @@ function quoteLinkFor(j){
   return location.origin + location.pathname.replace(/[^/]*$/,'') + 'quote.html?t=' + j.quote_token;
 }
 
+/* The office's own Open buttons: the page then does not record the owner's
+   language as hers (the automatic follow-ups use the last one read). Never
+   the link that is copied or sent to her. */
+function officeQuoteLinkFor(j){
+  return quoteLinkFor(j) + '&office=1';
+}
+
 /* The phone refuses to send a quote priced off catalog rows nobody has
    checked. The office did not, so the same job could be sent from a desk with
    the guard skipped -- a gate on one door only. Same rule, same join: an
@@ -31404,7 +31411,7 @@ function wizWireSend(){
     let saved = false;
     try { saved = await wizSaveScheduleFirst(); } finally { if (!saved) tab?.close(); }
     if (!saved) return;
-    if (tab) tab.location.href = quoteLinkFor(wiz.job); else window.open(quoteLinkFor(wiz.job), '_blank');
+    if (tab) tab.location.href = officeQuoteLinkFor(wiz.job); else window.open(officeQuoteLinkFor(wiz.job), '_blank');
   });
   // Mark sent draws the screen again: from the saved row, so nothing typed is lost.
   $('wz_q_sent').addEventListener('click', async ()=>{
@@ -40017,7 +40024,7 @@ $('q_copy').addEventListener('click', async ()=>{
     if(first){ renderReadiness(); renderContact(); renderMaterials(); renderJobHeader(); }
   }
 });
-$('q_open').addEventListener('click',()=>{ if(openJob) window.open(quoteLinkFor(openJob),'_blank'); });
+$('q_open').addEventListener('click',()=>{ if(openJob) window.open(officeQuoteLinkFor(openJob),'_blank'); });
 /* "Put this drawing back". There is no restore route and there must not be one:
    this is an ordinary fence_runs UPDATE of the drawing columns, the same write a
    phone makes when somebody moves a corner. Nothing here clears a re-approval,

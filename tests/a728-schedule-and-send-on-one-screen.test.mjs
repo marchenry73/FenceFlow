@@ -41,6 +41,8 @@ function screen({ saveOk = true, anyway = true, step = 7, popup = true, during =
     setTimeout: () => {},
     msg: (_el, text) => calls.push("msg:" + text),
     quoteLinkFor: () => "https://example.invalid/q",
+    // Preview's own link (a755 checks its &office=1); the same address here.
+    officeQuoteLinkFor: () => "https://example.invalid/q",
     wizSaveSchedule: async () => {
       // The real one reads the boxes before its first wait, as here.
       const sending = els.wz_deposit.value;
