@@ -505,12 +505,17 @@ $('form').addEventListener('submit', async e=>{
         email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value,
         fenceType:$('f_type').value,feet:$('f_feet').value,
         visitDay:$('f_vday').value,visitTime:$('f_vtime').value,extra:$('f_extra').value,photos})});
-    let photos=picked, r=await send(photos), j=await r.json().catch(()=>({}));
+    // A worker that ran out of memory or time answers with no CORS headers,
+    // so the browser shows no answer at all, only a failed fetch: counted as
+    // a refusal below when photos went with it and the phone is online.
+    let photos=picked, r=null, j={};
+    try{ r=await send(photos); }catch(ex){ if(!picked.length || navigator.onLine===false) throw ex; }
+    if(r) j=await r.json().catch(()=>({}));
     // Refused before lead-intake read it (no code of ours: a body too big for
     // the platform, a worker out of memory), the same photos would be refused
     // at every press and the request never saved: once more without them. Not
     // after a gateway timeout (504), which may come after the request was saved.
-    if(!r.ok && picked.length && !j.code && r.status!==504){
+    if(picked.length && (!r || (!r.ok && !j.code && r.status!==504))){
       photos=[]; r=await send(photos); j=await r.json().catch(()=>({}));
     }
     // Filled in by her browser, not by her: the next press goes through.

@@ -159,8 +159,10 @@ test("photos are taken only after the sender's and the company's limits (no uplo
 // ================================================================ the page ====
 
 // `replies`, when given, answers the posts in turn: [status, body or null for
-// a body that is not JSON]; after the list, `answer`.
-function page({ lang = "en", answer = { ok: true }, tooBig = false, replies = [] } = {}) {
+// a body that is not JSON], or "throw" for a fetch that fails with no answer
+// (what the browser shows for a reply without CORS headers, or no network);
+// after the list, `answer`.
+function page({ lang = "en", answer = { ok: true }, tooBig = false, replies = [], onLine } = {}) {
   const els = {}, posts = [], canvases = [], open = { now: 0, most: 0 };
   const el = (tag) => {
     const e = {
@@ -183,6 +185,7 @@ function page({ lang = "en", answer = { ok: true }, tooBig = false, replies = []
       posts.push(JSON.parse(init.body));
       const next = replies[posts.length - 1];
       if (!next) return { ok: true, status: 200, json: async () => answer };
+      if (next === "throw") throw new TypeError("Failed to fetch");
       const [status, body] = next;
       return { ok: status < 300, status, json: async () => { if (body === null) throw new SyntaxError("html"); return body; } };
     }
@@ -203,7 +206,7 @@ function page({ lang = "en", answer = { ok: true }, tooBig = false, replies = []
   new Function("window", "document", "location", "navigator", "fetch", "setTimeout", "clearTimeout", "Image", "URL", scripts)(
     { FENCEFLOW_CONFIG: { SUPABASE_URL: "https://fn.test" } },
     { getElementById: $, createElement: el, addEventListener() {}, documentElement: {}, querySelectorAll: () => [] },
-    { search: `?c=${TOKEN}&lang=${lang}` }, { language: "en" }, fetchFake, () => 0, () => {}, Image, URL_);
+    { search: `?c=${TOKEN}&lang=${lang}` }, { language: "en", onLine }, fetchFake, () => 0, () => {}, Image, URL_);
   return {
     $, posts, canvases, open,
     pick: (names) => { $("f_photos").files = names.map((name) => ({ name })); $("f_photos").on.change(); },
@@ -274,6 +277,37 @@ test("a body the platform refused (no code of ours) is sent once more without th
   old.pick(["a.jpg"]);
   await old.submit();
   assert.ok(old.$("done").textContent.includes("could not be attached"));
+});
+
+test("a worker that died with the photos (the browser sees no answer, no CORS) is sent once more without them", async () => {
+  for (const onLine of [true, undefined]) {
+    const p = page({ replies: ["throw"], answer: { ok: true, company: "TESTONLY Fence Co", photos: 0 }, onLine });
+    fill(p);
+    p.pick(["a.jpg", "b.jpg"]);
+    await p.submit();
+    assert.deepEqual(p.posts.map((x) => x.photos.length), [2, 0], String(onLine));
+    assert.equal(p.$("done").style.display, "block");
+    assert.ok(p.$("done").textContent.includes("could not be attached"));
+  }
+  // The second try failing too, offline, or with no photos to leave out: one
+  // error, the button back, nothing sent twice that need not be.
+  const both = page({ replies: ["throw", "throw"] });
+  fill(both);
+  both.pick(["a.jpg"]);
+  await both.submit();
+  assert.equal(both.posts.length, 2);
+  assert.notEqual(both.$("done").style.display, "block");
+  assert.equal(both.$("go").disabled, false);
+  for (const [files, onLine] of [[["a.jpg"], false], [[], true]]) {
+    const p = page({ replies: ["throw"], onLine });
+    fill(p);
+    if (files.length) p.pick(files);
+    await p.submit();
+    assert.equal(p.posts.length, 1, `${files.length} photos, online ${onLine}`);
+    assert.notEqual(p.$("done").style.display, "block");
+    assert.equal(p.$("go").disabled, false, "she can press again");
+    assert.ok(p.$("err").textContent, "and is told why");
+  }
 });
 
 test("lead-intake's own refusals, a gateway timeout and a request with no photos are never sent twice", async () => {
