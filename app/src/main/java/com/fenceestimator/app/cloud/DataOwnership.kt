@@ -63,9 +63,13 @@ class DataOwnership(
      */
     // Off the main thread explicitly: the Account screen reaches this from
     // viewModelScope, and deleting a phone's worth of photos there would freeze it.
-    private suspend fun wipeEverything() = withContext(Dispatchers.IO) {
+    // keepSettings: only for [claimAfterSignOut]. The sign-out already cleared
+    // the settings, and what was saved since is this phone's own (language,
+    // theme): no sync pass writes settings, and SettingsSync is refused while
+    // the sign-out stamp stands.
+    private suspend fun wipeEverything(keepSettings: Boolean = false) = withContext(Dispatchers.IO) {
         repository.clearAllLocalData()
-        settingsStore?.clearAll()
+        if (!keepSettings) settingsStore?.clearAll()
 
         listOf(
             "surveys", "signatures", "photos", "job_photos",
@@ -100,6 +104,37 @@ class DataOwnership(
          * account actually is, and no account is this.
          */
         const val GUEST_DEMO_OWNER = "fenceflow-guest-demo"
+
+        /**
+         * The stamp a sign-out leaves on the emptied phone.
+         *
+         * It used to leave no stamp, which reads as "unclaimed local work".
+         * But the old company's token outlives the wipe for a moment (the
+         * wipe runs before the sign-out call), so a sync could refill the
+         * empty tables from that company, and the next company to sign in
+         * adopted the lot and pushed it up as its own (found 25 Dec 2026).
+         * No company is this, so nothing syncs while it stands, and the next
+         * sign-in decides what anything on the phone is ([claimAfterSignOut]).
+         */
+        const val SIGNED_OUT_OWNER = "fenceflow-signed-out"
+
+        /** How long a sign-out waits for a running sync pass, in 100 ms steps. */
+        private const val PASS_WAIT_STEPS = 150
+    }
+
+    /**
+     * Takes the sync pass lock, waiting for a running pass to finish. Gives up
+     * after about 15 s and answers false: a sign-out must never be refused for
+     * a pass stuck on a slow network, and [SIGNED_OUT_OWNER] still stops that
+     * pass's company from claiming the phone at the next sign-in. tryLock in a
+     * loop rather than a timed lock(), which can time out holding the lock.
+     */
+    private suspend fun waitForRunningPass(): Boolean {
+        repeat(PASS_WAIT_STEPS) {
+            if (SyncPassLock.mutex.tryLock()) return true
+            kotlinx.coroutines.delay(100)
+        }
+        return SyncPassLock.mutex.tryLock()
     }
 
     /**
@@ -168,6 +203,9 @@ class DataOwnership(
      */
     suspend fun onSignedIn(companyId: String): Boolean {
         val owner = currentOwner()
+
+        // Emptied by a sign-out: see claimAfterSignOut.
+        if (owner == SIGNED_OUT_OWNER) return claimAfterSignOut(companyId)
 
         // Demo data never becomes a real company's data.
         //
@@ -242,6 +280,7 @@ class DataOwnership(
      */
     suspend fun onSignedInWithoutCompany(): Boolean {
         val owner = currentOwner() ?: return false
+        if (owner == SIGNED_OUT_OWNER) return claimAfterSignOut(null)
 
         // Demo data, same as in onSignedIn and for the same reason. Checked
         // here too because an account that has not joined a company still
@@ -272,6 +311,31 @@ class DataOwnership(
         _heldWork.value = null
         return true
     }
+
+    /**
+     * The first sign-in after a sign-out wiped the phone ([SIGNED_OUT_OWNER]).
+     *
+     * Whatever is on the phone now arrived after that wipe. Work made here
+     * since (someone using the app signed out) has not reached any cloud, so
+     * it is kept and joins [companyId] as unclaimed work always has. Anything
+     * that has nothing waiting to go up came down from a cloud, and the only
+     * cloud it can have come from is the company that just signed out: wiped.
+     *
+     * Answers false either way: nothing this person saw as theirs is removed,
+     * so the "previous account's data was cleared" notice is not raised. That
+     * notice is also what asks for a sync once a refused phone is free, and
+     * every pass was refused while the stamp stood, so [onClaimed] asks now.
+     */
+    private suspend fun claimAfterSignOut(companyId: String?): Boolean {
+        if (!signedOutPhoneKeeps(repository.hasUnsyncedWork())) wipeEverything(keepSettings = true)
+        setOwner(companyId)
+        _heldWork.value = null
+        runCatching { onClaimed?.invoke() }
+        return false
+    }
+
+    /** Asks for a sync. Set by the app (AutoSync.requestSync). */
+    var onClaimed: (() -> Unit)? = null
 
     /**
      * Called on sign-out. Clears the phone so the next person sees nothing.
@@ -311,6 +375,17 @@ class DataOwnership(
      * @return true if the data was cleared, false if unsynced work blocked it.
      */
     suspend fun onSignedOut(force: Boolean = false): Boolean {
+        // Not under a running pass (SyncPassLock), and asked after it, since
+        // the pass may just have sent the work this would otherwise refuse on.
+        val holdsPassLock = waitForRunningPass()
+        try {
+            return signOutNow(force)
+        } finally {
+            if (holdsPassLock) SyncPassLock.mutex.unlock()
+        }
+    }
+
+    private suspend fun signOutNow(force: Boolean): Boolean {
         val unsynced = !force && repository.hasUnsyncedWork()
         if (!allowSignOut(hasUnsyncedWork = unsynced, force = force)) {
             // Sign-out refusals used to leave no trace anywhere but a
@@ -325,7 +400,8 @@ class DataOwnership(
             return false
         }
         wipeEverything()
-        setOwner(null)
+        // Not null, which is "unclaimed work, adopt it": see SIGNED_OUT_OWNER.
+        setOwner(SIGNED_OUT_OWNER)
         _heldWork.value = null
         // The one place every sign-out in the app converges on, which is why
         // the device gate is forgotten here rather than in each caller.
@@ -389,7 +465,14 @@ class DataOwnership(
 /**
  * The rule behind [DataOwnership.mayExchangeWith]. Work nobody has claimed yet
  * ([owner] null) may go: that is somebody who tried the app before making an
- * account. Any other owner, the guest demo's stamp included, may not.
+ * account. Any other owner, the guest demo's and the sign-out's stamps
+ * included, may not.
  */
 internal fun phoneMayExchange(owner: String?, companyId: String?): Boolean =
     companyId != null && (owner == null || owner == companyId)
+
+/**
+ * The rule behind [DataOwnership.claimAfterSignOut]: on a phone a sign-out
+ * emptied, only work still waiting to go up can be this person's own.
+ */
+internal fun signedOutPhoneKeeps(hasUnsyncedWork: Boolean): Boolean = hasUnsyncedWork

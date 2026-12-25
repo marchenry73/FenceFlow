@@ -212,6 +212,9 @@ class FenceEstimatorApp : Application() {
         session.pushTokenProvider = { PushTokenStore.cached(this) }
         session.settingsStore = settingsStore
         session.dataOwnership = dataOwnership
+        // A phone emptied by a sign-out refuses every pass until the next
+        // sign-in stamps it; this is the sync that sign-in would have had.
+        dataOwnership.onClaimed = { autoSync.requestSync() }
         com.fenceestimator.app.cloud.SettingsSync.mayExchange = { company ->
             dataOwnership.mayExchangeWith(company ?: session.state.value.companyId)
         }

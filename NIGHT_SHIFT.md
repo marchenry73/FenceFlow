@@ -1,6 +1,26 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## Inventory 2026-12-24 (read this first; the product plan is four sections down)
+## Inventory 2026-12-24, night (started 23:55; read this first, then the day's inventory below it)
+
+**State at the start** (9e30c6f8, branch night-shift-2026-12-24, tree clean, 40 commits ahead of origin/main)
+- LIVE: unchanged since the day's inventory below (the handoff file's newest section is still 21 Dec 4:35pm; the history file is unchanged since 12 Dec, the ideas file since 20 Dec, so the day's comparison of requests against code stands and was not repeated). Nothing on this branch is live.
+- **Next free: test a746, SQL r129, phone database 65** (no number used this cycle; the new phone test is named, not numbered).
+
+**Measured at the start of this cycle**
+- Website, whole suite under the sandbox: 6005 tests, 5873 pass, 0 fail, 130 skipped, 2 todo (exit 0).
+- Android `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (exit 0).
+- Not run: Android lint, a browser, a phone or emulator, any SQL, any live service.
+
+**Owner's 21 Dec order, re-read**: items 1 (r125) and 2 (r126 + the office's "Make a new link") are built and wait for the owner to run the SQL; items 3 and 4 were checked and closed on 22-23 Dec (see below). Nothing new to build there.
+
+**1. Broken, or a risk** (new tonight first)
+- [x] **(new, LIVE in every app version by origin/main's code; found by a fresh reader of the phone's sync, confirmed by reading) Signing out could hand one company's jobs and customers to the next company to sign in on that phone.** The sign-out wiped the tables and left the phone with NO owner stamp ("unclaimed work") BEFORE the sign-out call, beside any sync pass already running. That pass (or one the wipe itself started 1.5 s later) refilled the empty tables from company A with A's still-valid token; company B signing in next adopted them and, on an owner or manager phone, pushed A's jobs into B. **Fixed (SignOutLeavesNobodysPhoneTest, 6):** a sign-out stamps the phone `SIGNED_OUT_OWNER` (no company is that, so nothing syncs while it stands); the wipe waits (up to ~15 s, then goes ahead) for a running pass under the pass's own lock (`SyncPassLock`); a pass asks again once it holds the lock; at the next sign-in, a phone with nothing waiting to go up is emptied of rows and files (its settings, i.e. language and theme, are kept), and work made while signed out is kept as before; that sign-in then asks for a sync (`onClaimed`). **Needs an app build; not seen on a phone; the race itself cannot be run in a test** (JobSync and EntitySync call the network directly), so the test pins the rules and the wiring. Left: other paths that do not run under the pass lock (CrewChat, RealtimeWatcher, QuoteOutbox) were not checked for the same window; signing in to B while a pass for A is still running was not looked at.
+- The reader's three smaller finds, all written down only: a job with no base copy pushes its whole row when the phone's clock is newer (pinned as intended by TwoPeopleOneJobTest; a one-time fix would record the base on the equal-clock pull); the same for a supplier with no base (SupplierAfterRestartTest); a price tier renamed in the office can be reverted by a phone with no base copy (EntitySync.kt ~2971, not tested, the upsert's match columns not checked).
+- Everything else in section 1 of the day's inventory below is unchanged.
+
+**2-4.** As the day's inventory below.
+
+## Inventory 2026-12-24 (the day's; read after the night section above; the product plan is four sections down)
 
 **State at the start** (b05b3c17, branch night-shift-2026-12-24, tree clean, 00:00)
 - LIVE (= origin/main f688e2ec): website and functions from main; SQL r111 to r124 (not `supabase_r117_map3d_start_per_connection.sql`); app 1.1656 for the owner's company only, 1.1573 for every other company. The handoff file's newest section is still 21 Dec 4:35pm; the history file has not changed since 12 Dec, the ideas file since 20 Dec.

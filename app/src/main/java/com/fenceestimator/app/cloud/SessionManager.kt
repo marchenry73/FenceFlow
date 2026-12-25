@@ -537,7 +537,8 @@ class SessionManager(private val scope: CoroutineScope) {
     private suspend fun noteAccountEvidence(wasSignedIn: Boolean) {
         if (hadAccountNow) return
         val owner = runCatching { dataOwnership?.currentOwner() }.getOrNull()
-        val holdsCompanyData = owner != null && owner != DataOwnership.GUEST_DEMO_OWNER
+        val holdsCompanyData = owner != null && owner != DataOwnership.GUEST_DEMO_OWNER &&
+            owner != DataOwnership.SIGNED_OUT_OWNER
         val remembered = runCatching { settingsStoreField?.lastSignInEmail?.first() }.getOrNull()
         hadAccountNow = hadAnAccount(wasSignedIn, holdsCompanyData, !remembered.isNullOrBlank())
     }

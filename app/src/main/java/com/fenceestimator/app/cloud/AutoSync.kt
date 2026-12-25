@@ -181,6 +181,18 @@ data class SyncState(
 }
 
 /**
+ * The one lock a sync pass runs under, held also by the sign-out wipe.
+ *
+ * A pass is long (photos, every table) and the wipe used to run beside it:
+ * the pass went on pulling with the old company's token into the tables the
+ * wipe had just emptied, and the phone, stamped as nobody's, then handed that
+ * company's jobs and customers to the next company to sign in.
+ */
+internal object SyncPassLock {
+    val mutex = Mutex()
+}
+
+/**
  * Keeps the cloud copy up to date without anyone pressing a button.
  *
  * Three triggers, all funnelled through one mutex so two passes can never
@@ -223,7 +235,9 @@ class AutoSync(
     // asked for. A tap on Sync should still be instant; somebody else's typing
     // should not be.
     private val remoteTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private val mutex = Mutex()
+    // Shared with the sign-out wipe (DataOwnership.onSignedOut), which waits
+    // for a running pass to end rather than emptying the tables under it.
+    private val mutex = SyncPassLock.mutex
 
     /** Uploads signatures, surveys and photos. Set by the app on startup. */
     var fileUploader: JobFileUploader? = null
@@ -620,7 +634,10 @@ class AutoSync(
         // leaves both in place, so without this one company's unsent jobs were
         // offered to the other. The held-work screen is what the person sees.
         if (session.dataOwnership?.mayExchangeWith(companyId) == false) {
-            _state.value = _state.value.copy(phase = SyncPhase.IDLE, hasUnsyncedWork = true)
+            // A phone a sign-out just emptied holds nobody's work: refused, but
+            // never "work waiting", which would stay on the signed-out card.
+            val emptied = session.dataOwnership?.currentOwner() == DataOwnership.SIGNED_OUT_OWNER
+            _state.value = _state.value.copy(phase = SyncPhase.IDLE, hasUnsyncedWork = !emptied)
             return
         }
 
@@ -759,6 +776,14 @@ class AutoSync(
         tokenRetries.set(0)
 
         mutex.withLock {
+            // Asked again now the lock is held. A sign-out can wipe the phone
+            // between the check above and this line, and this pass would then
+            // fill the empty tables from the old company with its lingering
+            // token, ready to be adopted by the next company to sign in.
+            if (session.dataOwnership?.mayExchangeWith(companyId) == false) {
+                _state.value = _state.value.copy(phase = SyncPhase.IDLE)
+                return@withLock
+            }
             _state.value = _state.value.copy(phase = SyncPhase.SYNCING, lastError = null)
 
             // Asked once, first, inside the lock -- every step below is
