@@ -5274,6 +5274,13 @@
       <!-- Somebody on this job is off on one of its days (r129). Filled by
            paintJobDaysOffNote(); empty until r129 answers. -->
       <p class="sub" id="j_days_off_note" role="status" style="display:none;margin:8px 0 0;color:var(--warn-fg)"></p>
+      <!-- The first day the job's crew is free for the whole job, while the
+           date box is empty (js/lib/first-open-day.mjs). Filled by
+           paintJobOpenDay(); "Use this date" only fills the boxes, Save books. -->
+      <div id="j_open_day" style="display:none;margin:8px 0 0;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="sub" id="j_open_day_text" role="status" style="margin:0"></span>
+        <button type="button" class="btn btn-sm btn-grey" id="j_open_day_use" data-t="jobOpenDayUse" style="min-height:44px">Use this date</button>
+      </div>
       <!-- Everyone else on the job, access let in by request, and requests
            still waiting (supabase_crew_job_scope.sql). Filled by
            renderJobCrewAccess(); stays empty for anyone who does not assign
@@ -6383,6 +6390,7 @@ import { mayEditTip, tipBoxValue, tipPatchOf, tipsOfPeriod, tipsLineHtml } from 
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 import { offBookedCount } from './js/lib/cal-crew.mjs';
 import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso, siteDays, offOnJob } from './js/lib/crew-days-off.mjs';
+import { bookedDays, firstOpenDay, OPEN_DAY_LOOK_AHEAD } from './js/lib/first-open-day.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -16265,7 +16273,7 @@ async function loadCrewDaysOff(){
       crewDaysOffStale = crewDaysOffReady;
     }
   }
-  renderDaysOff(); renderCrewAvailability(); renderCal(); paintJobDaysOffNote();
+  renderDaysOff(); renderCrewAvailability(); renderCal(); paintJobDaysOffNote(); paintJobOpenDay();
 }
 
 /** 'YYYY-MM-DD' in the reader's language: "Tue, Dec 22". */
@@ -27584,6 +27592,7 @@ function renderJobCrewAccess(){
   note.textContent = leadNoLogin ? tr('jobCrewNoLogin') : '';
   note.style.display = leadNoLogin ? '' : 'none';
   paintJobDaysOffNote();
+  paintJobOpenDay();
 
   const j = openJob;
   if (!j || !crewAccessReady || !hasPerm('SCHEDULE_AND_ASSIGN')) {
@@ -27647,6 +27656,65 @@ function paintJobDaysOffNote(){
   note.textContent = hits.length ? '⚠ ' + tr('jobDaysOffBooked', hits.map(h =>
     tr('jobDaysOffWho', h.name || tr('jobCrewUnnamed'), h.days.map(daysOffDay).join('; '))).join(', ')) : '';
   note.style.display = hits.length ? '' : 'none';
+}
+
+/* The first open day (js/lib/first-open-day.mjs): the owner receives the
+   signed contract and schedules the customer for the next available time.
+   While the date box is empty on a job that is still work to do, the sheet
+   offers the first day from tomorrow on which the lead and extra crew (as
+   picked on screen) are free for every day of the job: booked on no other
+   open job and not off (once r129 answers). With nobody picked, the first
+   free person on the crew list. Only for someone who may set the date. */
+let jobOpenDayFound = null;
+function jobSidsOn(j){
+  return [j.assigned_employee_sync_id, ...openAssignmentsFor(jobAssignments, j.sync_id, 'CREW').map(a => a.employee_sync_id)];
+}
+function paintJobOpenDay(){
+  const box = $('j_open_day'), text = $('j_open_day_text'), dateEl = $('j_scheduled_date');
+  if (!box || !text || !dateEl) return;
+  const j = openJob;
+  const status = $('j_status') ? $('j_status').value : (j && j.status);
+  jobOpenDayFound = null;
+  let line = '';
+  if (j && !dateEl.disabled && !dateEl.value && hasPerm('SCHEDULE_AND_ASSIGN') && !j.cancelled_at
+      && status !== 'DECLINED' && status !== 'COMPLETED') {
+    const lead = $('j_assigned_employee_id') ? $('j_assigned_employee_id').value : j.assigned_employee_sync_id;
+    const named = sid => { const e = workerBySync(sid); return { sync_id: sid, name: (e && e.name) || tr('jobCrewUnnamed') }; };
+    const fixed = jobSidsOn({ ...j, assigned_employee_sync_id: lead }).filter(Boolean).map(named);
+    const candidates = assignableWorkers(employees, crewRoster);
+    const t = new Date(); t.setHours(0,0,0,0); t.setDate(t.getDate() + 1);
+    const found = firstOpenDay({ fromIso: localIso(t), hours: $('j_estimated_duration_hours').value, fixed, candidates,
+      booked: bookedDays(jobs, x => localDayInput(x.scheduled_date), jobSidsOn, j.sync_id),
+      off: crewDaysOffReady ? crewDaysOffKeys : null });
+    const names = list => list.map(p => p.name || tr('jobCrewUnnamed')).join(', ');
+    if (found) {
+      jobOpenDayFound = { day: found.day, lead: fixed.length ? '' : found.who[0].sync_id };
+      line = (fixed.length ? tr('jobOpenDayFor', names(fixed), daysOffDay(found.day))
+                           : tr('jobOpenDayAny', daysOffDay(found.day), names(found.who)))
+        + (found.days.length > 1 ? ' ' + tr('jobOpenDaySpan', found.days.length, daysOffDay(found.days[found.days.length - 1])) : '');
+    } else if (fixed.length || candidates.length) {
+      line = tr('jobOpenDayNone', OPEN_DAY_LOOK_AHEAD, fixed.length ? names(fixed) : tr('jobOpenDayAnyone'));
+    }
+  }
+  text.textContent = line;
+  $('j_open_day_use').style.display = jobOpenDayFound ? '' : 'none';
+  box.style.display = line ? 'flex' : 'none';
+}
+// Fills the date (and, when nobody was picked, the lead it found) as if typed;
+// the sheet's own listeners repaint, and Save writes what was edited.
+function useJobOpenDay(){
+  const f = jobOpenDayFound;
+  if (!f || !openJob) return;
+  const pick = $('j_assigned_employee_id');
+  if (f.lead && pick && !pick.disabled && !pick.value && [...pick.options].some(o => o.value === f.lead)) {
+    pick.value = f.lead;
+    pick.dispatchEvent(new Event('change'));
+  }
+  const dateEl = $('j_scheduled_date');
+  dateEl.value = f.day;
+  dateEl.dispatchEvent(new Event('input'));
+  dateEl.dispatchEvent(new Event('change'));
+  dateEl.focus();
 }
 
 function renderAccessRequests(){
@@ -40097,6 +40165,12 @@ $('j_status').addEventListener('change', showLostReason);
 $('j_status').addEventListener('change', paintJobDaysOffNote);
 $('j_scheduled_date').addEventListener('input', paintJobDaysOffNote);
 $('j_estimated_duration_hours').addEventListener('input', paintJobDaysOffNote);
+// The first open day follows the same boxes (the lead's picker through
+// renderJobCrewAccess).
+$('j_status').addEventListener('change', paintJobOpenDay);
+$('j_scheduled_date').addEventListener('input', paintJobOpenDay);
+$('j_estimated_duration_hours').addEventListener('input', paintJobOpenDay);
+$('j_open_day_use').addEventListener('click', useJobOpenDay);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();
