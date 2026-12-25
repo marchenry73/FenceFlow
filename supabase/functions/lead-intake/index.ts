@@ -170,6 +170,39 @@ async function storePhotos(admin: ReturnType<typeof createClient>, companyId: st
   return stored;
 }
 
+// A PER-COMPANY CAP ON THOSE PHOTOS (ideas 2026-12-24: the owner's storage
+// bill). The sender and company limits allow 20 leads an hour, so a script
+// holding the form's link could store 3 x 1.5 MB x 20 every hour, about
+// 2 GB a day, in a company's folder. A real company gets a handful of web
+// leads a day. Counted from the rows lead-intake itself wrote (its caption,
+// its taken_at), so no SQL: a caption someone edited later counts no more,
+// and two requests in the same moment can both pass (the company cap still
+// bounds it). A failed count stores none: the lead matters, the photos can
+// be asked for.
+const PHOTO_DAY_LIMIT = 30;
+const PHOTO_MONTH_LIMIT = 150;
+
+/** How many more photos this company may take now; 0 when it cannot be told. */
+async function photoRoom(admin: ReturnType<typeof createClient>, companyId: string): Promise<number> {
+  const since = async (ms: number) => {
+    const { count, error } = await admin.from("job_photos")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .eq("caption", PHOTO_CAPTION)
+      .gte("taken_at", new Date(Date.now() - ms).toISOString());
+    if (error || typeof count !== "number") {
+      console.error("lead-intake: photo count", companyId, error?.message ?? "no count");
+      return null;
+    }
+    return count;
+  };
+  const day = await since(86_400_000);
+  if (day === null) return 0;
+  const month = await since(30 * 86_400_000);
+  if (month === null) return 0;
+  return Math.max(0, Math.min(PHOTO_DAY_LIMIT - day, PHOTO_MONTH_LIMIT - month));
+}
+
 const feetFrom = (v: unknown): number | null => {
   const n = Math.round(Number(String(v ?? "").trim() || NaN));
   return Number.isFinite(n) && n > 0 && n <= 100_000 ? n : null;
@@ -442,10 +475,17 @@ Deno.serve(async (req) => {
   // The job's id is chosen here, so her photos can go into its folder first
   // and the notes say only what was really stored.
   const jobSyncId = crypto.randomUUID();
-  const photos = await storePhotos(admin, co.id, jobSyncId, photosFrom(body.photos));
+  const wanted = photosFrom(body.photos);
+  const room = wanted.length ? await photoRoom(admin, co.id) : 0;
+  const photos = await storePhotos(admin, co.id, jobSyncId, wanted.slice(0, room));
   const photoLine = photos.length === 1 ? "1 photo of the yard came with the request (in the job's photos)."
     : photos.length ? `${photos.length} photos of the yard came with the request (in the job's photos).` : null;
-  const said = [notes, ...picked, visitLine(body.visitDay, body.visitTime, Date.now()), photoLine]
+  // So whoever calls back knows to ask for them.
+  const leftLine = wanted.length > room
+    ? (wanted.length - room === 1 ? "1 more photo" : `${wanted.length - room} more photos`) +
+      " came with the request but could not be kept (over the website's photo allowance, or it could not be checked); ask the customer to send them."
+    : null;
+  const said = [notes, ...picked, visitLine(body.visitDay, body.visitTime, Date.now()), photoLine, leftLine]
     .filter(Boolean).join("\n");
 
   const { error } = await admin.from("jobs").insert({
