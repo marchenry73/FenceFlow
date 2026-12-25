@@ -158,8 +158,10 @@ test("photos are taken only after the sender's and the company's limits (no uplo
 
 // ================================================================ the page ====
 
-function page({ lang = "en", answer = { ok: true }, tooBig = false } = {}) {
-  const els = {}, posts = [], canvases = [];
+// `replies`, when given, answers the posts in turn: [status, body or null for
+// a body that is not JSON]; after the list, `answer`.
+function page({ lang = "en", answer = { ok: true }, tooBig = false, replies = [] } = {}) {
+  const els = {}, posts = [], canvases = [], open = { now: 0, most: 0 };
   const el = (tag) => {
     const e = {
       value: "", textContent: "", hidden: true, disabled: false, style: {}, kids: [], on: {}, files: undefined,
@@ -177,25 +179,33 @@ function page({ lang = "en", answer = { ok: true }, tooBig = false } = {}) {
   const $ = (id) => (els[id] ??= el());
   const scripts = [...LEAD.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("\n");
   const fetchFake = async (url, init) => {
-    if (init) { posts.push(JSON.parse(init.body)); return { ok: true, json: async () => answer }; }
+    if (init) {
+      posts.push(JSON.parse(init.body));
+      const next = replies[posts.length - 1];
+      if (!next) return { ok: true, status: 200, json: async () => answer };
+      const [status, body] = next;
+      return { ok: status < 300, status, json: async () => { if (body === null) throw new SyntaxError("html"); return body; } };
+    }
     return { ok: true, status: 200, json: async () => ({ types: [], estimate: null }) };
   };
   // A file "bad" cannot be read; any other is a 4000 x 3000 photo.
   class Image {
     set src(u) {
+      open.most = Math.max(open.most, ++open.now);
       setTimeout(() => {
         if (u === "blob:bad") return this.onerror();
         this.naturalWidth = 4000; this.naturalHeight = 3000; this.onload();
       }, 1);
     }
   }
-  const URL_ = { createObjectURL: (f) => "blob:" + f.name, revokeObjectURL() {} };
+  // A photo counts as open from its loading until the page lets its file go.
+  const URL_ = { createObjectURL: (f) => "blob:" + f.name, revokeObjectURL() { open.now--; } };
   new Function("window", "document", "location", "navigator", "fetch", "setTimeout", "clearTimeout", "Image", "URL", scripts)(
     { FENCEFLOW_CONFIG: { SUPABASE_URL: "https://fn.test" } },
     { getElementById: $, createElement: el, addEventListener() {}, documentElement: {}, querySelectorAll: () => [] },
     { search: `?c=${TOKEN}&lang=${lang}` }, { language: "en" }, fetchFake, () => 0, () => {}, Image, URL_);
   return {
-    $, posts, canvases,
+    $, posts, canvases, open,
     pick: (names) => { $("f_photos").files = names.map((name) => ({ name })); $("f_photos").on.change(); },
     submit: async () => { await $("form").on.submit({ preventDefault() {} }); },
   };
@@ -235,6 +245,53 @@ test("the thank-you says so when the photos did not all arrive; an older functio
     p.pick(["a.jpg", "b.jpg"]);
     await p.submit();
     assert.equal(p.$("done").textContent.includes("could not be attached"), says, JSON.stringify(answer));
+  }
+});
+
+test("the photos are opened one at a time, not all at once (a small phone's tab)", async () => {
+  const p = page();
+  fill(p);
+  p.pick(["a.jpg", "bad", "c.jpg"]);
+  await p.submit();
+  assert.equal(p.open.most, 1);
+  assert.equal(p.posts[0].photos.length, 2, "the order and the count are as before");
+});
+
+test("a body the platform refused (no code of ours) is sent once more without the photos, and she is told", async () => {
+  for (const first of [[413, null], [546, { message: "WORKER_LIMIT" }], [500, null]]) {
+    const p = page({ replies: [first], answer: { ok: true, company: "TESTONLY Fence Co", photos: 0 } });
+    fill(p);
+    p.pick(["a.jpg", "b.jpg"]);
+    await p.submit();
+    assert.deepEqual(p.posts.map((x) => x.photos.length), [2, 0], String(first[0]));
+    assert.equal(p.posts[1].name, "Pat TESTONLY", "the same request otherwise");
+    assert.equal(p.$("done").style.display, "block");
+    assert.ok(p.$("done").textContent.includes("could not be attached"));
+  }
+  // Told even by a function too old to count them.
+  const old = page({ replies: [[413, null]], answer: { ok: true } });
+  fill(old);
+  old.pick(["a.jpg"]);
+  await old.submit();
+  assert.ok(old.$("done").textContent.includes("could not be attached"));
+});
+
+test("lead-intake's own refusals, a gateway timeout and a request with no photos are never sent twice", async () => {
+  const cases = [
+    [[429, { code: "busy", error: "Try again in a little while." }], ["a.jpg"]],
+    [[500, { code: "not_saved", error: "Could not save the request just now." }], ["a.jpg"]],
+    [[400, { code: "again", error: "Please press the button once more." }], ["a.jpg"]],
+    [[504, null], ["a.jpg"]],     // may come after the request was saved
+    [[413, null], []],
+  ];
+  for (const [first, files] of cases) {
+    const p = page({ replies: [first] });
+    fill(p);
+    if (files.length) p.pick(files);
+    await p.submit();
+    assert.equal(p.posts.length, 1, String(first[0]) + " " + (first[1] && first[1].code));
+    assert.notEqual(p.$("done").style.display, "block");
+    assert.equal(p.$("go").disabled, false, "she can press again");
   }
 });
 

@@ -467,7 +467,12 @@ function photosChanged(){
   const files=[].slice.call($('f_photos').files||[]);
   const took=files.slice(0,MAX_PHOTOS);
   $('photosMsg').textContent='';
-  photoPrep=Promise.all(took.map(f=>shrinkPhoto(f).catch(()=>null))).then(list=>{
+  // One at a time: three 12-megapixel photos opened at once can take a small
+  // phone's tab down with the form in it.
+  photoPrep=took.reduce((p,f)=>p.then(async list=>{
+    list.push(await shrinkPhoto(f).catch(()=>null));
+    return list;
+  }),Promise.resolve([])).then(list=>{
     const ready=list.filter(Boolean);
     if(mine===photoAsk && took.length){
       const missed=took.length-ready.length;
@@ -493,14 +498,21 @@ $('form').addEventListener('submit', async e=>{
   const err=$('err'); err.classList.remove('on');
   $('go').disabled=true;
   try{
-    const photos=await photoPrep;
-    const r=await fetch(API+'/lead-intake?c='+encodeURIComponent(token),{
+    const picked=await photoPrep;
+    const send=photos=>fetch(API+'/lead-intake?c='+encodeURIComponent(token),{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name:$('f_name').value,phone:$('f_phone').value,
         email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value,
         fenceType:$('f_type').value,feet:$('f_feet').value,
         visitDay:$('f_vday').value,visitTime:$('f_vtime').value,extra:$('f_extra').value,photos})});
-    const j=await r.json().catch(()=>({}));
+    let photos=picked, r=await send(photos), j=await r.json().catch(()=>({}));
+    // Refused before lead-intake read it (no code of ours: a body too big for
+    // the platform, a worker out of memory), the same photos would be refused
+    // at every press and the request never saved: once more without them. Not
+    // after a gateway timeout (504), which may come after the request was saved.
+    if(!r.ok && picked.length && !j.code && r.status!==504){
+      photos=[]; r=await send(photos); j=await r.json().catch(()=>({}));
+    }
     // Filled in by her browser, not by her: the next press goes through.
     if(j.code==='again') $('f_extra').value='';
     // Our own sentence for a reason we know; the server's English otherwise.
@@ -508,7 +520,7 @@ $('form').addEventListener('submit', async e=>{
     $('form').style.display='none';
     $('done').style.display='block';
     // An older function answers no count: then nothing is said about them.
-    const lost=photos.length && typeof j.photos==='number' && j.photos<photos.length;
+    const lost=picked.length && (photos.length<picked.length || typeof j.photos==='number' && j.photos<picked.length);
     $('done').textContent=tr('thanks')+(j.company||tr('team'))+tr('thanksTail')+(lost?' '+tr('photosNotSaved'):'');
     if(j.company) $('coName').textContent=j.company;
   }catch(ex){ err.textContent=friendly(ex); err.classList.add('on'); $('go').disabled=false; }
