@@ -116,7 +116,9 @@ test("only a job she agreed to, inside the days before it, and never a day alrea
     job("online", { status: "SENT" }),
     job("edge", { scheduled_date: days(-1.99) }),
     job("draft", { status: "DRAFT", quote_approved_at: null }),
-    job("far", { scheduled_date: days(-2.5) }),
+    // Days are the company's calendar days (review 25 Dec): 3.2 days on is
+    // three or four of them, past the 2 days asked for whatever the hour.
+    job("far", { scheduled_date: days(-3.2) }),
     job("today", { scheduled_date: days(0.1) }),
     job("done", { status: "COMPLETED", completed_at: days(0) }),
     job("cancelled", { cancelled_at: days(1) }),
@@ -142,13 +144,14 @@ test("off by default, off when the switch is off, and never on a database withou
 
 test("a reminded job goes on to its deposit nudge, and a job moved to another day is reminded again", async () => {
   const unpaid = job("a", { amount_paid: 0 });
-  const w = await send({ jobs: [unpaid], settings: { ...SETTINGS, approved_no_deposit_enabled: true } });
+  const w = await send({ jobs: [unpaid], settings: { ...SETTINGS, approved_no_deposit_enabled: true, install_reminder_days: 7 } });
   assert.deepEqual(w.t.follow_up_log.map((r) => r.kind), ["install_reminder"]);
   await w.run();
   assert.deepEqual(w.t.follow_up_log.map((r) => r.kind), ["install_reminder", "approved_no_deposit"]);
   await w.run();
   assert.equal(w.sent.length, 2);
-  w.t.jobs[0].scheduled_date = days(-1);
+  // A whole day later: another calendar day whatever the hour now.
+  w.t.jobs[0].scheduled_date = days(-2.5);
   await w.run();
   assert.deepEqual(w.t.follow_up_log.map((r) => r.kind), ["install_reminder", "approved_no_deposit", "install_reminder"]);
   assert.equal(w.sent.length, 3);
@@ -159,6 +162,36 @@ test("the same date written another way is the same reminder", () => {
   const keys = server.installReminderKeys([{ job_sync_id: "a", kind: "install_reminder", stage_key: "2027-01-04T13:00:00+00:00" }]);
   const due = server.dueFollowUp(job("a", { scheduled_date: at }), SETTINGS, new Date("2027-01-03T13:00:00Z"), null, null, keys);
   assert.equal(due, null);
+});
+
+test("days before are the company's calendar days: never on the install morning, one reminder per day (review 25 Dec)", () => {
+  // 08:00 in New York on 4 Jan 2027 (EST, UTC-5).
+  const now = new Date("2027-01-04T13:00:00Z");
+  const due = (at, s = SETTINGS, log = []) => {
+    const j = job("a", { scheduled_date: at });
+    const a = server.dueFollowUp(j, s, now, null, null, server.installReminderKeys(log));
+    assert.deepEqual(office.dueFollowUp(j, s, now, null, null, office.installReminderKeys(log)), a, at);
+    return a?.kind ?? null;
+  };
+  // The fault: hours before the start, so a 10:00 start was 'still ahead' at 08:00 that morning.
+  assert.equal(due("2027-01-04T15:00:00Z"), null, "10:00 today: the day has begun, no reminder");
+  assert.equal(due("2027-01-05T04:59:00Z"), null, "23:59 today");
+  assert.equal(due("2027-01-05T05:00:00Z"), "install_reminder", "00:00 tomorrow");
+  assert.equal(due("2027-01-06T12:00:00Z"), "install_reminder", "07:00 in two days");
+  assert.equal(due("2027-01-07T04:59:00Z"), "install_reminder", "23:59 in two days (old rule: 63.98 h, refused)");
+  assert.equal(due("2027-01-07T05:00:00Z"), null, "three days on");
+  // The company's own zone, not UTC: 19:30 in Los Angeles on 3 Jan is 03:30 UTC on 4 Jan.
+  const la = { ...SETTINGS, timezone: "America/Los_Angeles" };
+  const evening = new Date("2027-01-04T03:30:00Z");
+  const j = job("a", { scheduled_date: "2027-01-04T16:00:00Z" }); // 08:00 on 4 Jan in LA
+  assert.equal(server.dueFollowUp(j, la, evening, null, null, new Set())?.kind, "install_reminder", "tomorrow in LA, today in UTC");
+  assert.equal(office.dueFollowUp(j, la, evening, null, null, new Set())?.kind, "install_reminder");
+  // A start moved within the same day is the same visit: no second letter.
+  const sent = [{ job_sync_id: "a", kind: "install_reminder", stage_key: "2027-01-05T13:00:00+00:00" }];
+  assert.equal(due("2027-01-05T12:00:00Z", SETTINGS, sent), null, "08:00 moved to 07:00 on 5 Jan");
+  assert.equal(due("2027-01-06T13:00:00Z", SETTINGS, sent), "install_reminder", "moved to 6 Jan: a new day, reminded again");
+  assert.equal(due("2027-01-05T12:00:00Z", SETTINGS, [{ ...sent[0], job_sync_id: "b" }]), "install_reminder", "another job's reminder does not count");
+  assert.equal(due("not a date"), null);
 });
 
 test("it is written in the language the customer approved in", async () => {

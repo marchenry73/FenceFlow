@@ -12,10 +12,15 @@
 
 /** At most this many days in one "mark days off" (r129 refuses more). */
 export const DAYS_OFF_MOST = 60;
-/** How far back a day off may be marked (r129: current_date - 31). */
+/** How far back a day off may be marked. r129 allows one day more
+    (current_date - 32): its date is the server's UTC day, which can be a day
+    ahead of the office's own in the evening. */
 export const DAYS_OFF_BACK = 31;
-/** How far ahead (r129: current_date + 400). */
-export const DAYS_OFF_AHEAD = 400;
+/** How far ahead (r129: current_date + 370, the same day of slack). Back and
+    ahead together are 400 days, the most one crew_days_off_between answers, so
+    the page's one read holds every day off it could have marked (review
+    25 Dec: at 400 ahead, days 394 to 400 were marked and never shown). */
+export const DAYS_OFF_AHEAD = 369;
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
 

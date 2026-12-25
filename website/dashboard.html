@@ -16230,8 +16230,10 @@ function renderCrewAvailability(){
 let crewDaysOffStale = false;
 let crewDaysOffShown = [];
 let crewDaysOffBusy = false;
-// One read covers the most r129 answers in one ask (400 days apart).
-const DAYS_OFF_READ_BACK = 7, DAYS_OFF_READ_AHEAD = 393;
+// One read covers the most r129 answers in one ask (400 days apart): every day
+// the form may mark (crew-days-off.mjs DAYS_OFF_BACK / DAYS_OFF_AHEAD), so a
+// week paged back to last month still shows who was off.
+const DAYS_OFF_READ_BACK = 31, DAYS_OFF_READ_AHEAD = 369;
 
 function daysOffWindow(){
   const t = new Date(); t.setHours(0,0,0,0);

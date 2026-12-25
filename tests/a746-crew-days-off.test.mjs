@@ -64,8 +64,9 @@ test("the form is checked the way r129 checks it", () => {
   assert.equal(ok({ from: "2026-11-24" }).ok, true, "31 days back is allowed");
   assert.equal(ok({ from: "2026-11-23" }).why, "range", "32 days back");
   assert.equal(ok({ from: "2026-11-23", to: "2026-11-25" }).why, "range");
-  assert.equal(ok({ from: "2028-01-29" }).ok, true, "400 days ahead is allowed");
-  assert.equal(ok({ from: "2028-01-29", to: "2028-01-30" }).why, "range", "401 days ahead");
+  assert.equal(ok({ from: "2027-12-29" }).ok, true, "369 days ahead is allowed");
+  assert.equal(ok({ from: "2027-12-29", to: "2027-12-30" }).why, "range", "370 days ahead");
+  assert.equal(ok({ from: "2028-01-29" }).why, "range", "400 days ahead: beyond what the page's one read shows");
   assert.equal(ok({ from: "2026-12-28", note: "x".repeat(201) }).why, "note");
   assert.equal(ok({ from: "2026-12-28", note: " " + "x".repeat(200) + " " }).ok, true, "spaces around do not count");
 });
@@ -73,9 +74,31 @@ test("the form is checked the way r129 checks it", () => {
 test("the lib's limits are r129's limits", () => {
   assert.match(SQL, /if p_to - p_from > 59 then/);
   assert.equal(off.DAYS_OFF_MOST, 60);
-  assert.match(SQL, new RegExp(`p_from < current_date - ${off.DAYS_OFF_BACK} or p_to > current_date \\+ ${off.DAYS_OFF_AHEAD}`));
+  // One day of slack on the server: its current_date is the UTC day, a day
+  // ahead of the office's in the evening, so the page's own edge never meets
+  // a server refusal worded in English (review 25 Dec).
+  assert.match(SQL, new RegExp(`p_from < current_date - ${off.DAYS_OFF_BACK + 1} or p_to > current_date \\+ ${off.DAYS_OFF_AHEAD + 1}`));
   assert.match(SQL, /length\(clean\) > 200/);
   assert.match(SQL, /check \(note is null or length\(note\) <= 200\)/);
+});
+
+test("every day the form may mark is inside the page's one read (review 25 Dec)", () => {
+  // At 400 ahead and a read of a week back to 393 ahead, days 394-400 were
+  // marked and never listed (so never removable), and a week paged back more
+  // than 7 days showed nobody off.
+  const m = /const DAYS_OFF_READ_BACK = (\d+), DAYS_OFF_READ_AHEAD = (\d+);/.exec(DASH);
+  assert.ok(m, "the page's read window");
+  assert.equal(+m[1], off.DAYS_OFF_BACK, "read back as far as the form marks");
+  assert.equal(+m[2], off.DAYS_OFF_AHEAD, "read ahead as far as the form marks");
+  assert.ok(+m[1] + +m[2] <= 400, "still one read r129 answers");
+  assert.match(SQL, /p_to - p_from between 0 and 400/);
+});
+
+test("marking days with no note keeps a note already there (review 25 Dec)", () => {
+  // 'doctor' on Tuesday, then the whole week marked with no note: the upsert
+  // wrote the null over it. The header promises 'note kept or replaced'.
+  assert.match(SQL, /do update set note = coalesce\(excluded\.note, crew_days_off\.note\)/);
+  assert.doesNotMatch(SQL, /do update set note = excluded\.note/);
 });
 
 test("keys, and days in a row with one note folded into one run", () => {
@@ -253,7 +276,7 @@ test("the panel shows only to someone who schedules, once r129 answered", async 
   const [name, args] = office.calls[0];
   assert.equal(name, "crew_days_off_between");
   assert.match(args.p_from, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(off.dayNumber(args.p_to) - off.dayNumber(args.p_from), 400, "a week back to 393 days ahead: the most r129 answers");
+  assert.equal(off.dayNumber(args.p_to) - off.dayNumber(args.p_from), 400, "a month back to 369 days ahead: the most r129 answers");
   assert.match(SQL, /p_to - p_from between 0 and 400/);
   assert.equal(office.els.daysOffPanel.style.display, "");
   assert.ok(office.get("crewDaysOffKeys").has("E2|2099-01-05"));
@@ -393,7 +416,7 @@ test("r129: not applied, a closed table, three guarded functions", () => {
   }
   const set = SQL.slice(SQL.indexOf("function public.set_crew_days_off("), SQL.indexOf("function public.clear_crew_days_off("));
   assert.match(set, /e\.company_id = co and e\.sync_id::text = p_employee and e\.deleted_at is null/, "only a person of this company");
-  assert.match(set, /on conflict \(company_id, employee_sync_id, day\)\n\s*do update set note = excluded\.note/, "marking again keeps one row");
+  assert.match(set, /on conflict \(company_id, employee_sync_id, day\)\n\s*do update set note = coalesce\(excluded\.note, crew_days_off\.note\)/, "marking again keeps one row");
   const clear = SQL.slice(SQL.indexOf("function public.clear_crew_days_off("));
   assert.match(clear, /where o\.company_id = co and o\.employee_sync_id = p_employee and o\.day between p_from and p_to;/);
   // The page asks with the argument names r129 declares.

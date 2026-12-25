@@ -112,7 +112,9 @@ begin
     if p_to - p_from > 59 then
         raise exception 'Mark at most 60 days at a time.' using errcode = '22023';
     end if;
-    if p_from < current_date - 31 or p_to > current_date + 400 then
+    -- One day wider than the page's own check (31 back, 369 ahead): current_date
+    -- is the server's UTC day, a day ahead of the office's in its evening.
+    if p_from < current_date - 32 or p_to > current_date + 370 then
         raise exception 'Days off are marked from a month ago to a year ahead.' using errcode = '22023';
     end if;
     if clean is not null and length(clean) > 200 then
@@ -122,8 +124,11 @@ begin
     insert into public.crew_days_off (company_id, employee_sync_id, day, note, set_by, set_at)
     select co, p_employee, g::date, clean, auth.uid(), now()
       from generate_series(p_from, p_to, interval '1 day') g
+    -- A mark with no note keeps a day's note ("doctor" on Tuesday survives
+    -- marking the whole week off); a mark with a note replaces it.
     on conflict (company_id, employee_sync_id, day)
-    do update set note = excluded.note, set_by = excluded.set_by, set_at = excluded.set_at;
+    do update set note = coalesce(excluded.note, crew_days_off.note),
+                  set_by = excluded.set_by, set_at = excluded.set_at;
     get diagnostics marked = row_count;
     return marked;
 end;

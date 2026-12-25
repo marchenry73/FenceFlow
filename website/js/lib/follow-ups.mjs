@@ -70,6 +70,22 @@ const daysSince = (iso, now) => hoursSince(iso, now) / 24;
 /** One job's one install date, by the moment and not the spelling of it. */
 const reminderKey = (syncId, iso) => `${syncId}|${new Date(iso).getTime()}`;
 
+/** A moment's calendar day in the company's zone, as a day number. Same as the server copy. */
+const companyDay = (at, timezone) => {
+  const t = new Date(at).getTime();
+  return Math.floor((t + approximateUtcOffsetHours(timezone, new Date(t)) * 3_600_000) / 86_400_000);
+};
+
+/** Reminded of an install on the same company day? Same as the server copy. */
+const remindedOnThatDay = (reminded, syncId, iso, timezone) => {
+  const day = companyDay(iso, timezone);
+  for (const key of reminded) {
+    const bar = key.lastIndexOf("|");
+    if (key.slice(0, bar) === syncId && companyDay(new Date(Number(key.slice(bar + 1))), timezone) === day) return true;
+  }
+  return false;
+};
+
 /** The install reminders already sent, for dueFollowUp's `reminded`. Same as
     the server copy. */
 export function installReminderKeys(log) {
@@ -135,13 +151,14 @@ export function dueFollowUp(job, settings, now, untold = null, owed = null, remi
 
   // The install date is near: remind the customer, once per date, ahead of the
   // deposit nudge. Only an agreed job nobody has to approve again; never a day
-  // already begun. The reasons are in the server copy.
+  // already begun; days are the company's calendar days. The reasons are in
+  // the server copy.
   if (settings.install_reminder_enabled && reminded && job.scheduled_date && job.status !== "COMPLETED") {
     const agreed = !job.reapproval_required_at &&
       (job.status === "ACCEPTED" || !!job.signed_at || !!job.quote_approved_at);
-    const ahead = -hoursSince(job.scheduled_date, now);
+    const ahead = companyDay(job.scheduled_date, settings.timezone) - companyDay(now, settings.timezone);
     const days = Math.min(INSTALL_REMINDER_MAX_DAYS, Math.max(1, Number(settings.install_reminder_days) || 2));
-    if (agreed && ahead > 0 && ahead <= days * 24 && !reminded.has(reminderKey(job.sync_id, job.scheduled_date))) {
+    if (agreed && ahead >= 1 && ahead <= days && !remindedOnThatDay(reminded, job.sync_id, job.scheduled_date, settings.timezone)) {
       return { kind: "install_reminder", stageKey: job.scheduled_date };
     }
   }

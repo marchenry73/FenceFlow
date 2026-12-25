@@ -261,13 +261,16 @@ export function dueFollowUp(
      accepted) and nobody has to approve again: a date on a draft is a pencil
      mark. The stage is the date itself, so a job moved to another day is
      reminded of the new one. Never about a day already begun, and switching it
-     on writes only to jobs whose day is still ahead. */
+     on writes only to jobs whose day is still ahead.
+     "Days before" are the company's calendar days (review 25 Dec): it was hours
+     before the start, so a 10:00 start was reminded at 08:00 that morning, and
+     a start moved from 08:00 to 07:00 on the same day was reminded again. */
   if (settings.install_reminder_enabled && reminded && job.scheduled_date && job.status !== "COMPLETED") {
     const agreed = !job.reapproval_required_at &&
       (job.status === "ACCEPTED" || !!job.signed_at || !!job.quote_approved_at);
-    const ahead = -hoursSince(job.scheduled_date, now);
+    const ahead = companyDay(job.scheduled_date, settings.timezone) - companyDay(now, settings.timezone);
     const days = Math.min(INSTALL_REMINDER_MAX_DAYS, Math.max(1, Number(settings.install_reminder_days) || 2));
-    if (agreed && ahead > 0 && ahead <= days * 24 && !reminded.has(reminderKey(job.sync_id, job.scheduled_date))) {
+    if (agreed && ahead >= 1 && ahead <= days && !remindedOnThatDay(reminded, job.sync_id, job.scheduled_date, settings.timezone)) {
       return { kind: "install_reminder", stageKey: job.scheduled_date };
     }
   }
@@ -355,6 +358,23 @@ export function dueFollowUp(
 
 /** One job's one install date, by the moment and not the spelling of it. */
 const reminderKey = (syncId: string, iso: string): string => `${syncId}|${new Date(iso).getTime()}`;
+
+/** A moment's calendar day in the company's zone, as a day number (NaN for no date). */
+const companyDay = (at: string | Date, timezone: string): number => {
+  const t = new Date(at).getTime();
+  return Math.floor((t + approximateUtcOffsetHours(timezone, new Date(t)) * 3_600_000) / 86_400_000);
+};
+
+/** Was this job reminded of an install on the same company day as `iso`? A
+ *  start time changed within the day is the same visit, not a new reminder. */
+const remindedOnThatDay = (reminded: ReadonlySet<string>, syncId: string, iso: string, timezone: string): boolean => {
+  const day = companyDay(iso, timezone);
+  for (const key of reminded) {
+    const bar = key.lastIndexOf("|");
+    if (key.slice(0, bar) === syncId && companyDay(new Date(Number(key.slice(bar + 1))), timezone) === day) return true;
+  }
+  return false;
+};
 
 /** The install reminders already sent, for [dueFollowUp]'s `reminded`. */
 export function installReminderKeys(
