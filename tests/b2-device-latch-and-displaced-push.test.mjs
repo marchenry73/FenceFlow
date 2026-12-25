@@ -543,7 +543,13 @@ withCanary(
   "DataOwnership.onSignedOut forgets the account's gate state",
   ownershipSrc,
   (s) => {
-    const body = blockAfter(code(s), "suspend fun onSignedOut(force: Boolean = false): Boolean {");
+    // Since 25 Dec the funnel waits for a running sync pass, then does the
+    // work in signOutNow (SignOutLeavesNobodysPhoneTest): follow that call.
+    const outer = blockAfter(code(s), "suspend fun onSignedOut(force: Boolean = false): Boolean {");
+    if (outer === null) return false;
+    if (/ServiceGate\.forgetAccount\(context\)/.test(outer)) return true;
+    const body = /return signOutNow\(force\)/.test(outer)
+      ? blockAfter(code(s), "private suspend fun signOutNow(force: Boolean): Boolean {") : null;
     return body !== null && /ServiceGate\.forgetAccount\(context\)/.test(body);
   },
   (s) => s.replace("ServiceGate.forgetAccount(context)", "// nothing"),

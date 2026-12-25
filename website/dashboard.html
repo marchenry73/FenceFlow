@@ -444,6 +444,13 @@
   .cal.crew .day.clash{border-color:var(--bad);border-width:2px}
   .cal.crew .clashnote{font-size:10.5px;font-weight:700;color:var(--bad);margin-bottom:3px}
   .cal.crew .crewnone{grid-column:1/-1;padding:14px;color:var(--muted);font-size:13px}
+  /* A day off (r129): hatched in the theme's own line colour, so it reads as
+     "not available" in light and dark without a new colour. */
+  .cal.crew .day.off{background-image:repeating-linear-gradient(135deg,transparent 0 6px,var(--line) 6px 7px)}
+  .cal.crew .offnote{font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:3px}
+  .daysoff-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;
+               border-top:1px solid var(--line);overflow-wrap:anywhere}
+  .daysoff-row .btn{flex:none}
   .cal-crew-note{font-size:12.5px;color:var(--muted);margin:0 0 8px}
   .cal-crew-note.warn{padding:8px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-fg)}
   .cal-legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
@@ -3307,6 +3314,23 @@
           <thead><tr><th data-t="crewColName">Name</th><th data-t="crewColThisWeek">This week</th></tr></thead>
           <tbody id="crewFreeRows"></tbody></table></div>
         <div class="empty" id="crewFreeEmpty" style="display:none" data-t="crewFreeEmptyMsg">No active crew members.</div>
+      </div>
+
+      <!-- Crew days off (supabase_r129, js/lib/crew-days-off.mjs). Shown by
+           renderDaysOff() only to someone who schedules, and only once r129 is
+           run: the week by crew and "who is free" read the same days. -->
+      <div class="panel" id="daysOffPanel" style="margin-top:12px;display:none">
+        <h2 style="margin:0 0 8px" data-t="daysOffHead">Days off</h2>
+        <p class="sub" style="margin-top:0" data-t="daysOffBody">Mark the days someone cannot work. The schedule's week by crew and "Who's free this week" show them, and warn when a job is booked on that person that day.</p>
+        <div class="range daysoff-form">
+          <div><label for="daysOffWho" data-t="daysOffWho">Who</label><select id="daysOffWho"></select></div>
+          <div><label for="daysOffFrom" data-t="daysOffFrom">First day off</label><input type="date" id="daysOffFrom"></div>
+          <div><label for="daysOffTo" data-t="daysOffTo">Last day off</label><input type="date" id="daysOffTo"></div>
+          <div><label for="daysOffNote" data-t="daysOffNote">Note (optional)</label><input type="text" id="daysOffNote" maxlength="200" autocomplete="off"></div>
+        </div>
+        <div style="margin-top:10px"><button class="btn" id="daysOffAdd" data-t="daysOffAddBtn">Mark days off</button></div>
+        <div class="msg" id="daysOffMsg"></div>
+        <div id="daysOffList" style="margin-top:10px"></div>
       </div>
 
       <!-- §17 Q3/Q4: an invitation that never landed, and someone who has
@@ -6354,6 +6378,8 @@ import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markC
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
 import { mayEditTip, tipBoxValue, tipPatchOf, tipsOfPeriod, tipsLineHtml } from './js/lib/job-tip.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
+import { offBookedCount } from './js/lib/cal-crew.mjs';
+import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso } from './js/lib/crew-days-off.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -6500,7 +6526,7 @@ function langRepaintersFor(tab){
     case 'pipe':       return [renderPipe];
     case 'prod':       return [renderProduction];
     case 'materials':  return [renderProcurement];
-    case 'crew':       return [renderEmployees, renderCrewAvailability, renderAccessRequests];
+    case 'crew':       return [renderEmployees, renderCrewAvailability, renderAccessRequests, renderDaysOff];
     case 'time':       return [renderTime, loadWorkingNow];
     case 'reports':    return [renderReports, renderCycles, renderCosting, renderAudit, renderAging];
     case 'automation': return [renderAutomation];
@@ -10810,6 +10836,11 @@ let jobAssignments = [];   // open rows only (ended_at is null)
 let accessRequests = [];   // PENDING, plus anything answered in the last ACCESS_ANSWERED_SHOWN_MS
 let crewRoster = [];       // crew_roster(), only when the employees read cannot be the whole crew
 let crewAccessReady = false;
+// Crew days off (r129): the rows, 'syncId|YYYY-MM-DD' keys, and whether the
+// database answered at all (loadCrewDaysOff).
+let crewDaysOff = [];
+let crewDaysOffKeys = new Set();
+let crewDaysOffReady = false;
 const ACCESS_ANSWERED_SHOWN_MS = 30 * 864e5;
 
 // A table or function supabase_crew_job_scope.sql adds, asked for before
@@ -11513,6 +11544,9 @@ async function loadAll(){
   renderJobs(); renderCal(); renderPipe(); renderProduction(); renderEmployees();
   renderCrewAvailability();
   renderAccessRequests();
+  // Fire-and-forget: days off (r129) redraw the week by crew, "who is free"
+  // and their own panel when they arrive. Never throws.
+  loadCrewDaysOff();
   // Fire-and-forget, same pattern as renderChase(): the tab paints once
   // ensureItemsForJobs (inside renderProcurement) has topped up the items
   // this buy list has to total completely.
@@ -15430,7 +15464,7 @@ let calByCrew = (() => {
    across. Its cells are .day cells with data-date, as the week's are, so a
    chip is opened, dragged and dropped by renderCal's own handlers; a drop
    moves the day only, never who is on the job (the note above says so). */
-function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW){
+function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW, offOn){
   const dates = [], days = [];
   const cur = new Date(weekFrom);
   for (let i = 0; i < 7; i++) {
@@ -15441,12 +15475,14 @@ function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW){
   // A declined job keeps its date and its chip, but is no booking: it must not
   // mark the person's real job that day as a double booking (the Crew tab's
   // "who is free" leaves declined jobs out the same way).
-  const rows = crewWeek(days, crewOf, assignableWorkers(employees, crewRoster), j => j.status !== 'DECLINED');
   const pad2 = n => String(n).padStart(2, '0');
   const isoOf = dt => dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+  // Days off (r129): offOn(syncId, 'YYYY-MM-DD'); none before r129 is run.
+  const rows = crewWeek(days, crewOf, assignableWorkers(employees, crewRoster), j => j.status !== 'DECLINED',
+    typeof offOn === 'function' ? (id, i) => offOn(id, isoOf(dates[i])) : undefined);
   let html = '<div class="dow">' + esc(tr('calCrewPerson')) + '</div>'
     + dates.map(dt => '<div class="dow">' + esc(DOW[dt.getDay()]) + ' ' + dt.getDate() + '</div>').join('');
-  if (!rows.length) return { html: html + '<div class="crewnone">' + esc(tr('calCrewNone')) + '</div>', clashes: 0 };
+  if (!rows.length) return { html: html + '<div class="crewnone">' + esc(tr('calCrewNone')) + '</div>', clashes: 0, offBooked: 0 };
   rows.forEach(r => {
     const nobody = r.id === CAL_NOBODY;
     const name = nobody ? tr('calCrewNobody') : (r.person.name || tr('jobCrewUnnamed'));
@@ -15455,9 +15491,12 @@ function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW){
     r.days.forEach((evs, i) => {
       const dt = dates[i];
       const clash = !nobody && r.clash[i];
+      const off = !nobody && r.off[i], offBooked = off && r.offBooked[i];
       html += '<div class="day' + (dt.getTime() === today.getTime() ? ' today' : '')
-        + (dt.getDay() === 0 || dt.getDay() === 6 ? ' wkend' : '') + (evs.length ? ' has-ev' : '') + (clash ? ' clash' : '')
-        + '" data-date="' + isoOf(dt) + '">'
+        + (dt.getDay() === 0 || dt.getDay() === 6 ? ' wkend' : '') + (evs.length ? ' has-ev' : '') + (clash || offBooked ? ' clash' : '')
+        + (off ? ' off' : '') + '" data-date="' + isoOf(dt) + '">'
+        + (offBooked ? '<div class="clashnote">⚠ ' + esc(tr('calCrewOffBooked')) + '</div>'
+          : off ? '<div class="offnote">' + esc(tr('calCrewOff')) + '</div>' : '')
         + (clash ? '<div class="clashnote">⚠ ' + esc(tr('calCrewClash')) + '</div>' : '')
         + evs.map(({ j, cont }) => {
           const stage = stageOf(j);
@@ -15470,7 +15509,7 @@ function calCrewHtml(weekFrom, byDay, keyOf, crewOf, today, DOW){
         + '</div>';
     });
   });
-  return { html, clashes: clashCount(rows) };
+  return { html, clashes: clashCount(rows), offBooked: offBookedCount(rows) };
 }
 
 /** Phone month -> the week holding that day (YYYY-MM-DD). Not saved as the
@@ -15647,13 +15686,16 @@ function renderCal(){
   }
   const crewNote = $('calCrewNote');
   if (byCrew) {
-    const drawn = calCrewHtml(weekFrom, byDay, key, crewOf, today, DOW);
+    const drawn = calCrewHtml(weekFrom, byDay, key, crewOf, today, DOW,
+      crewDaysOffReady ? (id, iso) => isOff(crewDaysOffKeys, id, iso) : undefined);
     html = drawn.html;
     if (crewNote) {
-      crewNote.textContent = drawn.clashes
-        ? tr(drawn.clashes === 1 ? 'calCrewClashSing' : 'calCrewClashPlur', drawn.clashes) + ' ' + tr('calCrewNote')
-        : tr('calCrewNote');
-      crewNote.className = 'cal-crew-note' + (drawn.clashes ? ' warn' : '');
+      crewNote.textContent = (drawn.clashes
+        ? tr(drawn.clashes === 1 ? 'calCrewClashSing' : 'calCrewClashPlur', drawn.clashes) + ' ' : '')
+        + (drawn.offBooked
+        ? tr(drawn.offBooked === 1 ? 'calCrewOffBookedSing' : 'calCrewOffBookedPlur', drawn.offBooked) + ' ' : '')
+        + tr('calCrewNote');
+      crewNote.className = 'cal-crew-note' + (drawn.clashes || drawn.offBooked ? ' warn' : '');
       crewNote.style.display = '';
     }
   } else if (crewNote) {
@@ -16147,17 +16189,149 @@ function renderCrewAvailability(){
     const onJobs = e.sync_id ? jobs.filter(j=>(j.assigned_employee_sync_id===e.sync_id
         || openAssignmentsFor(jobAssignments, j.sync_id, 'CREW').some(a=>a.employee_sync_id===e.sync_id))
       && !j.cancelled_at && j.status!=='DECLINED' && jobSiteDays(j).some(dt=>dt>=today && dt<weekEnd)) : [];
-    return {e, onJobs};
+    // Days off this week (r129). Read through typeof: older harnesses run this
+    // function without the days-off state, which is then "nobody is off".
+    const offSet = (typeof crewDaysOffReady !== 'undefined' && crewDaysOffReady && e.sync_id) ? crewDaysOffKeys : null;
+    const offDays = [], offBooked = [];
+    if (offSet) {
+      const iso = dt => dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(today); dt.setDate(dt.getDate()+i);
+        if (!offSet.has(e.sync_id+'|'+iso(dt))) continue;
+        offDays.push(dt);
+        if (onJobs.some(j=>jobSiteDays(j).some(x=>x.getTime()===dt.getTime()))) offBooked.push(dt);
+      }
+    }
+    return {e, onJobs, offDays, offBooked};
   }).sort((a,b)=> (a.onJobs.length>0)-(b.onJobs.length>0) || (a.e.name||'').localeCompare(b.e.name||''));
   $('crewFreeEmpty').style.display = active.length ? 'none' : 'block';
-  $('crewFreeRows').innerHTML = rows.map(({e,onJobs})=>{
+  $('crewFreeRows').innerHTML = rows.map(({e,onJobs,offDays,offBooked})=>{
+    const dayList = list => list.map(dt=>dt.toLocaleDateString(dateLocale(),{weekday:'short',day:'numeric'})).join(', ');
     const status = onJobs.length
       ? esc(onJobs.map(j=>(j.customer_name||tr('jobTitleFallback'))+' ('
           + (j.scheduled_date ? d(j.scheduled_date).toLocaleDateString(dateLocale(),{month:'short',day:'numeric'}) : tr('crewUnknownDate'))
           + ')').join(', '))
-      : `<span class="pill ok">${esc(tr('crewFreeAllWeek'))}</span>`;
-    return '<tr><td>'+(esc(e.name)||esc(tr('crewUnnamed')))+'</td><td>'+status+'</td></tr>';
+      : offDays.length ? '' : `<span class="pill ok">${esc(tr('crewFreeAllWeek'))}</span>`;
+    const offOnly = offDays.filter(dt=>!offBooked.includes(dt));
+    const off = (offBooked.length ? ` <span class="pill no">⚠ ${esc(tr('crewOffBooked', dayList(offBooked)))}</span>` : '')
+      + (offOnly.length ? ` <span class="pill wait">${esc(tr('crewOffDays', dayList(offOnly)))}</span>` : '');
+    return '<tr><td>'+(esc(e.name)||esc(tr('crewUnnamed')))+'</td><td>'+status+off+'</td></tr>';
   }).join('');
+}
+
+/* CREW DAYS OFF (supabase_r129, js/lib/crew-days-off.mjs). Read after the
+   first paint, only for someone who schedules: a week back to about a year
+   ahead (393 days, nearly every day off r129 lets anyone mark). Before
+   r129 is run the panel stays hidden and the week draws as before. A failed
+   read keeps the last answer and says so; a first read that fails hides the
+   panel (nothing to show, and no way to tell r129 is there). */
+// (crewDaysOff, crewDaysOffKeys, crewDaysOffReady are declared beside
+// crewAccessReady: renderCal reads them.)
+let crewDaysOffStale = false;
+let crewDaysOffShown = [];
+let crewDaysOffBusy = false;
+// One read covers the most r129 answers in one ask (400 days apart).
+const DAYS_OFF_READ_BACK = 7, DAYS_OFF_READ_AHEAD = 393;
+
+function daysOffWindow(){
+  const t = new Date(); t.setHours(0,0,0,0);
+  const a = new Date(t); a.setDate(a.getDate() - DAYS_OFF_READ_BACK);
+  const b = new Date(t); b.setDate(b.getDate() + DAYS_OFF_READ_AHEAD);
+  return { today: localIso(t), from: localIso(a), to: localIso(b) };
+}
+
+async function loadCrewDaysOff(){
+  if (!hasPerm('SCHEDULE_AND_ASSIGN')) {
+    crewDaysOff = []; crewDaysOffKeys = new Set(); crewDaysOffReady = false; crewDaysOffStale = false;
+  } else {
+    const w = daysOffWindow();
+    try {
+      const { data, error } = await db.rpc('crew_days_off_between', { p_from: w.from, p_to: w.to });
+      if (!error) {
+        crewDaysOff = data || []; crewDaysOffKeys = offKeys(crewDaysOff); crewDaysOffReady = true; crewDaysOffStale = false;
+      } else if (daysOffNotThere(error)) {
+        crewDaysOff = []; crewDaysOffKeys = new Set(); crewDaysOffReady = false; crewDaysOffStale = false;
+      } else {
+        console.warn('loadCrewDaysOff:', error);
+        crewDaysOffStale = crewDaysOffReady;
+      }
+    } catch (e) {
+      console.warn('loadCrewDaysOff failed:', e);
+      crewDaysOffStale = crewDaysOffReady;
+    }
+  }
+  renderDaysOff(); renderCrewAvailability(); renderCal();
+}
+
+/** 'YYYY-MM-DD' in the reader's language: "Tue, Dec 22". */
+function daysOffDay(iso){
+  const [y, m, dd] = String(iso).split('-').map(Number);
+  return new Date(y, m - 1, dd).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function renderDaysOff(){
+  const panel = $('daysOffPanel');
+  if (!panel) return;
+  const show = crewDaysOffReady && hasPerm('SCHEDULE_AND_ASSIGN');
+  panel.style.display = show ? '' : 'none';
+  if (!show) return;
+  const people = assignableWorkers(employees, crewRoster);
+  const sel = $('daysOffWho'), keep = sel.value;
+  sel.innerHTML = '<option value="">' + esc(tr('daysOffPick')) + '</option>'
+    + people.map(p => '<option value="' + esc(p.sync_id) + '">' + esc(p.name || tr('crewUnnamed')) + '</option>').join('');
+  if (people.some(p => String(p.sync_id) === keep)) sel.value = keep;
+  const w = daysOffWindow();
+  crewDaysOffShown = offRuns(crewDaysOff, id => (workerBySync(id) || {}).name || '', w.today);
+  $('daysOffList').innerHTML = (crewDaysOffStale ? '<p class="sub">' + esc(tr('daysOffStale')) + '</p>' : '')
+    + (crewDaysOffShown.length
+      ? crewDaysOffShown.map((r, i) => '<div class="daysoff-row"><div><b>' + esc(r.name || tr('crewUnnamed')) + '</b> · '
+          + esc(r.days === 1 ? daysOffDay(r.from) : tr('daysOffRun', daysOffDay(r.from), daysOffDay(r.to), r.days))
+          + (r.note ? '<div class="sub">' + esc(r.note) + '</div>' : '') + '</div>'
+          + '<button class="btn btn-sm btn-grey" data-daysoff="' + i + '">' + esc(tr('daysOffRemove')) + '</button></div>').join('')
+      : '<p class="sub">' + esc(tr('daysOffNone')) + '</p>');
+  $('daysOffList').querySelectorAll('[data-daysoff]').forEach(b => b.addEventListener('click', () => removeDaysOff(crewDaysOffShown[+b.dataset.daysoff], b)));
+}
+
+async function addDaysOff(){
+  if (crewDaysOffBusy) return;
+  const form = { who: $('daysOffWho').value, from: $('daysOffFrom').value, to: $('daysOffTo').value, note: $('daysOffNote').value };
+  const ok = checkDaysOff(form, daysOffWindow().today);
+  if (!ok.ok) { msg('daysOffMsg', tr('daysOffWhy_' + ok.why), 'err'); return; }
+  crewDaysOffBusy = true;
+  $('daysOffAdd').disabled = true;
+  msg('daysOffMsg', tr('daysOffSaving'), 'working');
+  try {
+    const { data, error } = await db.rpc('set_crew_days_off',
+      { p_employee: form.who, p_from: ok.from, p_to: ok.to, p_note: form.note.trim() || null });
+    if (error) { msg('daysOffMsg', tr('daysOffSaveFailed') + ' ' + (error.message || ''), 'err'); return; }
+    const name = (workerBySync(form.who) || {}).name || tr('crewUnnamed');
+    const n = Number(data) || ok.days;
+    msg('daysOffMsg', n === 1 ? tr('daysOffSavedSing', name) : tr('daysOffSavedPlur', name, n), 'ok');
+    $('daysOffFrom').value = ''; $('daysOffTo').value = ''; $('daysOffNote').value = '';
+    await loadCrewDaysOff();
+  } catch (e) {
+    msg('daysOffMsg', tr('daysOffSaveFailed') + ' ' + String(e?.message || e), 'err');
+  } finally {
+    crewDaysOffBusy = false;
+    $('daysOffAdd').disabled = false;
+  }
+}
+
+async function removeDaysOff(run, btn){
+  if (!run || crewDaysOffBusy) return;
+  crewDaysOffBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    const { error } = await db.rpc('clear_crew_days_off', { p_employee: run.employee_sync_id, p_from: run.from, p_to: run.to });
+    if (error) { msg('daysOffMsg', tr('daysOffSaveFailed') + ' ' + (error.message || ''), 'err'); return; }
+    msg('daysOffMsg', tr('daysOffRemoved', run.name || tr('crewUnnamed')), 'ok');
+    await loadCrewDaysOff();
+  } catch (e) {
+    msg('daysOffMsg', tr('daysOffSaveFailed') + ' ' + String(e?.message || e), 'err');
+  } finally {
+    crewDaysOffBusy = false;
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
 }
 
 // Three weeks with no shift is long enough that "still with us" is a real
@@ -40087,6 +40261,7 @@ $('impFile').addEventListener('change',async e=>{
   previewImport();
 });
 $('newEmp').addEventListener('click',()=>showEmp(null));
+$('daysOffAdd').addEventListener('click', addDaysOff);
 $('dkMintBtn').addEventListener('click', mintDeviceKey);
 // Wired beside the button it sits next to, so a switch that is drawn is a
 // switch that does something. A control that silently does nothing is the

@@ -4,12 +4,13 @@
 
 **State at the start** (9e30c6f8, branch night-shift-2026-12-24, tree clean, 40 commits ahead of origin/main)
 - LIVE: unchanged since the day's inventory below (the handoff file's newest section is still 21 Dec 4:35pm; the history file is unchanged since 12 Dec, the ideas file since 20 Dec, so the day's comparison of requests against code stands and was not repeated). Nothing on this branch is live.
-- **Next free: test a746, SQL r129, phone database 65** (no number used this cycle; the new phone test is named, not numbered).
+- **Next free: test a747, SQL r130, phone database 65** (a746 + r129 used 02:30: crew days off).
 
 **Measured at the start of this cycle**
 - Website, whole suite under the sandbox: 6005 tests, 5873 pass, 0 fail, 130 skipped, 2 todo (exit 0).
 - Android `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (exit 0).
 - Not run: Android lint, a browser, a phone or emulator, any SQL, any live service.
+- After crew days off + the b2 repair (02:45, website and tests only): website 6022 tests, 5890 pass, 0 fail, 130 skipped, 2 todo (exit 0); page gates 28/28.
 
 **Owner's 21 Dec order, re-read**: items 1 (r125) and 2 (r126 + the office's "Make a new link") are built and wait for the owner to run the SQL; items 3 and 4 were checked and closed on 22-23 Dec (see below). Nothing new to build there.
 
@@ -17,10 +18,15 @@
 - [x] **(new, LIVE in every app version by origin/main's code; found by a fresh reader of the phone's sync, confirmed by reading) Signing out could hand one company's jobs and customers to the next company to sign in on that phone.** The sign-out wiped the tables and left the phone with NO owner stamp ("unclaimed work") BEFORE the sign-out call, beside any sync pass already running. That pass (or one the wipe itself started 1.5 s later) refilled the empty tables from company A with A's still-valid token; company B signing in next adopted them and, on an owner or manager phone, pushed A's jobs into B. **Fixed (SignOutLeavesNobodysPhoneTest, 6):** a sign-out stamps the phone `SIGNED_OUT_OWNER` (no company is that, so nothing syncs while it stands); the wipe waits (up to ~15 s, then goes ahead) for a running pass under the pass's own lock (`SyncPassLock`); a pass asks again once it holds the lock; at the next sign-in, a phone with nothing waiting to go up is emptied of rows and files (its settings, i.e. language and theme, are kept), and work made while signed out is kept as before; that sign-in then asks for a sync (`onClaimed`). **Needs an app build; not seen on a phone; the race itself cannot be run in a test** (JobSync and EntitySync call the network directly), so the test pins the rules and the wiring. Left: other paths that do not run under the pass lock (CrewChat, RealtimeWatcher, QuoteOutbox) were not checked for the same window; signing in to B while a pass for A is still running was not looked at.
 - [x] (01:30) The sign-out fix's "left" paths, checked by reading: RealtimeWatcher only asks AutoSync for a pass (gated by the stamp); CrewChat keeps its cache per user + company file and reads only the signed-in owner's, so B never sees A's; QuoteOutbox drops another account's letter before sending (`OTHER_ACCOUNT`). Nothing to fix. Left: A's chat cache and a waiting quote letter stay on a signed-out phone's disk until the next sign-in.
 - [x] **(01:30, LIVE by origin/main's code) A price tier renamed in the office was put back by a phone holding it with no base copy**: the whole-row push asked only by name, found no cloud tier under the old name, and upserted the phone's stale row (old name, old rates) whatever the clocks said. Fixed: `tierRowIsOwed` asks by the tier's own sync id first (send only a newer copy), never a name another tier holds; the catalog's `catalogRowIsOwed` rule. TierRenamedInTheOfficeTest (5). **Needs an app build; not tried against a server.**
+- [x] (02:45, test only) **The sign-out commit (0016550d) left one website test red**: b2's structure check looked for `ServiceGate.forgetAccount` inside `onSignedOut`'s own braces, and the body had moved to `signOutNow` (same behaviour). The cycle had counted only the start-of-cycle website run. b2 now follows `return signOutNow(force)` into that body; its canary (the call removed) still goes red. Lesson: a Kotlin change needs the website suite too (many website tests read the Kotlin).
 - The reader's other two smaller finds, written down only: a job with no base copy pushes its whole row when the phone's clock is newer (pinned as intended by TwoPeopleOneJobTest; a one-time fix would record the base on the equal-clock pull); the same for a supplier with no base (SupplierAfterRestartTest).
 - Everything else in section 1 of the day's inventory below is unchanged.
 
-**2-4.** As the day's inventory below.
+**2. Asked for, not finished**
+- [x] **(02:30) Crew days off** (section 2's "still open"; the ideas file's "crew days off + double-booking warning"). Website + `supabase_r129_crew_days_off.sql` (NOT APPLIED; closed table, three SECURITY DEFINER functions: SCHEDULE_AND_ASSIGN for anybody, `is_my_shift` for one's own; at most 60 days a mark, a month back to 400 days ahead). Team tab "Days off" panel (shown only once r129 answers, schedulers only; mark, list of runs, Remove a run); the week by crew hatches a day off and frames a booked one red ("Booked on a day off", counted in the note above the grid); "Who's free this week" says who is off and flags a job on a day off. `js/lib/crew-days-off.mjs`, `crewWeek`'s new `offOn`. en/es/fr. a746 (17). **Needs r129 on a copy, then live, then a website push; not seen in a browser.** Left: no phone screen (the phone's week plan, `WeekPlan.kt`, does not know days off; that needs a pull of r129's rows and a Room table or a read on open); the job sheet's crew picker does not warn when you assign someone on their day off (only the schedule and "who is free" do); days off are read a week back to 393 days ahead (r129's one-read limit), so a day marked 394-400 days out shows only in the list's next read after it comes into range.
+- Rest as the day's inventory below.
+
+**3-4.** As the day's inventory below.
 
 ## Inventory 2026-12-24 (the day's; read after the night section above; the product plan is four sections down)
 

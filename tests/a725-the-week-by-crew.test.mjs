@@ -13,7 +13,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { crewWeek, clashCount, NOBODY } from "../website/js/lib/cal-crew.mjs";
+import { crewWeek, clashCount, offBookedCount, NOBODY } from "../website/js/lib/cal-crew.mjs";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const DASH = read("website/dashboard.html");
@@ -102,7 +102,7 @@ const CREW_FN = region("function calCrewHtml(", "\n/** Phone month");
 function drawCrew({ people, jobs, today }) {
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const ctx = {
-    crewWeek, clashCount, CAL_NOBODY: NOBODY, esc,
+    crewWeek, clashCount, offBookedCount, CAL_NOBODY: NOBODY, esc,
     tr: (k, n) => (n === undefined ? `[${k}]` : `[${k}:${n}]`),
     employees: people, crewRoster: [], assignableWorkers: (e) => e.filter((p) => p.is_active !== false),
     stageOf: () => "Scheduled", CAL_STAGE: { Scheduled: "var(--x)" }, stageLabel: (s) => s, askedToCancel: () => false,

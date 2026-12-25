@@ -33,11 +33,16 @@ const byName = (a, b) =>
  *               job). A job the customer declined keeps its date and is still
  *               drawn, but it is nobody's work that day, so it never makes a
  *               clash with the job the person is really on.
+ * @param offOn  (personId, dayIndex) -> is that person off that day? (optional;
+ *               default nobody is; crew-days-off.mjs, r129).
  * @returns rows: { id, person (null for nobody), days: 7 arrays of entries,
- *          clash: 7 booleans, jobs: how many different jobs that week }.
+ *          clash: 7 booleans, off: 7 booleans, offBooked: 7 booleans (off AND
+ *          on a job that takes the day), jobs: how many different jobs that
+ *          week }.
  */
-export function crewWeek(days, crewOf, people, holds) {
+export function crewWeek(days, crewOf, people, holds, offOn) {
   const takesDay = typeof holds === 'function' ? holds : () => true;
+  const offDay = typeof offOn === 'function' ? offOn : () => false;
   const week = Array.from({ length: 7 }, (_, i) => (days && days[i]) || []);
   const rows = new Map();
   const row = (id, person) => {
@@ -62,7 +67,10 @@ export function crewWeek(days, crewOf, people, holds) {
   const done = r => {
     const ids = d => new Set(d.map(e => String(e.j.id)));
     const all = new Set(r.days.flatMap(d => [...ids(d)]));
-    return { ...r, clash: r.days.map(d => ids(d.filter(e => takesDay(e.j))).size > 1), jobs: all.size };
+    // Nobody's row is no person: nobody is ever off.
+    const off = r.days.map((_, i) => r.id !== NOBODY && !!offDay(r.id, i));
+    return { ...r, clash: r.days.map(d => ids(d.filter(e => takesDay(e.j))).size > 1),
+      off, offBooked: r.days.map((d, i) => off[i] && d.some(e => takesDay(e.j))), jobs: all.size };
   };
   const out = [];
   if (rows.has(NOBODY)) out.push(done(rows.get(NOBODY)));
@@ -75,4 +83,10 @@ export function crewWeek(days, crewOf, people, holds) {
 export function clashCount(rows) {
   return (rows || []).filter(r => r.id !== NOBODY)
     .reduce((n, r) => n + r.clash.filter(Boolean).length, 0);
+}
+
+/** Days in the week where somebody is booked on a day they are off. */
+export function offBookedCount(rows) {
+  return (rows || []).filter(r => r.id !== NOBODY)
+    .reduce((n, r) => n + (r.offBooked || []).filter(Boolean).length, 0);
 }
