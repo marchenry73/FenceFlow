@@ -37,7 +37,7 @@ const change = (id, over = {}) => ({ id: "chg-" + id, company_id: CO, job_id: "i
 
 async function send({ jobs, changes, settings = SETTINGS, emails = [], log = [], company = {}, mail = () => new Response('{"id":"prov-1"}'), fail = () => false }) {
   const t = { follow_up_settings: [settings], follow_up_log: log, jobs, quote_reapprovals: changes, quote_approval_emails: emails,
-    job_cancel_requests: [],
+    job_cancel_requests: [], quote_view_langs: [],
     companies: [{ id: CO, name: "TESTONLY Fence & Co", email: "office@example.test", phone: "555-0100", logo_path: null, is_sandbox: false, ...company }] };
   class Query {
     constructor(n) { this.n = n; this.f = []; this.op = "select"; }

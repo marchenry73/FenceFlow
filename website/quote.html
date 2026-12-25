@@ -1437,7 +1437,8 @@ async function load(){
   const fail = text => { $('coName').textContent = tr('pageHead'); $('loading').textContent = text; };
   if(!token){ fail(tr('linkMissing')); return; }
   let r;
-  try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)); }
+  // lang: the language she reads it in, so the automatic follow-ups use it too.
+  try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)+'&lang='+LANG); }
   catch(e){ fail(tr('noServer')); return; }
   const j=await r.json().catch(()=>({}));
   // 400 and 404 are the server saying there is no such quote. Anything else is

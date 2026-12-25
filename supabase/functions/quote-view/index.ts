@@ -1695,6 +1695,33 @@ async function readDecline(
   }
 }
 
+/**
+ * The language the page was read in (`?lang=`, which quote.html sends), so the
+ * automatic follow-ups before any approval go out in it (send-follow-ups'
+ * customerLang). One row per job, the last language read. Only en / es / fr;
+ * anything else, no table yet (r130 not run) or a failed write leaves the page's
+ * answer exactly as it was: this never throws and never refuses.
+ */
+async function rememberReaderLang(
+  admin: ReturnType<typeof createClient>,
+  job: Record<string, unknown>,
+  raw: string | null,
+): Promise<void> {
+  const lang = String(raw ?? "").trim().slice(0, 2).toLowerCase();
+  if (lang !== "en" && lang !== "es" && lang !== "fr") return;
+  try {
+    const { error } = await admin.from("quote_view_langs").upsert(
+      { company_id: job.company_id, job_sync_id: job.sync_id, lang, seen_at: new Date().toISOString() },
+      { onConflict: "company_id,job_sync_id" },
+    );
+    if (error && !["PGRST205", "42P01"].includes(String(error.code ?? ""))) {
+      console.error("quote-view reader language", error.message);
+    }
+  } catch (e) {
+    console.error("quote-view reader language", String((e as Error)?.message ?? e));
+  }
+}
+
 async function declineQuote(
   admin: ReturnType<typeof createClient>,
   // deno-lint-ignore no-explicit-any
@@ -2511,6 +2538,7 @@ Deno.serve(async (req) => {
     await admin.from("jobs").update({ quote_viewed_at: new Date().toISOString() })
       .eq("id", job.id);
   }
+  await rememberReaderLang(admin, job, url.searchParams.get("lang"));
 
   // The price and the deposit: pageFigures, the one function the approve
   // step above records from.

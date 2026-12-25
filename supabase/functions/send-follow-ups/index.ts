@@ -169,15 +169,31 @@ async function claimChange(db: any, companyId: string, jobSyncId: string) {
 }
 
 /** The language of the contract email this customer was last sent, which is the
- *  language she approved in. English when there is none or it can't be read. */
+ *  language she approved in. Before any approval, the language she last read
+ *  her quote page in (quote_view_langs, r130), so the first nudges are in her
+ *  language too. English when there is neither or they can't be read. */
 // deno-lint-ignore no-explicit-any
 async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<"en" | "es" | "fr"> {
+  const known = (l: unknown) => (l === "en" || l === "es" || l === "fr" ? l : null);
   const { data, error } = await db.from("quote_approval_emails")
     .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId)
     .not("lang", "is", null).order("attempted_at", { ascending: false }).limit(1);
   if (error) console.error("send-follow-ups: read the customer's language", jobSyncId, error.message);
-  const lang = data?.[0]?.lang;
-  return lang === "es" || lang === "fr" ? lang : "en";
+  const approved = known(data?.[0]?.lang);
+  if (approved) return approved;
+  const read = await db.from("quote_view_langs")
+    .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId).limit(1);
+  // Before r130 the table is not there: English, as before, and nothing to log.
+  if (read.error && !lacksTable(read.error)) {
+    console.error("send-follow-ups: read the quote page's language", jobSyncId, read.error.message);
+  }
+  return known(read.data?.[0]?.lang) ?? "en";
+}
+
+/** PostgREST's "no such table" (before its migration ran). */
+function lacksTable(error: { code?: string; message?: string } | null): boolean {
+  return !!error && (error.code === "42P01" || error.code === "PGRST205" ||
+    /does not exist|could not find the table/i.test(error.message ?? ""));
 }
 
 /**

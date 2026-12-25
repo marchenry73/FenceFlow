@@ -31,7 +31,7 @@ const job = (id, over = {}) => ({ id: "id-" + id, sync_id: id, company_id: CO, s
 
 // The same fake database and sender a672 runs.
 async function send({ jobs, settings = SETTINGS, emails = [], log = [], fail = () => null, mail = () => new Response('{"id":"prov-1"}') }) {
-  const t = { follow_up_settings: [settings], follow_up_log: log, jobs, change_orders: [], quote_approval_emails: emails, job_cancel_requests: [],
+  const t = { follow_up_settings: [settings], follow_up_log: log, jobs, change_orders: [], quote_approval_emails: emails, quote_view_langs: [], job_cancel_requests: [],
     companies: [{ id: CO, name: "TESTONLY Fence & Co", email: "office@example.test", phone: "555-0100", logo_path: null, is_sandbox: false }] };
   const reads = [];
   class Query {
