@@ -606,6 +606,7 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobOpenDayFor:'First open day for %s: %s.', jobOpenDayAny:'First open day: %s, with %s free.',
     jobOpenDaySpan:'The job takes %s days, to %s.', jobOpenDayUse:'Use this date',
     jobOpenDayNone:'No day in the next %s days has %s free for the whole job.', jobOpenDayAnyone:'anyone on the crew',
+    openDayShort:'First open day: %s (%s)',
     jobAssignNeedsPerm:'Only someone who can assign and schedule work can change the crew or the date.',
     jobPayStatusNeedsPerm:'Only someone who can record money received can change the payment status.',
     jobLabelTip:'Tip ($), all of it to the crew', jobTipNote:'Kept apart from the price and from what is paid; not counted as company revenue.',

@@ -117,6 +117,8 @@ console.log("\n4. THE LIST ITSELF, RUN FOR REAL");
   const scope = {
     $: el, esc: (x) => String(x == null ? "" : x), tr: (k) => k,
     d: (x) => new Date(x), jobs, showJob: () => {}, askedToCancel: (j) => j.id === "old" && asked,
+    // The first open day on a chip has its own test (a750).
+    openDayBooked: () => new Map(), storedOpenDay: () => null, storedOpenDayWords: () => "",
   };
   const P = load(["renderUnscheduled"], scope);
   P.renderUnscheduled();

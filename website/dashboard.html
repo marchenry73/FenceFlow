@@ -1861,6 +1861,9 @@
   .cal-side .chips{flex-direction:column;gap:5px;margin-bottom:0}
   .cal-side .chip{width:100%;text-align:left;white-space:nowrap;
                   overflow:hidden;text-overflow:ellipsis;display:block}
+  /* The chip's second line: the first open day for the job (storedOpenDay). */
+  .cal-side .chip .cal-open-day{display:block;font-size:12px;color:var(--muted);
+                  overflow:hidden;text-overflow:ellipsis}
   /* Below this the two columns stack, drawer last, as it was before -- a
      phone has no room for a column beside a month grid. */
   @media(max-width:900px){
@@ -1870,7 +1873,7 @@
        above would give each name a 739px row of its own. Back to wrapping
        pills, which is what that width is for. */
     .cal-side .chips{flex-direction:row;flex-wrap:wrap;gap:6px}
-    .cal-side .chip{width:auto;display:inline-block}
+    .cal-side .chip{width:auto;display:inline-block;max-width:100%}
   }
   /* The weekday name inside a day cell. Only the phone week (below) shows
      it, because there the day-of-week header row is gone. */
@@ -13070,15 +13073,23 @@ function renderDash(){
   // a yes is a promise; three days is enough time to have called and picked
   // one, and every day after that is a day the customer wonders if they were
   // forgotten.
-  if (alertOn('approved_unscheduled')) jobs.filter(j => j.quote_approved_at
+  // It names the first open day too (storedOpenDay), so the next step is in
+  // the alert itself; the job it opens offers "Use this date".
+  if (alertOn('approved_unscheduled')) {
+    let booked = null;
+    jobs.filter(j => j.quote_approved_at
                    && !j.scheduled_date
                    && !['COMPLETED','DECLINED'].includes(j.status)
                    && (nowMs - d(j.quote_approved_at).getTime()) > 3 * 864e5)
     .forEach(j => {
       const days = Math.floor((nowMs - d(j.quote_approved_at).getTime()) / 864e5);
+      if (!booked) booked = openDayBooked();
+      const open = storedOpenDayWords(storedOpenDay(j, booked));
       items.push({ urgent:true, severity:'warn',
-        text: tr('alertTxtApprovedUnscheduled', days, name(j)), id: j.id, key:'approved_unscheduled:'+j.id, fp:j.quote_approved_at });
+        text: tr('alertTxtApprovedUnscheduled', days, name(j)) + (open ? ' · ' + open : ''),
+        id: j.id, key:'approved_unscheduled:'+j.id, fp:j.quote_approved_at });
     });
+  }
 
   // The customer asked to cancel from their quote page. Clears when the office
   // cancels the job (dropCancelledJobAlerts) or keeps it.
@@ -15439,20 +15450,26 @@ function renderUnscheduled(){
     return;
   }
   if (side) side.style.display = '';
+  const booked = openDayBooked();
   host.innerHTML =
     `<p class="sub" style="margin:0 0 8px">${esc(tr('calUnschedBody'))}</p>` +
-    '<div class="chips">' + list.map(j =>
+    '<div class="chips">' + list.map(j => {
+      // Giving a day to somebody who has asked to cancel is the wrong next
+      // step, so no open day is named for them either.
+      const open = askedToCancel(j) ? '' : storedOpenDayWords(storedOpenDay(j, booked));
       /* The column is 232px and a chip is one line, so a long name with an
          address after it is cut off. The title carries the whole of it --
-         without that, the clipped half is simply gone. */
-      `<button type="button" class="chip" data-unsched="${esc(String(j.id))}"` +
+         without that, the clipped half is simply gone. The first open day
+         (storedOpenDay) is a second line of its own. */
+      return `<button type="button" class="chip" data-unsched="${esc(String(j.id))}"` +
       ` title="${esc((j.customer_name || tr('jobUntitled')) + (j.address ? ' \u00b7 ' + j.address : '')
-        + (askedToCancel(j) ? ' \u00b7 ' + tr('alertCancelRequested') : ''))}">` +
+        + (askedToCancel(j) ? ' \u00b7 ' + tr('alertCancelRequested') : '') + (open ? ' \u00b7 ' + open : ''))}">` +
       `${esc(j.customer_name || tr('jobUntitled'))}` +
-      // Giving a day to somebody who has asked to cancel is the wrong next step.
       (askedToCancel(j) ? `<span style="color:var(--bad,#b3261e)"> \u00b7 ${esc(tr('alertCancelRequested'))}</span>`
         : j.address ? `<span style="color:var(--muted)"> \u00b7 ${esc(String(j.address).split(',')[0])}</span>` : '') +
-      '</button>').join('') + '</div>';
+      (open ? `<span class="cal-open-day">${esc(open)}</span>` : '') +
+      '</button>';
+    }).join('') + '</div>';
   host.querySelectorAll('[data-unsched]').forEach(b =>
     b.addEventListener('click', () => showJob(b.dataset.unsched)));
 }
@@ -16274,6 +16291,9 @@ async function loadCrewDaysOff(){
     }
   }
   renderDaysOff(); renderCrewAvailability(); renderCal(); paintJobDaysOffNote(); paintJobOpenDay();
+  // The "approved, never scheduled" alert names the first open day, which a
+  // day off can move.
+  if (crewDaysOffReady) renderDash();
 }
 
 /** 'YYYY-MM-DD' in the reader's language: "Tue, Dec 22". */
@@ -27664,10 +27684,46 @@ function paintJobDaysOffNote(){
    offers the first day from tomorrow on which the lead and extra crew (as
    picked on screen) are free for every day of the job: booked on no other
    open job and not off (once r129 answers). With nobody picked, the first
-   free person on the crew list. Only for someone who may set the date. */
+   free person on the crew list. Only for someone who may set the date, and
+   only once the extra crew are read (crewAccessReady): before that, a person
+   who looks free could be extra crew on another job that day. */
 let jobOpenDayFound = null;
 function jobSidsOn(j){
   return [j.assigned_employee_sync_id, ...openAssignmentsFor(jobAssignments, j.sync_id, 'CREW').map(a => a.employee_sync_id)];
+}
+// Who is booked when, from every open job with a day. `except` is the job
+// being booked: its stored day must not count against its own crew.
+function openDayBooked(except){
+  return bookedDays(jobs, x => localDayInput(x.scheduled_date), jobSidsOn, except);
+}
+// The search for one job with this lead and estimate: { found, fixed, candidates }.
+function openDayFor(j, lead, hours, booked){
+  const named = sid => { const e = workerBySync(sid); return { sync_id: sid, name: (e && e.name) || tr('jobCrewUnnamed') }; };
+  const fixed = jobSidsOn({ ...j, assigned_employee_sync_id: lead }).filter(Boolean).map(named);
+  const candidates = assignableWorkers(employees, crewRoster);
+  const t = new Date(); t.setHours(0,0,0,0); t.setDate(t.getDate() + 1);
+  const found = firstOpenDay({ fromIso: localIso(t), hours, fixed, candidates, booked,
+    off: crewDaysOffReady ? crewDaysOffKeys : null });
+  return { found, fixed, candidates };
+}
+function openDayNames(list){
+  return list.map(p => p.name || tr('jobCrewUnnamed')).join(', ');
+}
+/* The same offer for a job as STORED (its lead, extra crew and estimate), for
+   the places that list sold jobs with no date: the calendar's "Not scheduled"
+   column and the "approved, never scheduled" alert. They name the day; the
+   sheet they open offers "Use this date", and Save books it. null when there
+   is nothing to name. `booked` is openDayBooked() read once per paint: a job
+   with no date takes no day, so none need be left out of it. */
+function storedOpenDay(j, booked){
+  if (!j || j.scheduled_date || j.cancelled_at || j.deleted_at || j.status === 'DECLINED' || j.status === 'COMPLETED'
+      || !crewAccessReady || !hasPerm('SCHEDULE_AND_ASSIGN')) return null;
+  const r = openDayFor(j, j.assigned_employee_sync_id, j.estimated_duration_hours, booked);
+  return r.found ? r : null;
+}
+// "First open day: Tue, Dec 29 (Ann)", short enough for a chip or an alert.
+function storedOpenDayWords(r){
+  return r ? tr('openDayShort', daysOffDay(r.found.day), openDayNames(r.fixed.length ? r.fixed : r.found.who)) : '';
 }
 function paintJobOpenDay(){
   const box = $('j_open_day'), text = $('j_open_day_text'), dateEl = $('j_scheduled_date');
@@ -27676,17 +27732,11 @@ function paintJobOpenDay(){
   const status = $('j_status') ? $('j_status').value : (j && j.status);
   jobOpenDayFound = null;
   let line = '';
-  if (j && !dateEl.disabled && !dateEl.value && hasPerm('SCHEDULE_AND_ASSIGN') && !j.cancelled_at
+  if (j && !dateEl.disabled && !dateEl.value && crewAccessReady && hasPerm('SCHEDULE_AND_ASSIGN') && !j.cancelled_at
       && status !== 'DECLINED' && status !== 'COMPLETED') {
     const lead = $('j_assigned_employee_id') ? $('j_assigned_employee_id').value : j.assigned_employee_sync_id;
-    const named = sid => { const e = workerBySync(sid); return { sync_id: sid, name: (e && e.name) || tr('jobCrewUnnamed') }; };
-    const fixed = jobSidsOn({ ...j, assigned_employee_sync_id: lead }).filter(Boolean).map(named);
-    const candidates = assignableWorkers(employees, crewRoster);
-    const t = new Date(); t.setHours(0,0,0,0); t.setDate(t.getDate() + 1);
-    const found = firstOpenDay({ fromIso: localIso(t), hours: $('j_estimated_duration_hours').value, fixed, candidates,
-      booked: bookedDays(jobs, x => localDayInput(x.scheduled_date), jobSidsOn, j.sync_id),
-      off: crewDaysOffReady ? crewDaysOffKeys : null });
-    const names = list => list.map(p => p.name || tr('jobCrewUnnamed')).join(', ');
+    const { found, fixed, candidates } = openDayFor(j, lead, $('j_estimated_duration_hours').value, openDayBooked(j.sync_id));
+    const names = openDayNames;
     if (found) {
       jobOpenDayFound = { day: found.day, lead: fixed.length ? '' : found.who[0].sync_id };
       line = (fixed.length ? tr('jobOpenDayFor', names(fixed), daysOffDay(found.day))

@@ -107,7 +107,7 @@ class FixedDate extends Date {
   static now() { return NOW; }
 }
 
-function sheet({ perm = true, locked = false, job = {}, onScreen = {}, jobs = [], assignments = [], ready = false, daysOff = [] } = {}) {
+function sheet({ perm = true, locked = false, job = {}, onScreen = {}, jobs = [], assignments = [], ready = false, daysOff = [], access = true } = {}) {
   const fired = [];
   const el = (value = "") => ({ value, textContent: "", style: { display: "none" }, disabled: false,
     dispatchEvent: (e) => fired.push([value, e.type]), focus() {} });
@@ -125,14 +125,14 @@ function sheet({ perm = true, locked = false, job = {}, onScreen = {}, jobs = []
     $: (id) => els[id], tr, dateLocale: () => "en-US", Date: FixedDate, Event: class { constructor(t) { this.type = t; } },
     openJob: job === null ? null : { id: 7, sync_id: "J7", status: "ACCEPTED", assigned_employee_sync_id: "E1", ...job },
     jobs, jobAssignments: assignments, employees: [ann, bo], crewRoster: [],
-    crewDaysOffReady: ready, crewDaysOffKeys: off.offKeys(daysOff),
+    crewDaysOffReady: ready, crewDaysOffKeys: off.offKeys(daysOff), crewAccessReady: access,
     hasPerm: (p) => perm && p === "SCHEDULE_AND_ASSIGN", workerBySync: (id) => people[id] || null,
     assignableWorkers: (e) => e.filter((p) => p.is_active !== false),
     localIso: off.localIso, bookedDays, firstOpenDay, OPEN_DAY_LOOK_AHEAD,
   };
   vm.createContext(ctx);
   vm.runInContext("var jobOpenDayFound = null;\n" + [fn("openAssignmentsFor"), fn("localDayInput"), fn("daysOffDay"),
-    fn("jobSidsOn"), fn("paintJobOpenDay"), fn("useJobOpenDay")].join("\n"), ctx);
+    fn("jobSidsOn"), fn("openDayBooked"), fn("openDayFor"), fn("openDayNames"), fn("paintJobOpenDay"), fn("useJobOpenDay")].join("\n"), ctx);
   ctx.paintJobOpenDay();
   return { els, ctx, fired };
 }
@@ -207,6 +207,7 @@ test("nothing with a date on screen, a closed job, no right to set the date, or 
     ["no SCHEDULE_AND_ASSIGN", { perm: false }],
     ["the date box locked", { locked: true }],
     ["no job", { job: null }],
+    ["the extra crew not read (a750)", { access: false }],
   ]) {
     const { els } = sheet(opts);
     assert.equal(els.j_open_day.style.display, "none", why);

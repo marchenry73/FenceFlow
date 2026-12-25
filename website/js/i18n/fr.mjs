@@ -595,6 +595,7 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     jobOpenDayFor:'Premier jour disponible pour %s : %s.', jobOpenDayAny:'Premier jour disponible : %s, avec %s libre.',
     jobOpenDaySpan:'Le chantier dure %s jours, jusqu’au %s.', jobOpenDayUse:'Utiliser cette date',
     jobOpenDayNone:'Aucun jour des %s prochains ne laisse %s libre pour tout le chantier.', jobOpenDayAnyone:'personne de l’équipe',
+    openDayShort:'Premier jour disponible : %s (%s)',
     jobAssignNeedsPerm:'Seule une personne autorisée à assigner et planifier le travail peut changer l’équipe ou la date.',
     jobPayStatusNeedsPerm:'Seule une personne autorisée à enregistrer les paiements reçus peut changer le statut du paiement.',
     jobLabelTip:'Pourboire ($), tout pour l’équipe', jobTipNote:'Suivi à part du prix et de ce qui est payé ; non compté comme revenu de l’entreprise.',

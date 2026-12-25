@@ -595,6 +595,7 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobOpenDayFor:'Primer día disponible para %s: %s.', jobOpenDayAny:'Primer día disponible: %s, con %s libre.',
     jobOpenDaySpan:'El trabajo dura %s días, hasta %s.', jobOpenDayUse:'Usar esta fecha',
     jobOpenDayNone:'Ningún día de los próximos %s deja a %s libre para todo el trabajo.', jobOpenDayAnyone:'nadie de la cuadrilla',
+    openDayShort:'Primer día disponible: %s (%s)',
     jobAssignNeedsPerm:'Solo quien puede asignar y programar trabajos puede cambiar la cuadrilla o la fecha.',
     jobPayStatusNeedsPerm:'Solo quien puede registrar el dinero recibido puede cambiar el estado del pago.',
     jobLabelTip:'Propina ($), toda para la cuadrilla', jobTipNote:'Se lleva aparte del precio y de lo pagado; no cuenta como ingreso de la empresa.',

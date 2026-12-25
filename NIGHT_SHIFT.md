@@ -3,7 +3,7 @@
 ## Ideas 2026-12-24 (written 25 Dec ~03:15; nothing un-waiting was left in priorities 1-3: the 21 Dec order's items 1-2 wait on r125/r126, the phone-gate order is a recorded decision, Glove mode needs the emulator)
 - [x] **First open day on the phone's job screen** (the owner, who books from his phone; S-M). DONE, see section 2 below.
 - [ ] The phone's week and month know crew days off (foremen booking on the phone; M; needs r129 live first, then a read on open or a Room table).
-- [ ] "First open day" on the office's approval alert and the calendar's "not scheduled" chips, one tap to the sheet with the day filled (office; S).
+- [x] "First open day" on the office's approval alert and the calendar's "not scheduled" chips (office; S). DONE 25 Dec (a750): the "Sold, no date yet" chips get a second line "First open day: Tue, Dec 29 (Ann)" (also in the title), and "Approved N days ago, never scheduled: X" ends "· First open day: …", for the job as stored (lead, extra crew, estimate; `storedOpenDay`); nothing for a cancel request, a finished or declined job, without SCHEDULE_AND_ASSIGN, or before the extra crew are read. Decided against filling the date on open: opening a job to look at it must not leave an unsaved date; the sheet's own "Use this date" is one more tap. Also fixed: the sheet's offer no longer shows before the extra crew are read (`crewAccessReady`; a person could look free while extra crew elsewhere). Days off arriving redraw the alerts (`renderDash`). en/es/fr. **Needs a website push; not seen in a browser.**
 - [ ] The office's order window can text the supplier as the phone now does (office; S).
 - [ ] A per-company storage cap for get-a-quote photos (owner's bill; S, needs SQL).
 
@@ -11,7 +11,7 @@
 
 **State at the start** (9e30c6f8, branch night-shift-2026-12-24, tree clean, 40 commits ahead of origin/main)
 - LIVE: unchanged since the day's inventory below (the handoff file's newest section is still 21 Dec 4:35pm; the history file is unchanged since 12 Dec, the ideas file since 20 Dec, so the day's comparison of requests against code stands and was not repeated). Nothing on this branch is live.
-- **Next free: test a750, SQL r130, phone database 65** (a749 used 25 Dec: photos on get-a-quote; a748 used 25 Dec ~02:30: the job sheet offers the first open day; a747 used 04:00: the job sheet warns of a day off; a746 + r129 used 02:30: crew days off).
+- **Next free: test a751, SQL r130, phone database 65** (a750 used 25 Dec: the first open day on the calendar's chips and the alert; a749 used 25 Dec: photos on get-a-quote; a748 used 25 Dec ~02:30: the job sheet offers the first open day; a747 used 04:00: the job sheet warns of a day off; a746 + r129 used 02:30: crew days off).
 
 **Measured at the start of this cycle**
 - Website, whole suite under the sandbox: 6005 tests, 5873 pass, 0 fail, 130 skipped, 2 todo (exit 0).

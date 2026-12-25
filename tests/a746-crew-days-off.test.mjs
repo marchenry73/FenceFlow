@@ -252,6 +252,7 @@ function panel({ perm = true, answer = () => ({ data: [], error: null }), people
     workerBySync: (id) => people.find((p) => p.sync_id === id) || null, dateLocale: () => "en-US",
     renderCrewAvailability: () => painted.push("free"), renderCal: () => painted.push("cal"),
     paintJobDaysOffNote: () => painted.push("job"), paintJobOpenDay: () => painted.push("open"),
+    renderDash: () => painted.push("dash"),
     ...off,
   };
   vm.createContext(ctx);
@@ -280,6 +281,8 @@ test("the panel shows only to someone who schedules, once r129 answered", async 
   assert.equal(off.dayNumber(args.p_to) - off.dayNumber(args.p_from), 400, "a month back to 369 days ahead: the most r129 answers");
   assert.match(SQL, /p_to - p_from between 0 and 400/);
   assert.equal(office.els.daysOffPanel.style.display, "");
+  assert.deepEqual(office.painted, ["free", "cal", "job", "open", "dash"],
+    "once read, the alerts are drawn again too: their first open day can move (a750)");
   assert.ok(office.get("crewDaysOffKeys").has("E2|2099-01-05"));
   assert.match(office.els.daysOffWho.innerHTML, /<option value="">\[daysOffPick\]<\/option><option value="E1">Ann<\/option><option value="E2">Bob<\/option>/);
   assert.match(office.els.daysOffList.innerHTML, /<b>Bob<\/b>/);
