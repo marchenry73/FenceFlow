@@ -7,7 +7,8 @@
  * nobody schedules a fence install from a calendar widget, they schedule a
  * site visit after a human calls back.
  *
- *   POST ?c=<leads_token>   {name, phone, email, address, notes, fenceType?, feet?, visitDay?, visitTime?}
+ *   POST ?c=<leads_token>   {name, phone, email, address, notes, fenceType?, feet?, visitDay?, visitTime?,
+ *                            photos?: up to 3 "data:image/jpeg;base64,..."}  -> {ok, company, photos: <stored>}
  *   GET  ?c=<leads_token>[&type=WOOD&feet=120]   -> {types, estimate}
  *   GET  ?c=<leads_token>&who=1   -> the same, with company: {name, logoUrl}
  *
@@ -114,6 +115,59 @@ function visitLine(day: unknown, time: unknown, now: number): string | null {
   }
   if (!d && !t) return null;
   return `Best time for a visit: ${d ?? "any day"}, ${t ? "in the " + t : "any time"}.`;
+}
+
+// ---------------------------------------------------------------------------
+// PHOTOS OF THE YARD (ideas file, "suggested before": customer photos on
+// get-a-quote). Up to MAX_PHOTOS, made small and re-drawn as JPEG on her phone
+// by lead.html (which also drops the photo's location), sent as data URLs.
+//
+// Into the job's own folder, job-files/<company>/<job>/photo/<photo>.jpg, with
+// a job_photos row (r51) as a "Before" photo, so the office's job sheet and
+// the phones show them as they show their own. A photo that is not a JPEG of
+// a sensible size is dropped without a word, and a photo that could not be
+// stored costs only itself: a lead is never refused over a picture.
+// ---------------------------------------------------------------------------
+const MAX_PHOTOS = 3;
+const MAX_PHOTO_BYTES = 1_500_000;
+const PHOTO_CAPTION = "Sent by the customer with the request";
+
+/** The photos she attached, as JPEG bytes; anything else is left out. */
+function photosFrom(v: unknown): Uint8Array[] {
+  if (!Array.isArray(v)) return [];
+  const out: Uint8Array[] = [];
+  for (const p of v.slice(0, MAX_PHOTOS)) {
+    const m = typeof p === "string" ? /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(p) : null;
+    if (!m || m[1].length > Math.ceil(MAX_PHOTO_BYTES / 3) * 4) continue;
+    let bin: string;
+    try { bin = atob(m[1]); } catch { continue; }
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    // A JPEG starts FF D8 FF; a page that is not ours may label anything "jpeg".
+    if (bytes.length < 128 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) continue;
+    out.push(bytes);
+  }
+  return out;
+}
+
+type StoredPhoto = { syncId: string; path: string };
+
+/** Uploads what it can, one by one; the ones that went are returned. */
+async function storePhotos(admin: ReturnType<typeof createClient>, companyId: string, jobSyncId: string,
+                           photos: Uint8Array[]): Promise<StoredPhoto[]> {
+  const stored: StoredPhoto[] = [];
+  for (const bytes of photos) {
+    const syncId = crypto.randomUUID();
+    const path = `${companyId}/${jobSyncId}/photo/${syncId}.jpg`;
+    try {
+      const { error } = await admin.storage.from("job-files")
+        .upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+      if (error) throw error;
+      stored.push({ syncId, path });
+    } catch (e) {
+      console.error("lead-intake: photo", companyId, String((e as Error)?.message ?? e));
+    }
+  }
+  return stored;
 }
 
 const feetFrom = (v: unknown): number | null => {
@@ -385,10 +439,18 @@ Deno.serve(async (req) => {
   } else if (feet) {
     picked.push(`About ${feet} ft.`);
   }
-  const said = [notes, ...picked, visitLine(body.visitDay, body.visitTime, Date.now())].filter(Boolean).join("\n");
+  // The job's id is chosen here, so her photos can go into its folder first
+  // and the notes say only what was really stored.
+  const jobSyncId = crypto.randomUUID();
+  const photos = await storePhotos(admin, co.id, jobSyncId, photosFrom(body.photos));
+  const photoLine = photos.length === 1 ? "1 photo of the yard came with the request (in the job's photos)."
+    : photos.length ? `${photos.length} photos of the yard came with the request (in the job's photos).` : null;
+  const said = [notes, ...picked, visitLine(body.visitDay, body.visitTime, Date.now()), photoLine]
+    .filter(Boolean).join("\n");
 
   const { error } = await admin.from("jobs").insert({
     company_id: co.id,
+    sync_id: jobSyncId,
     customer_name: name,
     phone, email, address,
     notes: said ? "From the website: " + said : "",
@@ -396,10 +458,25 @@ Deno.serve(async (req) => {
   });
   if (error) {
     giveBack();
+    // No job, so nobody would ever see them: best effort, the answer is the same.
+    if (photos.length) {
+      try { await admin.storage.from("job-files").remove(photos.map((p) => p.path)); } catch { /* see above */ }
+    }
     return json({ error: "Could not save the request just now.", code: "not_saved" }, 500);
   }
 
-  return json({ ok: true, company: co.name });
+  if (photos.length) {
+    // Without the rows the office still lists the files (it reads the folder);
+    // the phones need the rows.
+    const takenAt = new Date().toISOString();
+    const { error: rowsError } = await admin.from("job_photos").insert(photos.map((p) => ({
+      company_id: co.id, job_sync_id: jobSyncId, sync_id: p.syncId, kind: "BEFORE",
+      storage_path: p.path, caption: PHOTO_CAPTION, taken_at: takenAt,
+    })));
+    if (rowsError) console.error("lead-intake: photo rows", co.id, rowsError.message);
+  }
+
+  return json({ ok: true, company: co.name, photos: photos.length });
 
   } catch (e) {
     giveBack();

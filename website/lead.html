@@ -59,6 +59,9 @@
         font-size:16px;font-family:inherit;background:var(--surface);color:var(--text)}
   textarea{min-height:80px;resize:vertical}
   input,select{min-height:46px}
+  input[type=file]{padding:8px;font-size:15px;cursor:pointer}
+  input[type=file]::file-selector-button{min-height:30px;margin-right:10px;padding:6px 12px;border-radius:7px;
+        border:1px solid var(--line);background:var(--paper);color:var(--text);font:inherit;cursor:pointer}
   select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;
         font-size:16px;font-family:inherit;background:var(--surface);color:var(--text)}
   .range{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;
@@ -119,6 +122,12 @@
     <div class="hint" data-t="visitHint">They'll call you to confirm the time.</div>
     <label data-t="want">What are you looking for?</label>
     <textarea id="f_notes" placeholder="Around 120 ft of wood privacy fence, one gate…" data-t="wantPh"></textarea>
+    <!-- Up to 3, made small on her phone before they go (shrinkPhoto); they
+         land in the job's own photos (lead-intake's photosFrom). -->
+    <label for="f_photos" data-t="photos">Photos of the yard (optional)</label>
+    <input id="f_photos" type="file" accept="image/*" multiple>
+    <div class="hint" data-t="photosHint">Up to 3. They help the company see the job before the visit.</div>
+    <div class="hint" id="photosMsg" role="status" aria-live="polite"></div>
     <!-- For scripts only: off the screen, out of the tab order and hidden from
          screen readers. lead-intake refuses a request that filled it in. -->
     <div class="extra" aria-hidden="true"><label for="f_extra">Leave this empty</label>
@@ -152,6 +161,12 @@ const L = {
     visitDay: 'Best day for a visit', visitAnyDay: 'Any day', visitTime: 'Best time of day', visitAnyTime: 'Any time',
     visit_MORNING: 'Morning', visit_AFTERNOON: 'Afternoon', visit_EVENING: 'Evening',
     visitHint: 'They’ll call you to confirm the time.',
+    photos: 'Photos of the yard (optional)',
+    photosHint: 'Up to 3. They help the company see the job before the visit.',
+    photosReady: 'Photos ready to send: %s.',
+    photosTooMany: 'Only the first 3 are sent.',
+    photosUnread: 'Could not read %s of them; those are not sent.',
+    photosNotSaved: 'The photos could not be attached this time. You can show them at the visit.',
     submit: 'Request my quote',
     thanks: 'Got it — ',
     thanksTail: ' will call you back to set up your free quote. Thank you!',
@@ -183,6 +198,12 @@ const L = {
     visitDay: 'Mejor día para una visita', visitAnyDay: 'Cualquier día', visitTime: 'Mejor hora del día', visitAnyTime: 'Cualquier hora',
     visit_MORNING: 'Por la mañana', visit_AFTERNOON: 'Por la tarde', visit_EVENING: 'Al anochecer',
     visitHint: 'Le llamarán para confirmar la hora.',
+    photos: 'Fotos del terreno (opcional)',
+    photosHint: 'Hasta 3. Ayudan a la empresa a ver el trabajo antes de la visita.',
+    photosReady: 'Fotos listas para enviar: %s.',
+    photosTooMany: 'Solo se envían las 3 primeras.',
+    photosUnread: 'No se pudieron leer %s de ellas; esas no se envían.',
+    photosNotSaved: 'Esta vez no se pudieron adjuntar las fotos. Puede mostrarlas en la visita.',
     submit: 'Pedir mi presupuesto',
     thanks: 'Recibido — ',
     thanksTail: ' le llamará para concretar su presupuesto gratis. ¡Gracias!',
@@ -214,6 +235,12 @@ const L = {
     visitDay: 'Meilleur jour pour une visite', visitAnyDay: 'N’importe quel jour', visitTime: 'Meilleur moment de la journée', visitAnyTime: 'N’importe quand',
     visit_MORNING: 'Le matin', visit_AFTERNOON: 'L’après-midi', visit_EVENING: 'En fin de journée',
     visitHint: 'On vous appellera pour confirmer l’heure.',
+    photos: 'Photos du terrain (facultatif)',
+    photosHint: 'Jusqu’à 3. Elles aident l’entreprise à voir le chantier avant la visite.',
+    photosReady: 'Photos prêtes à envoyer : %s.',
+    photosTooMany: 'Seules les 3 premières sont envoyées.',
+    photosUnread: 'Impossible de lire %s d’entre elles ; celles-là ne sont pas envoyées.',
+    photosNotSaved: 'Les photos n’ont pas pu être jointes cette fois. Vous pourrez les montrer lors de la visite.',
     submit: 'Demander mon devis',
     thanks: 'Bien reçu — ',
     thanksTail: ' vous rappellera pour organiser votre devis gratuit. Merci !',
@@ -403,6 +430,56 @@ function fillVisit(now){
 }
 fillVisit(new Date());
 
+// PHOTOS OF THE YARD. Each is drawn again here, at most PHOTO_EDGE px on its
+// long side, as a JPEG: a 4 MB phone photo leaves as a few hundred KB (a slow
+// line in a yard still sends it), and the drawing leaves the photo's location
+// and other EXIF behind. lead-intake takes JPEG data URLs up to its own size
+// (PHOTO_MAX_CHARS stays under it). A photo that cannot be read is named and
+// left out; the request never waits on one.
+const MAX_PHOTOS=3, PHOTO_EDGE=1600, PHOTO_MAX_CHARS=1900000;
+let photoAsk=0, photoPrep=Promise.resolve([]);
+function loadImage(file){
+  return new Promise((ok,no)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{ URL.revokeObjectURL(url); ok(img); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); no(new Error('photo')); };
+    img.src=url;
+  });
+}
+async function shrinkPhoto(file){
+  const img=await loadImage(file);   // an <img> turns it the way the camera held it
+  const w=img.naturalWidth, h=img.naturalHeight;
+  if(!(w>0 && h>0)) throw new Error('photo');
+  const k=Math.min(1,PHOTO_EDGE/Math.max(w,h));
+  const c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  const g=c.getContext('2d');
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);   // a see-through PNG on white, not black
+  g.drawImage(img,0,0,c.width,c.height);
+  for(const q of [0.82,0.7,0.55]){
+    const d=c.toDataURL('image/jpeg',q);
+    if(d.startsWith('data:image/jpeg;base64,') && d.length<=PHOTO_MAX_CHARS) return d;
+  }
+  throw new Error('photo');
+}
+function photosChanged(){
+  const mine=++photoAsk;
+  const files=[].slice.call($('f_photos').files||[]);
+  const took=files.slice(0,MAX_PHOTOS);
+  $('photosMsg').textContent='';
+  photoPrep=Promise.all(took.map(f=>shrinkPhoto(f).catch(()=>null))).then(list=>{
+    const ready=list.filter(Boolean);
+    if(mine===photoAsk && took.length){
+      const missed=took.length-ready.length;
+      $('photosMsg').textContent=[tr('photosReady',ready.length),
+        files.length>MAX_PHOTOS ? tr('photosTooMany') : '',
+        missed ? tr('photosUnread',missed) : ''].filter(Boolean).join(' ');
+    }
+    return ready;
+  });
+}
+$('f_photos').addEventListener('change',photosChanged);
+
 $('f_type').addEventListener('change',rangeChanged);
 $('f_feet').addEventListener('input',rangeChanged);
 loadFenceTypes();
@@ -416,12 +493,13 @@ $('form').addEventListener('submit', async e=>{
   const err=$('err'); err.classList.remove('on');
   $('go').disabled=true;
   try{
+    const photos=await photoPrep;
     const r=await fetch(API+'/lead-intake?c='+encodeURIComponent(token),{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({name:$('f_name').value,phone:$('f_phone').value,
         email:$('f_email').value,address:$('f_addr').value,notes:$('f_notes').value,
         fenceType:$('f_type').value,feet:$('f_feet').value,
-        visitDay:$('f_vday').value,visitTime:$('f_vtime').value,extra:$('f_extra').value})});
+        visitDay:$('f_vday').value,visitTime:$('f_vtime').value,extra:$('f_extra').value,photos})});
     const j=await r.json().catch(()=>({}));
     // Filled in by her browser, not by her: the next press goes through.
     if(j.code==='again') $('f_extra').value='';
@@ -429,7 +507,9 @@ $('form').addEventListener('submit', async e=>{
     if(!r.ok) throw new Error(tr('no_'+j.code)||j.error||tr('sendError'));
     $('form').style.display='none';
     $('done').style.display='block';
-    $('done').textContent=tr('thanks')+(j.company||tr('team'))+tr('thanksTail');
+    // An older function answers no count: then nothing is said about them.
+    const lost=photos.length && typeof j.photos==='number' && j.photos<photos.length;
+    $('done').textContent=tr('thanks')+(j.company||tr('team'))+tr('thanksTail')+(lost?' '+tr('photosNotSaved'):'');
     if(j.company) $('coName').textContent=j.company;
   }catch(ex){ err.textContent=friendly(ex); err.classList.add('on'); $('go').disabled=false; }
 });
