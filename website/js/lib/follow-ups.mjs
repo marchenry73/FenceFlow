@@ -23,10 +23,14 @@ export const FOLLOW_UP_KINDS = [
   "drawing_changed",
   "balance_unpaid",
   "install_reminder",
+  "quote_expiring",
 ];
 
 /** Must equal INSTALL_REMINDER_MAX_DAYS in the server copy (and r128's clamp). */
 export const INSTALL_REMINDER_MAX_DAYS = 7;
+
+/** Must equal QUOTE_EXPIRING_MAX_DAYS in the server copy (and r131's clamp). */
+export const QUOTE_EXPIRING_MAX_DAYS = 7;
 
 /** Must equal REVIEW_MAX_AGE_DAYS in the server copy. See it for why. */
 export const REVIEW_MAX_AGE_DAYS = 30;
@@ -57,6 +61,8 @@ export const DEFAULT_SETTINGS = {
   balance_unpaid_days: 7,
   install_reminder_enabled: false,
   install_reminder_days: 2,
+  quote_expiring_enabled: false,
+  quote_expiring_days: 3,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -110,8 +116,10 @@ export function balanceWrittenLately(log, now) {
     told that the drawing changed; without it "drawing_changed" is never due.
     `owed`: Map of sync_id to what is left to pay on a finished job; without it
     "balance_unpaid" is never due. `reminded`: installReminderKeys() of the
-    reminders already sent; without it "install_reminder" is never due. */
-export function dueFollowUp(job, settings, now, untold = null, owed = null, reminded = null) {
+    reminders already sent; without it "install_reminder" is never due.
+    `lastDays`: Map of sync_id to an open quote's last day (YYYY-MM-DD); without
+    it "quote_expiring" is never due. */
+export function dueFollowUp(job, settings, now, untold = null, owed = null, reminded = null, lastDays = null) {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
   if (job.is_test_fixture) return null;
@@ -199,6 +207,17 @@ export function dueFollowUp(job, settings, now, untold = null, owed = null, remi
   // Once told, the days until a reminder count from the change.
   const viewedAt = changedAt && job.quote_viewed_at && new Date(changedAt) > new Date(job.quote_viewed_at)
     ? changedAt : job.quote_viewed_at;
+
+  // The price runs out soon: once per last day, ahead of the two nudges below,
+  // a day after it was last sent at the earliest. The reasons are in the server copy.
+  const lastDay = settings.quote_expiring_enabled && lastDays ? lastDays.get(job.sync_id) : undefined;
+  if (lastDay && job.quote_token && job.quote_sent_at && !job.quote_approved_at && !job.reapproval_required_at) {
+    const left = Math.floor(Date.parse(lastDay) / 86_400_000) - companyDay(now, settings.timezone);
+    const days = Math.min(QUOTE_EXPIRING_MAX_DAYS, Math.max(1, Number(settings.quote_expiring_days) || 3));
+    if (left >= 0 && left <= days && daysSince(waitingSince(job.quote_sent_at), now) >= 1) {
+      return { kind: "quote_expiring", stageKey: lastDay };
+    }
+  }
 
   if (
     settings.quote_viewed_not_approved_enabled &&
@@ -290,8 +309,9 @@ export function countSentToday(log, settings, now) {
     own job and does not count toward the cap. This is
     read-only: it never claims a follow_up_log row and never sends anything.
     `sentToday` is the count already read from follow_up_log for today, and
-    `log` its rows: a letter already sent for this stage is not sent again. */
-export function previewDueFollowUps(jobs, settings, now, sentToday, untold = null, owed = null, log = []) {
+    `log` its rows: a letter already sent for this stage is not sent again.
+    `lastDays` as dueFollowUp's. */
+export function previewDueFollowUps(jobs, settings, now, sentToday, untold = null, owed = null, log = [], lastDays = null) {
   const reminded = installReminderKeys(log);
   if (!settings.enabled) return [];
   const offset = approximateUtcOffsetHours(settings.timezone, now);
@@ -303,7 +323,7 @@ export function previewDueFollowUps(jobs, settings, now, sentToday, untold = nul
   const sent = new Set((log || []).map((r) => `${r.job_sync_id}|${r.kind}|${r.stage_key}`));
   const out = [];
   for (const job of jobs || []) {
-    const due = dueFollowUp(job, settings, now, untold, owed, reminded);
+    const due = dueFollowUp(job, settings, now, untold, owed, reminded, lastDays);
     const counts = due?.kind !== "drawing_changed";
     if (!due || (counts && remaining <= 0)) continue;
     if (sent.has(`${job.sync_id}|${due.kind}|${due.stageKey}`)) continue;

@@ -134,7 +134,7 @@ test("the office finds the same quotes run out, none when it cannot tell, and le
       untoldDrawingChanges: () => null, owedOnFinishedJobs: () => null, esc: String, tr: (k) => k, setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }), fuKindLabel: (k) => k, dateLocale: () => "en-US",
       dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps, countSentToday: office.countSentToday,
       installReminderKeys: office.installReminderKeys };
-    const out = await new Function(...Object.keys(scope), `let runOutQuotes = new Set(["left from before"]);
+    const out = await new Function(...Object.keys(scope), `let runOutQuotes = new Set(["left from before"]), quoteLastDays = new Map();
       ${fn("quoteExpiryOf")}\nasync ${fn("loadRunOutQuotes")}\n${fn("renderFollowUps")}
       return loadRunOutQuotes().then(() => { renderFollowUps(); return [...runOutQuotes]; });`)(...Object.values(scope));
     return { out, asked, listed: [...els.fuPreviewRows.innerHTML.matchAll(/<(\w+)><\/td>/g)].map((m) => m[1]) };

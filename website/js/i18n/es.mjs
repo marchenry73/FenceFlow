@@ -1862,6 +1862,8 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     fuDrawingChangedNotReady:'Guardado, salvo el correo sobre un plano cambiado. La base de datos necesita una actualización antes de poder activarlo.',
     fuKindInstallReminder:'Se acerca la fecha de instalación: recordarle al cliente el día y qué despejar antes (una vez por fecha)',
     fuInstallReminderNotReady:'Guardado, salvo el recordatorio de la fecha de instalación. La base de datos necesita una actualización antes de poder activarlo.',
+    fuKindQuoteExpiring:'El precio del presupuesto vence pronto: decirle al cliente hasta cuándo se mantiene (una vez por presupuesto, 30 días después del último envío)',
+    fuQuoteExpiringNotReady:'Guardado, salvo el aviso de que un presupuesto vence. La base de datos necesita una actualización antes de poder activarlo.',
     fuDelayHours:'después de (horas)', fuDelayDays:'después de (días)', fuDelayDaysBefore:'antes (días, 1-7)',
     fuQuietStart:'Inicio de horas silenciosas (local)', fuQuietEnd:'Fin de horas silenciosas (local)',
     fuTimezone:'Zona horaria', fuDailyCap:'Tope diario (todos los tipos combinados)', fuKindJobDoneReview:'Solicitud de reseña (al terminar el trabajo)', fuReviewUrl:'Enlace de reseñas (para la solicitud)', fuReviewUrlHint:'A dónde se envía al cliente. Sin esto no se puede enviar ninguna solicitud.', fuReviewNoLink:'Las solicitudes de reseña están activadas, pero falta el enlace: no se enviará nada hasta que lo pegues aquí.',

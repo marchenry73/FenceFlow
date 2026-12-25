@@ -1876,6 +1876,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     fuDrawingChangedNotReady:'Saved, except the letter about a changed drawing. The database needs an update before it can be switched on.',
     fuKindInstallReminder:'Install date coming up: remind the customer of the day and what to clear first (once per date)',
     fuInstallReminderNotReady:'Saved, except the install date reminder. The database needs an update before it can be switched on.',
+    fuKindQuoteExpiring:'Quote price runs out soon: tell the customer until when it holds (once per quote, 30 days after it was last sent)',
+    fuQuoteExpiringNotReady:'Saved, except the reminder that a quote runs out. The database needs an update before it can be switched on.',
     fuDelayHours:'after (hours)', fuDelayDays:'after (days)', fuDelayDaysBefore:'before (days, 1-7)',
     fuQuietStart:'Quiet hours start (local)', fuQuietEnd:'Quiet hours end (local)',
     fuTimezone:'Timezone', fuDailyCap:'Daily cap (all kinds combined)', fuKindJobDoneReview:'Review request (after the job is done)', fuReviewUrl:'Review link (for the review request)', fuReviewUrlHint:'Where the review request sends the customer. Without it, no review request can be sent.', fuReviewNoLink:'Review requests are on, but there is no link -- nothing will be sent until you paste one here.',

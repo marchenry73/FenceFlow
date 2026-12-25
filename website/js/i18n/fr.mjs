@@ -1862,6 +1862,8 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     fuDrawingChangedNotReady:'Enregistré, sauf le courriel sur un plan modifié. La base de données doit être mise à jour avant de pouvoir l\'activer.',
     fuKindInstallReminder:'Date de pose proche : rappeler au client le jour et ce qu\'il faut dégager avant (une fois par date)',
     fuInstallReminderNotReady:'Enregistré, sauf le rappel de la date de pose. La base de données doit être mise à jour avant de pouvoir l\'activer.',
+    fuKindQuoteExpiring:'Le prix du devis expire bientôt : dire au client jusqu\'à quand il tient (une fois par devis, 30 jours après le dernier envoi)',
+    fuQuoteExpiringNotReady:'Enregistré, sauf le rappel qu\'un devis expire. La base de données doit être mise à jour avant de pouvoir l\'activer.',
     fuDelayHours:'après (heures)', fuDelayDays:'après (jours)', fuDelayDaysBefore:'avant (jours, 1-7)',
     fuQuietStart:'Début des heures de silence (local)', fuQuietEnd:'Fin des heures de silence (local)',
     fuTimezone:'Fuseau horaire', fuDailyCap:'Plafond quotidien (tous types confondus)', fuKindJobDoneReview:'Avis client (après le chantier)', fuReviewUrl:'Lien pour les avis (pour la demande)', fuReviewUrlHint:'Où la demande envoie le client. Sans ce lien, aucune demande ne peut être envoyée.', fuReviewNoLink:'Les demandes sont activées, mais le lien manque : rien ne sera envoyé avant que vous le colliez ici.',

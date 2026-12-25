@@ -24,7 +24,8 @@ export type FollowUpKind =
   | "job_done_review"
   | "drawing_changed"
   | "balance_unpaid"
-  | "install_reminder";
+  | "install_reminder"
+  | "quote_expiring";
 
 export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "new_lead_not_contacted",
@@ -35,10 +36,15 @@ export const FOLLOW_UP_KINDS: FollowUpKind[] = [
   "drawing_changed",
   "balance_unpaid",
   "install_reminder",
+  "quote_expiring",
 ];
 
 /** "Your fence is N days away": N may be 1 to this (r128 clamps it the same). */
 export const INSTALL_REMINDER_MAX_DAYS = 7;
+
+/** "The price holds until …" goes 1 to this many days before the last day (r131
+ *  clamps it the same). */
+export const QUOTE_EXPIRING_MAX_DAYS = 7;
 
 /**
  * How long after completion a review request may still go out.
@@ -83,6 +89,10 @@ export interface FollowUpSettings {
   install_reminder_enabled?: boolean;
   /** Days BEFORE the install date, 1 to INSTALL_REMINDER_MAX_DAYS. */
   install_reminder_days?: number;
+  /** r131. Missing on an older database: then never on. */
+  quote_expiring_enabled?: boolean;
+  /** Days BEFORE the quote's last day, 1 to QUOTE_EXPIRING_MAX_DAYS. */
+  quote_expiring_days?: number;
   /** Where the review is left. Blank means no request can be sent. */
   review_url: string;
   quiet_hours_start: number; // 0-23, local
@@ -109,6 +119,8 @@ export const DEFAULT_SETTINGS: FollowUpSettings = {
   balance_unpaid_days: 7,
   install_reminder_enabled: false,
   install_reminder_days: 2,
+  quote_expiring_enabled: false,
+  quote_expiring_days: 3,
   review_url: "",
   quiet_hours_start: 21,
   quiet_hours_end: 8,
@@ -181,11 +193,15 @@ const daysSince = (iso: string, now: Date): number => hoursSince(iso, now) / 24;
  *
  * `reminded`: [installReminderKeys] of the reminders already sent. Without it
  * "install_reminder" is never due.
+ *
+ * `lastDays`: each open quote's last day (quoteExpiryOf's validUntil,
+ * YYYY-MM-DD), by sync_id; a quote that never runs out is not in it. Without it
+ * "quote_expiring" is never due.
  */
 export function dueFollowUp(
   job: FollowUpJob, settings: FollowUpSettings, now: Date,
   untold: ReadonlySet<string> | null = null, owed: ReadonlyMap<string, number> | null = null,
-  reminded: ReadonlySet<string> | null = null,
+  reminded: ReadonlySet<string> | null = null, lastDays: ReadonlyMap<string, string> | null = null,
 ): DueFollowUp | null {
   if (!settings.enabled) return null;
   if (job.deleted_at) return null;
@@ -314,6 +330,23 @@ export function dueFollowUp(
   // Once told, the days until a reminder count from the change.
   const viewedAt = changedAt && job.quote_viewed_at && new Date(changedAt) > new Date(job.quote_viewed_at)
     ? changedAt : job.quote_viewed_at;
+
+  /* THE PRICE RUNS OUT SOON: say until when, once per last day (Ideas
+     2026-12-25). Ahead of the two nudges below: in her last days this is the
+     one letter, and once it is sent (the claim then refuses it) nothing else
+     goes until the quote runs out or she answers. Only a quote that went out
+     with a link and has waited a day since it was last sent, so a short-lived
+     quote is not chased the hour it is sent. The stage is the last day, so a
+     quote sent again (a new last day) can be reminded again. The last day
+     itself counts: the page takes a yes all of it. */
+  const lastDay = settings.quote_expiring_enabled && lastDays ? lastDays.get(job.sync_id) : undefined;
+  if (lastDay && job.quote_token && job.quote_sent_at && !job.quote_approved_at && !job.reapproval_required_at) {
+    const left = Math.floor(Date.parse(lastDay) / 86_400_000) - companyDay(now, settings.timezone);
+    const days = Math.min(QUOTE_EXPIRING_MAX_DAYS, Math.max(1, Number(settings.quote_expiring_days) || 3));
+    if (left >= 0 && left <= days && daysSince(waitingSince(job.quote_sent_at), now) >= 1) {
+      return { kind: "quote_expiring", stageKey: lastDay };
+    }
+  }
 
   if (
     settings.quote_viewed_not_approved_enabled &&

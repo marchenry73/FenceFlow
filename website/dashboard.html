@@ -8465,6 +8465,10 @@ const FOLLOW_UP_KIND_DEFS = [
   { key: 'install_reminder', enabledField: 'install_reminder_enabled',
     delayField: 'install_reminder_days', delayUnit: 'days',
     labelKey: 'fuKindInstallReminder', delayLabelKey: 'fuDelayDaysBefore' },
+  // The days are how long BEFORE the quote's last day (r131).
+  { key: 'quote_expiring', enabledField: 'quote_expiring_enabled',
+    delayField: 'quote_expiring_days', delayUnit: 'days',
+    labelKey: 'fuKindQuoteExpiring', delayLabelKey: 'fuDelayDaysBefore' },
 ];
 
 /* What is left to pay on each finished job, by the rule the sender uses. A
@@ -8516,19 +8520,26 @@ async function loadFollowUpLog(){
    Any other failure leaves it empty too: the list is only a preview, and one
    name too many is the safe side. */
 let runOutQuotes = new Set();
+/* And the last day of each open quote that ends within the week, for "the
+   price runs out soon" (r131): read in the same go, so the quotes sent 22 to 30
+   days ago come too. Empty when that could not be read: nobody is counted. */
+let quoteLastDays = new Map();
 async function loadRunOutQuotes(){
   runOutQuotes = new Set();
+  quoteLastDays = new Map();
   try {
     const { data, error } = await pagedRows(() => db.from('jobs')
       .select('sync_id, quote_sent_at, quote_last_sent_at')
       .is('deleted_at', null).is('quote_approved_at', null)
       .or('accepted_total.is.null,accepted_total.lte.0')
-      .lt('quote_last_sent_at', new Date(Date.now() - 30 * 864e5).toISOString()));
+      .lt('quote_last_sent_at', new Date(Date.now() - 22 * 864e5).toISOString()));
     if (error) return;
     const sent = new Map(data.map(r => [r.sync_id, r]));
     for (const j of jobs) {
       const s = sent.get(j.sync_id);
-      if (s && quoteExpiryOf(j, s, Date.now()).expired) runOutQuotes.add(j.sync_id);
+      const e = s ? quoteExpiryOf(j, s, Date.now()) : null;
+      if (e?.expired) runOutQuotes.add(j.sync_id);
+      else if (e?.validUntil) quoteLastDays.set(j.sync_id, e.validUntil);
     }
   } catch (e) { console.warn('loadRunOutQuotes failed:', e); }
 }
@@ -8626,9 +8637,11 @@ function renderFollowUps(){
   // The install reminder too: once per date, and a job moved to another day is
   // reminded again (installReminderKeys, below, is what the sender reads).
   const alreadySent = new Set((followUpLog || []).map(r =>
-    r.job_sync_id + '|' + (['balance_unpaid', 'install_reminder'].includes(r.kind) ? r.stage_key : r.kind)));
+    r.job_sync_id + '|' + (['balance_unpaid', 'install_reminder', 'quote_expiring'].includes(r.kind) ? r.stage_key : r.kind)));
   // Only a database with r128 can hold a reminder; before it the rule never asks.
   const reminded = 'install_reminder_enabled' in s ? installReminderKeys(followUpLog || []) : null;
+  // The same for "the price runs out soon" and r131; its stage is the last day.
+  const lastDays = 'quote_expiring_enabled' in s ? quoteLastDays : null;
   // The sender passes over a customer whose request to cancel is waiting (r84),
   // and one whose quote has run out (r83).
   const askedToCancel = new Set(cancelAsks.map(c => c.job_sync_id));
@@ -8639,7 +8652,7 @@ function renderFollowUps(){
     let n = 0;
     for (const j of chasedJobs) {
       if (alreadySent.has(j.sync_id + '|' + def.key)) continue;
-      const due = dueFollowUp(j, only, nowForPreview, untold, owed, reminded);
+      const due = dueFollowUp(j, only, nowForPreview, untold, owed, reminded, lastDays);
       if (due && !alreadySent.has(j.sync_id + '|' + due.stageKey)) n++;
     }
     return n;
@@ -8649,7 +8662,7 @@ function renderFollowUps(){
   // r128 for the install reminder) has not reached. A switch that springs back
   // after Save is worse than none, so it is left out.
   rowsEl.innerHTML = FOLLOW_UP_KIND_DEFS.filter(def =>
-    !['drawing_changed', 'balance_unpaid', 'install_reminder'].includes(def.key) || def.enabledField in s).map(def => {
+    !['drawing_changed', 'balance_unpaid', 'install_reminder', 'quote_expiring'].includes(def.key) || def.enabledField in s).map(def => {
     const on = !!s[def.enabledField];
     const delay = s[def.delayField];
     const waiting = waitingFor(def);
@@ -8676,7 +8689,7 @@ function renderFollowUps(){
   // send-follow-ups skips, so the preview cannot show a job the real send
   // would refuse to touch.
   const sentToday = countSentToday(followUpLog, s, nowForPreview);
-  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold, owed, followUpLog);
+  const preview = previewDueFollowUps(chasedJobs, s, nowForPreview, sentToday, untold, owed, followUpLog, lastDays);
   const previewEl = $('fuPreviewRows'), previewEmpty = $('fuPreviewEmpty');
   if (previewEl) {
     previewEl.innerHTML = preview.map(p => {
@@ -8750,6 +8763,11 @@ async function saveFollowUpSettings(){
   // The same, on a database without r128.
   if (p.install_reminder_enabled && !followUpSettingsReadFailed && !('install_reminder_enabled' in followUpSettings)) {
     msg('fuMsg', tr('fuInstallReminderNotReady'), 'err');
+    return;
+  }
+  // The same, on a database without r131.
+  if (p.quote_expiring_enabled && !followUpSettingsReadFailed && !('quote_expiring_enabled' in followUpSettings)) {
+    msg('fuMsg', tr('fuQuoteExpiringNotReady'), 'err');
     return;
   }
   msg('fuMsg', tr('fuSavedMsg'), 'ok');

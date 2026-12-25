@@ -107,7 +107,7 @@ test("the office's list and counts leave out a customer who asked to cancel", ()
   const draw = (cancelAsks) => {
     const els = {};
     const $ = (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" });
-    const scope = { $, cancelAsks, runOutQuotes: new Set(), jobs: [job("asked")], followUpSettings: SETTINGS, followUpSettingsReadFailed: false, followUpLog: [],
+    const scope = { $, cancelAsks, runOutQuotes: new Set(), quoteLastDays: new Map(), jobs: [job("asked")], followUpSettings: SETTINGS, followUpSettingsReadFailed: false, followUpLog: [],
       FOLLOW_UP_DEFAULT_SETTINGS: SETTINGS, canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {},
       FOLLOW_UP_KIND_DEFS: [{ key: "approved_no_deposit", enabledField: "approved_no_deposit_enabled", delayField: "approved_no_deposit_days" }],
       untoldDrawingChanges: () => null, owedOnFinishedJobs: () => null, jobBySync: () => ({ customer_name: "Pat" }), fuKindLabel: (k) => k, dateLocale: () => "en-US",

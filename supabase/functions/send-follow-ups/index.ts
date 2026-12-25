@@ -265,6 +265,7 @@ const NUDGE: Record<Lang, {
       new_lead_not_contacted: "Following up on your fence quote request",
       quote_sent_no_view: "Your fence quote is ready",
       quote_viewed_not_approved: "Still thinking it over?",
+      quote_expiring: "The price on your fence quote ends soon",
       approved_no_deposit: "One more step to get your fence scheduled",
       job_done_review: "How did we do?",
     },
@@ -282,6 +283,10 @@ const NUDGE: Record<Lang, {
         `Hi ${name}, thanks for taking a look at the fence quote from ${company}. ` +
         `Let us know if you have any questions -- we're happy to walk through ` +
         `it with you. You can review and approve it any time below.`,
+      quote_expiring:
+        `Hi ${name}, a quick reminder: your fence quote from ${company} is still ` +
+        `open, and its price will not hold much longer. If you have any questions, ` +
+        `just reply. You can review and approve it below.`,
       approved_no_deposit: built
         ? `Hi ${name}, your fence from ${company} is finished, and our records ` +
           `show a payment is still open. You can see what is left and pay it ` +
@@ -306,6 +311,7 @@ const NUDGE: Record<Lang, {
       new_lead_not_contacted: "Sobre su solicitud de presupuesto de cerca",
       quote_sent_no_view: "Su presupuesto de cerca está listo",
       quote_viewed_not_approved: "¿Todavía lo está pensando?",
+      quote_expiring: "El precio de su presupuesto de cerca vence pronto",
       approved_no_deposit: "Un paso más para programar su cerca",
       job_done_review: "¿Qué tal lo hicimos?",
     },
@@ -322,6 +328,9 @@ const NUDGE: Record<Lang, {
         quote_viewed_not_approved:
           `${hi}gracias por revisar el presupuesto de cerca de ${company}. Si tiene alguna pregunta, díganos: ` +
           `con gusto lo repasamos con usted. Puede revisarlo y aprobarlo cuando quiera con el enlace de abajo.`,
+        quote_expiring:
+          `${hi}un recordatorio: su presupuesto de cerca de ${company} sigue abierto, y su precio no se mantendrá ` +
+          `mucho más tiempo. Si tiene alguna pregunta, responda a este correo. Puede revisarlo y aprobarlo con el enlace de abajo.`,
         approved_no_deposit: built
           ? `${hi}su cerca de ${company} está terminada y, según nuestros registros, queda un pago pendiente. ` +
             `Puede ver cuánto queda y pagarlo con el enlace de abajo. Si ya pagó, responda a este correo y díganoslo.`
@@ -343,6 +352,7 @@ const NUDGE: Record<Lang, {
       new_lead_not_contacted: "Suite à votre demande de devis de clôture",
       quote_sent_no_view: "Votre devis de clôture est prêt",
       quote_viewed_not_approved: "Vous y réfléchissez encore ?",
+      quote_expiring: "Le prix de votre devis de clôture expire bientôt",
       approved_no_deposit: "Plus qu’une étape pour planifier votre clôture",
       job_done_review: "Comment s’est passé votre projet ?",
     },
@@ -359,6 +369,9 @@ const NUDGE: Record<Lang, {
         quote_viewed_not_approved:
           `${hi}merci d’avoir consulté le devis de clôture de ${company}. Si vous avez des questions, dites-le-nous : ` +
           `nous serons ravis de le parcourir avec vous. Vous pouvez le consulter et le valider à tout moment avec le lien ci-dessous.`,
+        quote_expiring:
+          `${hi}petit rappel : votre devis de clôture de ${company} est toujours ouvert, et son prix ne tiendra plus ` +
+          `très longtemps. Si vous avez des questions, répondez simplement. Vous pouvez le consulter et le valider avec le lien ci-dessous.`,
         approved_no_deposit: built
           ? `${hi}votre clôture par ${company} est terminée et, d’après nos comptes, un paiement reste à faire. ` +
             `Vous pouvez voir ce qu’il reste et le régler avec le lien ci-dessous. Si vous avez déjà payé, répondez simplement pour nous le dire.`
@@ -506,7 +519,7 @@ function buildEmail(
   const built = kind === "approved_no_deposit" && job.status === "COMPLETED";
   const subject = built ? w.built : w.subject[kind] ?? (lang === "en" ? "Following up" : w.subject.quote_sent_no_view);
 
-  const asksForYes = kind === "quote_sent_no_view" || kind === "quote_viewed_not_approved";
+  const asksForYes = kind === "quote_sent_no_view" || kind === "quote_viewed_not_approved" || kind === "quote_expiring";
   const until = asksForYes ? calendarDateFor(validUntil, lang) : "";
   const body = (w.body(kind, name, company, built) ?? w.body("quote_sent_no_view", name, company, false)) +
     (until ? " " + w.until.replace("%s", until) : "");
@@ -875,6 +888,18 @@ Deno.serve(async (req) => {
         reminded = installReminderKeys(reminders);
       }
 
+      // Each open quote's last day, for "the price holds until" (r131). Before
+      // r83 nothing runs out, so nobody is in it.
+      let lastDays: Map<string, string> | null = null;
+      if (settings.quote_expiring_enabled) {
+        lastDays = new Map();
+        for (const j of jobs) {
+          const facts = j as unknown as Record<string, unknown>;
+          const e = quoteExpiryOf(facts, facts, now.getTime());
+          if (!e.expired && e.validUntil) lastDays.set(j.sync_id, e.validUntil);
+        }
+      }
+
       for (const j of jobs) {
         if (mailErrors.length) break;
         if (askedToCancel.has(j.sync_id)) continue;
@@ -883,7 +908,7 @@ Deno.serve(async (req) => {
         // review letter is lost.
         const facts = j as unknown as Record<string, unknown>;
         if (quoteExpiryOf(facts, facts, now.getTime()).expired) continue;
-        const due = dueFollowUp(j, settings, now, untold, owed, reminded);
+        const due = dueFollowUp(j, settings, now, untold, owed, reminded, lastDays);
         if (!due) continue;
         const isChange = due.kind === "drawing_changed";
         const isReminder = due.kind === "install_reminder";

@@ -266,7 +266,7 @@ const KIND_DEFS = new Function(page.slice(defsAt, page.indexOf("\n];", defsAt) +
 function panel({ settings = SETTINGS, jobs = [job("a"), job("draft", { status: "DRAFT", quote_approved_at: null })], log = [] } = {}) {
   const els = {};
   const scope = { jobs, orders: [], FOLLOW_UP_KIND_DEFS: KIND_DEFS, untoldDrawingChanges: () => null,
-    $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], runOutQuotes: new Set(), d: (x) => new Date(x),
+    $: (id) => (els[id] ??= { style: {}, options: { length: 1 }, innerHTML: "" }), cancelAsks: [], runOutQuotes: new Set(), quoteLastDays: new Map(), d: (x) => new Date(x),
     followUpSettings: settings, followUpSettingsReadFailed: false, followUpLog: log, FOLLOW_UP_DEFAULT_SETTINGS: office.DEFAULT_SETTINGS,
     canEdit: () => true, esc: String, tr: (k, ...a) => [k, ...a].join(":"), setT() {}, jobBySync: (id) => ({ customer_name: `<${id}>` }),
     fuKindLabel: (k) => k, dateLocale: () => "en-US", dueFollowUp: office.dueFollowUp, previewDueFollowUps: office.previewDueFollowUps,
@@ -310,8 +310,8 @@ test("the office offers the switch only once the database has it, in every langu
   const defs = page.slice(page.indexOf("const FOLLOW_UP_KIND_DEFS = ["), page.indexOf("];", page.indexOf("const FOLLOW_UP_KIND_DEFS = [")));
   assert.match(defs, /key: 'install_reminder', enabledField: 'install_reminder_enabled',\s*delayField: 'install_reminder_days'/);
   assert.match(defs, /labelKey: 'fuKindInstallReminder', delayLabelKey: 'fuDelayDaysBefore'/);
-  assert.match(page, /\['drawing_changed', 'balance_unpaid', 'install_reminder'\]\.includes\(def\.key\) \|\| def\.enabledField in s/);
-  assert.match(page, /dueFollowUp\(j, only, nowForPreview, untold, owed, reminded\)/);
+  assert.match(page, /\['drawing_changed', 'balance_unpaid', 'install_reminder', 'quote_expiring'\]\.includes\(def\.key\) \|\| def\.enabledField in s/);
+  assert.match(page, /dueFollowUp\(j, only, nowForPreview, untold, owed, reminded, lastDays\)/);
   assert.match(page, /tr\('fuInstallReminderNotReady'\)/);
   assert.match(page, /balanceWrittenLately, installReminderKeys,\n\} from '\.\/js\/lib\/follow-ups\.mjs'/);
   for (const lang of ["en", "es", "fr"]) {
