@@ -251,6 +251,7 @@ function panel({ perm = true, answer = () => ({ data: [], error: null }), people
     employees: people, crewRoster: [], assignableWorkers: (e) => e.filter((p) => p.is_active !== false),
     workerBySync: (id) => people.find((p) => p.sync_id === id) || null, dateLocale: () => "en-US",
     renderCrewAvailability: () => painted.push("free"), renderCal: () => painted.push("cal"),
+    paintJobDaysOffNote: () => painted.push("job"),
     ...off,
   };
   vm.createContext(ctx);
@@ -264,7 +265,7 @@ test("the panel shows only to someone who schedules, once r129 answered", async 
   await notRun.ctx.loadCrewDaysOff();
   assert.equal(notRun.els.daysOffPanel.style.display, "none", "r129 not run: no panel");
   assert.equal(notRun.get("crewDaysOffReady"), false);
-  assert.deepEqual(notRun.painted, ["free", "cal"], "the week is drawn again (as before)");
+  assert.deepEqual(notRun.painted, ["free", "cal", "job"], "the week and an open job sheet are drawn again (a747)");
 
   const crew = panel({ perm: false });
   await crew.ctx.loadCrewDaysOff();

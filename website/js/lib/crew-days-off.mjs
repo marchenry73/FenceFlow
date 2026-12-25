@@ -119,6 +119,41 @@ export function offRuns(rows, nameOf, fromIso) {
       || x.employee_sync_id.localeCompare(y.employee_sync_id));
 }
 
+/**
+ * The calendar days a job takes: its first day, then one more per 8 hours of
+ * its estimate, Sundays skipped after the first day, at most `most`. The
+ * calendar's own rule (dashboard.html jobSiteDays, renderCal), on plain days.
+ * @returns ['YYYY-MM-DD', ...], [] when the job has no day.
+ */
+export function siteDays(startIso, hours, most = 15) {
+  const a = dayNumber(startIso);
+  if (a === null) return [];
+  const want = Math.min(most, Math.max(1, Math.ceil((Number(hours) || 0) / 8)));
+  const out = [];
+  // 1970-01-01 was a Thursday, so (n + 4) % 7 === 0 is a Sunday.
+  for (let n = a; out.length < want; n++) if (!out.length || (n + 4) % 7 !== 0) out.push(dayIso(n));
+  return out;
+}
+
+/**
+ * Who on a job is off on one of its days.
+ * @param people the job's people ({ sync_id, name }), lead first.
+ * @param days   the job's days (siteDays).
+ * @returns [{ sync_id, name, days: ['YYYY-MM-DD', ...] }] in the people's
+ *   order, each person once; [] when nobody is.
+ */
+export function offOnJob(keys, people, days) {
+  const seen = new Set(), out = [];
+  (people || []).forEach((p) => {
+    const id = p && p.sync_id ? String(p.sync_id) : '';
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    const hit = (days || []).filter((iso) => isOff(keys, id, iso));
+    if (hit.length) out.push({ sync_id: id, name: String(p.name || ''), days: hit });
+  });
+  return out;
+}
+
 /** r129 not run on this database yet: PostgREST's "no such function", or
     Postgres's own. Anything else is a real failure and is said. */
 export function daysOffNotThere(error) {

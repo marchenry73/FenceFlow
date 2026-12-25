@@ -601,6 +601,8 @@ jobViewAll:'All', jobViewToday:'Today', jobViewWeek:'This week', jobViewUnschedu
     jobAccessGrantedHint:'Let in by an access request: they can see this job, but are not crew on it.',
     jobAccessWaiting:'Asking to see this job',
     jobCrewNoLogin:'No app login linked — they will not see this job on their phone. Link one in Crew.',
+    jobDaysOffBooked:'Booked on a day off: %s. Pick someone else or another day, or remove the day off in Crew.',
+    jobDaysOffWho:'%s (%s)',
     jobAssignNeedsPerm:'Only someone who can assign and schedule work can change the crew or the date.',
     jobPayStatusNeedsPerm:'Only someone who can record money received can change the payment status.',
     jobLabelTip:'Tip ($), all of it to the crew', jobTipNote:'Kept apart from the price and from what is paid; not counted as company revenue.',

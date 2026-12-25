@@ -5271,6 +5271,9 @@
         <div><label data-t="jobLabelAssignedCrew" for="j_assigned_employee_id">Assigned crew</label><select id="j_assigned_employee_id"></select>
           <p class="sub" id="j_lead_login_note" style="display:none;margin:4px 0 0;color:var(--warn-fg)"></p></div>
       </div>
+      <!-- Somebody on this job is off on one of its days (r129). Filled by
+           paintJobDaysOffNote(); empty until r129 answers. -->
+      <p class="sub" id="j_days_off_note" role="status" style="display:none;margin:8px 0 0;color:var(--warn-fg)"></p>
       <!-- Everyone else on the job, access let in by request, and requests
            still waiting (supabase_crew_job_scope.sql). Filled by
            renderJobCrewAccess(); stays empty for anyone who does not assign
@@ -6379,7 +6382,7 @@ import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
 import { mayEditTip, tipBoxValue, tipPatchOf, tipsOfPeriod, tipsLineHtml } from './js/lib/job-tip.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 import { offBookedCount } from './js/lib/cal-crew.mjs';
-import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso } from './js/lib/crew-days-off.mjs';
+import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso, siteDays, offOnJob } from './js/lib/crew-days-off.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -16262,7 +16265,7 @@ async function loadCrewDaysOff(){
       crewDaysOffStale = crewDaysOffReady;
     }
   }
-  renderDaysOff(); renderCrewAvailability(); renderCal();
+  renderDaysOff(); renderCrewAvailability(); renderCal(); paintJobDaysOffNote();
 }
 
 /** 'YYYY-MM-DD' in the reader's language: "Tue, Dec 22". */
@@ -27580,6 +27583,7 @@ function renderJobCrewAccess(){
   const leadNoLogin = !!leadSid && employeeLoginState(workerBySync(leadSid)) === 'none';
   note.textContent = leadNoLogin ? tr('jobCrewNoLogin') : '';
   note.style.display = leadNoLogin ? '' : 'none';
+  paintJobDaysOffNote();
 
   const j = openJob;
   if (!j || !crewAccessReady || !hasPerm('SCHEDULE_AND_ASSIGN')) {
@@ -27621,6 +27625,28 @@ function renderJobCrewAccess(){
   box.style.display = '';
   box.onclick = ev => onCrewAccessClick(ev, 'jcaMsg');
   box.onchange = ev => { if (ev.target && ev.target.id === 'jcaAdd') onCrewAccessAdd(ev.target, 'jcaMsg'); };
+}
+
+/* The job sheet warns when somebody on the job is off on one of its days
+   (r129), as the date, hours, lead and status stand on screen now, saved or
+   not: the schedule and "Who's free" warned, but the booking is made here.
+   Nothing until r129 answered, and nothing on a declined or cancelled job
+   (it takes nobody's day, renderCal). Extra crew are their stored rows. */
+function paintJobDaysOffNote(){
+  const note = $('j_days_off_note');
+  if (!note) return;
+  const j = openJob;
+  const status = $('j_status') ? $('j_status').value : (j && j.status);
+  let hits = [];
+  if (j && crewDaysOffReady && hasPerm('SCHEDULE_AND_ASSIGN') && !j.cancelled_at && status !== 'DECLINED') {
+    const lead = $('j_assigned_employee_id') ? $('j_assigned_employee_id').value : j.assigned_employee_sync_id;
+    const people = jobCrewList({ ...j, assigned_employee_sync_id: lead }, jobAssignments, workerBySync);
+    const hours = $('j_estimated_duration_hours') ? $('j_estimated_duration_hours').value : j.estimated_duration_hours;
+    hits = offOnJob(crewDaysOffKeys, people, siteDays($('j_scheduled_date').value, hours));
+  }
+  note.textContent = hits.length ? '⚠ ' + tr('jobDaysOffBooked', hits.map(h =>
+    tr('jobDaysOffWho', h.name || tr('jobCrewUnnamed'), h.days.map(daysOffDay).join('; '))).join(', ')) : '';
+  note.style.display = hits.length ? '' : 'none';
 }
 
 function renderAccessRequests(){
@@ -40066,6 +40092,11 @@ $('q_reapproval_resend').addEventListener('click', async ()=>{
 for (const id of ['j_phone', 'j_address']) $(id).addEventListener('input', showContactLinks);
 $('j_second_phone').addEventListener('input', showSecondPhoneLink);
 $('j_status').addEventListener('change', showLostReason);
+// The days-off warning follows the date, the hours and the status before Save
+// (the lead's picker repaints it through renderJobCrewAccess).
+$('j_status').addEventListener('change', paintJobDaysOffNote);
+$('j_scheduled_date').addEventListener('input', paintJobDaysOffNote);
+$('j_estimated_duration_hours').addEventListener('input', paintJobDaysOffNote);
 $('j_addr_verify').addEventListener('click', async ()=>{
   const el=$('j_addr_result');
   const addr=$('j_address').value.trim();

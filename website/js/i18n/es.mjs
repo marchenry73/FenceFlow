@@ -590,6 +590,8 @@ jobViewAll:'Todos', jobViewToday:'Hoy', jobViewWeek:'Esta semana', jobViewUnsche
     jobAccessGrantedHint:'Admitido por una solicitud de acceso: puede ver este trabajo, pero no forma parte de su cuadrilla.',
     jobAccessWaiting:'Piden ver este trabajo',
     jobCrewNoLogin:'Sin acceso a la app vinculado — no verá este trabajo en su teléfono. Vincule uno en Cuadrilla.',
+    jobDaysOffBooked:'Asignado en un día libre: %s. Elija a otra persona u otro día, o quite el día libre en Cuadrilla.',
+    jobDaysOffWho:'%s (%s)',
     jobAssignNeedsPerm:'Solo quien puede asignar y programar trabajos puede cambiar la cuadrilla o la fecha.',
     jobPayStatusNeedsPerm:'Solo quien puede registrar el dinero recibido puede cambiar el estado del pago.',
     jobLabelTip:'Propina ($), toda para la cuadrilla', jobTipNote:'Se lleva aparte del precio y de lo pagado; no cuenta como ingreso de la empresa.',

@@ -590,6 +590,8 @@ jobViewAll:'Tous', jobViewToday:'Aujourd’hui', jobViewWeek:'Cette semaine', jo
     jobAccessGrantedHint:'Admis par une demande d’accès : la personne voit ce travail, mais ne fait pas partie de son équipe.',
     jobAccessWaiting:'Demandent à voir ce travail',
     jobCrewNoLogin:'Aucun accès à l’appli lié — ce travail n’apparaîtra pas sur son téléphone. Liez-en un dans Équipe.',
+    jobDaysOffBooked:'Prévu un jour de congé : %s. Choisissez quelqu’un d’autre ou un autre jour, ou retirez le congé dans Équipe.',
+    jobDaysOffWho:'%s (%s)',
     jobAssignNeedsPerm:'Seule une personne autorisée à assigner et planifier le travail peut changer l’équipe ou la date.',
     jobPayStatusNeedsPerm:'Seule une personne autorisée à enregistrer les paiements reçus peut changer le statut du paiement.',
     jobLabelTip:'Pourboire ($), tout pour l’équipe', jobTipNote:'Suivi à part du prix et de ce qui est payé ; non compté comme revenu de l’entreprise.',
