@@ -7,6 +7,18 @@
  * same rule is SupplierOrder.kt.
  */
 import { ADDRESS_MAX, NAME_MAX, PHONE_MAX, oneLine, typedByStranger } from './quote-email.mjs';
+import { firstPhone } from './customer-page.mjs';
+
+/**
+ * The number an order can be texted to, or '' when the supplier's phone box
+ * holds none a phone would dial ("ask for Dana", an extension alone). The
+ * phone's canTextOrderTo (SupplierOrder.kt) is the same rule: no button is
+ * better than a draft to nobody.
+ */
+export const orderTextTo = (phone) => firstPhone(phone);
+
+/** A draft in the texting app; "?&body=" is read by both Android and iPhone. */
+export const orderTextHref = (tel, text) => (tel ? `sms:${tel}?&body=${encodeURIComponent(String(text || ''))}` : '');
 
 /** 22, not 22.0; 2.5 kept; 0.1 + 0.2 is 0.3. */
 export const qtyWord = (n) => String(Number((Number(n) || 0).toFixed(2)));

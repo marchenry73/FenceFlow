@@ -6056,7 +6056,9 @@
       <div id="soLines"></div>
     </div>
   </div>
-  <div class="sheet-foot">
+  <div class="sheet-foot" style="flex-wrap:wrap">
+    <!-- Shown only for a supplier whose phone box holds a number a phone would dial. -->
+    <button class="btn btn-grey" id="soText" type="button" style="display:none" data-t="soTextBtn">Send as a text</button>
     <button class="btn" id="soWrite" type="button" data-t="soWriteBtn">Write the email</button>
   </div>
 </div></div>
@@ -6368,7 +6370,7 @@ import {
   buildJobEmail, jobEmailRefusal, JOB_EMAIL_REFUSAL_REASON,
 } from './js/lib/job-emails.mjs';
 import { buildPhotosEmail } from './js/lib/photos-email.mjs';
-import { orderJobs, orderLines, soldBy, qtyWord, buildSupplierOrderEmail } from './js/lib/supplier-order.mjs';
+import { orderJobs, orderLines, soldBy, qtyWord, buildSupplierOrderEmail, orderTextTo, orderTextHref } from './js/lib/supplier-order.mjs';
 import { jobsOfCustomer, nextJobFor, firstPhone } from './js/lib/customer-page.mjs';
 import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
@@ -14024,6 +14026,8 @@ function paintSupplierOrder(){
     return row(`data-so-line="${esc(l.key)}"`, l.on, `${l.name}: ${qtyWord(l.qty)} ${l.unit}`.trim(), others.join(', '));
   }).join('') : `<div class="empty">${esc(tr('soPickJob'))}</div>`;
   $('soWrite').disabled = !lines.some(l => l.on);
+  $('soText').style.display = supplier && orderTextTo(supplier.phone) ? '' : 'none';
+  $('soText').disabled = $('soWrite').disabled;
 }
 
 function tickSupplierOrder(e){
@@ -14040,6 +14044,19 @@ function tickSupplierOrder(e){
   if (box) box.focus();
 }
 
+/* The letter for what is ticked now, or null when the window was closed
+   while the company's two rows loaded or there is no business name (said). */
+async function supplierOrderLetter(o, chosen, on){
+  const facts = await quoteSendCompanyFacts();
+  if (matOrder !== o) return null;
+  if (!facts.companyName) { msg('soMsg', tr('jobPhotosNoCompany'), 'err'); return null; }
+  const words = when => when ? when.toLocaleDateString(dateLocale()) : '';
+  const soonest = chosen.map(x => soWhen(x.job)).filter(Boolean).sort((a, b) => a - b)[0];
+  return buildSupplierOrderEmail({ companyName: facts.companyName, companyPhone: facts.companyPhone,
+    template: facts.orderTemplate, lines: on, neededBy: words(soonest),
+    jobs: chosen.map(({ job }) => ({ customerName: job.customer_name, address: job.address, date: words(soWhen(job)) })) }, LANG);
+}
+
 async function writeSupplierOrder(){
   const o = matOrder, btn = $('soWrite');
   if (!canUseMail || !o || btn.disabled) return;
@@ -14048,14 +14065,8 @@ async function writeSupplierOrder(){
   if (!on.length) return;
   btn.disabled = true;
   try {
-    const facts = await quoteSendCompanyFacts();
-    if (matOrder !== o) return;   // closed while the two rows loaded
-    if (!facts.companyName) return msg('soMsg', tr('jobPhotosNoCompany'), 'err');
-    const words = when => when ? when.toLocaleDateString(dateLocale()) : '';
-    const soonest = chosen.map(x => soWhen(x.job)).filter(Boolean).sort((a, b) => a - b)[0];
-    const email = buildSupplierOrderEmail({ companyName: facts.companyName, companyPhone: facts.companyPhone,
-      template: facts.orderTemplate, lines: on, neededBy: words(soonest),
-      jobs: chosen.map(({ job }) => ({ customerName: job.customer_name, address: job.address, date: words(soWhen(job)) })) }, LANG);
+    const email = await supplierOrderLetter(o, chosen, on);
+    if (!email) return;
     closeSupplierOrder();
     await openCompose({ to: (supplier && supplier.email) || '', subject: email.subject, body: email.text,
       jobSyncId: chosen.length === 1 ? chosen[0].job.sync_id : null, notice: canEdit() ? tr('soNotice') : '',
@@ -14063,6 +14074,31 @@ async function writeSupplierOrder(){
         left: lines.length - on.length } });
   } catch (e) {
     msg(matOrder === o ? 'soMsg' : 'materialsMsg', tr('errNetwork'), 'err');
+  } finally { btn.disabled = false; }
+}
+
+/* The same letter as a draft in the texting app, to the supplier's saved
+   number: many yards take orders on the counter's mobile (the phone's "Text
+   Order"). Somebody reads it there and sends it. Nothing tells this page that
+   it went, so the jobs are not offered as ordered (offerMarkOrdered is for a
+   known send) and the window stays open. The letter is copied too: an office
+   computer often has no texting app, and then it is pasted on a phone. */
+async function textSupplierOrder(){
+  const o = matOrder, btn = $('soText');
+  if (!canUseMail || !o || btn.disabled) return;
+  const { chosen, lines, supplier } = supplierOrderNow();
+  const on = lines.filter(l => l.on), tel = supplier ? orderTextTo(supplier.phone) : '';
+  if (!on.length || !tel) return;
+  btn.disabled = true;
+  try {
+    const letter = await supplierOrderLetter(o, chosen, on);
+    if (!letter) return;
+    let copied = false;
+    try { await navigator.clipboard.writeText(letter.text); copied = true; } catch (_) { /* said below */ }
+    window.open(orderTextHref(tel, letter.text));
+    msg('soMsg', tr(copied ? 'soTextCopied' : 'soTextOpened', supplier.name) + (canEdit() ? ' ' + tr('soTextMark') : ''), 'ok');
+  } catch (e) {
+    msg('soMsg', tr('errNetwork'), 'err');
   } finally { btn.disabled = false; }
 }
 
@@ -32000,6 +32036,7 @@ $('so_supplier').addEventListener('change', () => { if (matOrder) { matOrder.tic
 $('soJobs').addEventListener('change', tickSupplierOrder);
 $('soLines').addEventListener('change', tickSupplierOrder);
 $('soWrite').addEventListener('click', writeSupplierOrder);
+$('soText').addEventListener('click', textSupplierOrder);
 
 $('jcAdd').addEventListener('click', addJobCost);
 $('punchAdd').addEventListener('click', addPunchItem);
