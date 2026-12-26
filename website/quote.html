@@ -257,6 +257,17 @@
   #progressSteps .ps-name,#progressSteps .ps-when{overflow-wrap:anywhere}
   #progressSteps .ps-when{font-weight:400;color:var(--muted);margin-top:2px}
   #progressSteps .ps-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  /* The booked day into her calendar: two 44px buttons that sit side by side
+     and wrap one under the other at 360px. Tokens only, so dark mode follows. */
+  #calendarAdd{margin-top:14px;padding-top:12px;border-top:1px solid var(--ok-line)}
+  #calendarAdd .cal-row{display:flex;flex-wrap:wrap;gap:8px}
+  #calendarAdd .cal-btn{flex:1 1 180px;min-height:44px;box-sizing:border-box;display:flex;align-items:center;
+             justify-content:center;text-align:center;padding:10px 14px;border-radius:10px;cursor:pointer;
+             font-weight:600;font-size:15px;line-height:1.25;font-family:inherit;text-decoration:none;
+             background:var(--paper);color:var(--ok-dk);border:1px solid var(--ok-dk)}
+  #calendarAdd .cal-btn:hover{background:var(--ok-line)}
+  #calendarAdd .cal-btn:focus-visible{outline:3px solid var(--ok-dk);outline-offset:2px}
+  #calendarAdd .cal-hint{margin:8px 0 0;font-size:13px;color:var(--muted)}
 
   /* ------- Good / Better / Best (renderOptions) -------
      Cards that wrap two to a row at 360px; each other option is a link at
@@ -555,6 +566,12 @@ const L = {
     stepBuilding: 'Building',
     stepDone: 'Done',
     stepIsDone: 'done',
+    calAdd: 'Add the day to my calendar',
+    calGoogle: 'Google Calendar',
+    calHint: 'The day only: %s will confirm the time with you.',
+    calTitle: 'Fence installation: %s',
+    calNote: 'Your fence is booked for this day with %s. They will confirm the time with you.',
+    calCall: 'Phone: %s',
     trustSince: 'In business since %s',
     trustInsured: 'Licensed & insured',
     trustWarrantyOne: '1-year workmanship warranty',
@@ -765,6 +782,12 @@ const L = {
     stepBuilding: 'En obra',
     stepDone: 'Terminado',
     stepIsDone: 'hecho',
+    calAdd: 'Añadir el día a mi calendario',
+    calGoogle: 'Calendario de Google',
+    calHint: 'Solo el día: %s le confirmará la hora.',
+    calTitle: 'Instalación de la cerca: %s',
+    calNote: 'Su cerca está programada para este día con %s. Le confirmarán la hora.',
+    calCall: 'Teléfono: %s',
     trustSince: 'En el negocio desde %s',
     trustInsured: 'Con licencia y seguro',
     trustWarrantyOne: 'Garantía de mano de obra de 1 año',
@@ -958,6 +981,12 @@ const L = {
     stepBuilding: 'En chantier',
     stepDone: 'Terminé',
     stepIsDone: 'fait',
+    calAdd: 'Ajouter le jour à mon agenda',
+    calGoogle: 'Google Agenda',
+    calHint: 'Le jour seulement : %s vous confirmera l’heure.',
+    calTitle: 'Pose de la clôture : %s',
+    calNote: 'Votre clôture est prévue ce jour-là avec %s. L’heure vous sera confirmée.',
+    calCall: 'Téléphone : %s',
     trustSince: 'En activité depuis %s',
     trustInsured: 'Agréé et assuré',
     trustWarrantyOne: 'Garantie main-d’œuvre de 1 an',
@@ -1191,6 +1220,14 @@ function setLang(code) {
            background:#fff;border:1px solid var(--ok-line);border-radius:8px;padding:6px">
       <div id="nextSteps"></div>
       <ol id="progressSteps" style="display:none"></ol>
+      <!-- The booked day into her own calendar (renderCalendarAdd). -->
+      <div id="calendarAdd" style="display:none">
+        <div class="cal-row">
+          <button type="button" class="cal-btn" id="calIcsBtn" data-t="calAdd">Add the day to my calendar</button>
+          <a class="cal-btn" id="calGoogleLink" target="_blank" rel="noopener noreferrer" data-t="calGoogle">Google Calendar</a>
+        </div>
+        <p class="cal-hint" id="calHint"></p>
+      </div>
     </div>
 
     <div class="panel">
@@ -1457,6 +1494,7 @@ async function load(){
   renderDecline();
   renderChangeOrders();
   renderProgress();
+  renderCalendarAdd();
   renderTrust();
   renderAgreement();
   renderOptions();
@@ -1672,6 +1710,112 @@ function renderProgress(){
       +(s.state==='done'?'<span class="ps-sr"> ('+esc(tr('stepIsDone'))+')</span>':'')
       +'</li>';
   }).join('');
+}
+
+/* THE BOOKED DAY INTO HER CALENDAR (Ideas 2026-12-26). Once the strip above
+   shows a date and the work is not finished, two buttons: a .ics file (every
+   phone's calendar opens one; an iPhone adds it straight away) and Google
+   Calendar's own "add an event" page (most Android phones). An ALL-DAY event
+   on the day the strip shows (her browser's day, as toLocaleDateString reads
+   it): the stored time is the office's 08:00 default, not a promise, so no
+   hour is offered and the hint says the company confirms it. A day already
+   gone offers nothing. The quote link is NOT put in the event: a calendar is
+   often shared, and the link can approve and pay. Nothing leaves the page
+   until she presses the Google link herself (title, address, note). */
+function calendarDay(q, now){
+  if(!q || q.workFinished) return null;
+  const s=progressSteps(q, now).find(x=>x.key==='stepScheduled');
+  if(!s || !s.date) return null;
+  const d=new Date(s.date), t=new Date(now);
+  const day=new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if(day < new Date(t.getFullYear(), t.getMonth(), t.getDate())) return null;
+  return day;
+}
+
+function calYmd(d){
+  return String(d.getFullYear())+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+}
+
+/* What the event says, in her language. The end is the next day (an all-day
+   event's end is exclusive in both .ics and Google's link). */
+function calendarEvent(q, day){
+  const who=(q.company && q.company.name)||tr('yourContractor');
+  const phone=String((q.company && q.company.phone)||'').trim();
+  const next=new Date(day.getFullYear(), day.getMonth(), day.getDate()+1);
+  return {
+    start:calYmd(day), end:calYmd(next),
+    title:tr('calTitle', who),
+    where:String(q.address||'').trim(),
+    note:tr('calNote', who)+(phone?'\n'+tr('calCall', phone):''),
+  };
+}
+
+// RFC 5545 text: backslash, ; and , escaped, a line break as \n.
+function icsEscape(s){
+  return String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r\n|\r|\n/g,'\\n');
+}
+
+// At most 75 octets a line, a fold never splitting a character.
+function icsFold(line){
+  const out=[]; let cur='', bytes=0;
+  for(const ch of line){
+    const cp=ch.codePointAt(0), n=cp<0x80?1:cp<0x800?2:cp<0x10000?3:4;
+    if(bytes+n>75){ out.push(cur); cur=' '; bytes=1; }
+    cur+=ch; bytes+=n;
+  }
+  out.push(cur);
+  return out.join('\r\n');
+}
+
+/* One UID per quote, so adding it again after the date moved updates the
+   event in calendars that follow UIDs. A hash of the link's token, never the
+   token itself (the file may be shared). */
+function calUid(tok){
+  let h=0x811c9dc5;
+  for(const c of String(tok||'')){ h^=c.charCodeAt(0); h=Math.imul(h, 0x01000193)>>>0; }
+  return 'install-'+h.toString(16).padStart(8,'0')+'@fenceflowapp.com';
+}
+
+function icsFor(ev, uid, stampMs){
+  const stamp=new Date(stampMs).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FenceFlow//Quote page//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    'BEGIN:VEVENT','UID:'+uid,'DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ev.start,'DTEND;VALUE=DATE:'+ev.end,
+    'SUMMARY:'+icsEscape(ev.title)];
+  if(ev.where) lines.push('LOCATION:'+icsEscape(ev.where));
+  lines.push('DESCRIPTION:'+icsEscape(ev.note),'TRANSP:TRANSPARENT','END:VEVENT','END:VCALENDAR');
+  return lines.map(icsFold).join('\r\n')+'\r\n';
+}
+
+function googleCalendarUrl(ev){
+  const p=new URLSearchParams({action:'TEMPLATE', text:ev.title, dates:ev.start+'/'+ev.end, details:ev.note});
+  if(ev.where) p.set('location', ev.where);
+  return 'https://calendar.google.com/calendar/render?'+p.toString();
+}
+
+/* Drawn by load() and markApproved() beside renderProgress(), taken down by
+   renderCancelAsk(). */
+function renderCalendarAdd(){
+  const box=$('calendarAdd');
+  const day=calendarDay(quote, Date.now());
+  box.style.display=day?'':'none';
+  if(!day) return;
+  const ev=calendarEvent(quote, day);
+  $('calGoogleLink').href=googleCalendarUrl(ev);
+  $('calHint').textContent=tr('calHint', (quote.company && quote.company.name)||tr('yourContractor'));
+  $('calIcsBtn').onclick=()=>{
+    const text=icsFor(ev, calUid(token), Date.now());
+    try{
+      const url=URL.createObjectURL(new Blob([text], {type:'text/calendar;charset=utf-8'}));
+      const a=document.createElement('a');
+      a.href=url; a.download='fence-installation.ics'; a.rel='noopener';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(()=>URL.revokeObjectURL(url), 60000);
+    }catch(e){
+      // No Blob download in this browser (none in use today): the Google
+      // link beside it still adds the day. A data: link is not tried, browsers
+      // refuse it as a page.
+    }
+  };
 }
 
 /* MAY THE CUSTOMER KEEP A COPY OF THIS QUOTE?
@@ -2568,6 +2712,7 @@ function markApproved(name){
     quote.company.name||tr('yourContractor'));
   $('nextSteps').textContent=tr(nextStepsKey(quote));
   renderProgress();
+  if(typeof renderCalendarAdd==='function') renderCalendarAdd();
   // She chose: "Choose your option" and the links to the others come down
   // (quote-view sends none for an approved option, so a reload agrees).
   delete quote.options;
@@ -3176,6 +3321,7 @@ function renderCancelAsk(){
   // Nor is the next step a deposit and a date for the work.
   $('nextSteps').textContent='';
   $('progressSteps').innerHTML=''; $('progressSteps').style.display='none';
+  $('calendarAdd').style.display='none';
   if(!quote.cancelledAt) return;
   // Cancelled from this page a moment ago: what render() leaves out of a
   // cancelled job's page comes off this one too.
