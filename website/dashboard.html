@@ -13999,7 +13999,8 @@ async function openSupplierOrder(){
       + tr('matCouldNotLoadSuffix', unread.map(soJobName).join(', ')) : '';
     if (!rows.length) return msg('materialsMsg', unreadText || tr('soNothing'), unreadText ? 'err' : 'info');
     // A drawing the customer has not agreed to yet may still change what is bought.
-    matOrder = { jobs: rows, on: new Set(rows.filter(x => !x.changed).map(x => x.job.sync_id)), ticks: new Map() };
+    matOrder = { jobs: rows, on: new Set(rows.filter(x => !x.changed).map(x => x.job.sync_id)), ticks: new Map(),
+      facts: soFactsRead() };
     const live = manufacturers.filter(m => !m.deleted_at);
     $('so_supplier').innerHTML = `<option value="">${esc(tr('soOtherSupplier'))}</option>`
       + live.map(m => `<option value="${esc(m.sync_id)}">${esc(m.name)}</option>`).join('');
@@ -14062,10 +14063,22 @@ function tickSupplierOrder(e){
   if (box) box.focus();
 }
 
+/* The company's two rows, read as the window opens: "Send as a text" opens
+   the texting app from script, and a browser lets that happen only for a
+   few seconds after the click, so the click must not wait on the network.
+   A read that failed or found no business name is made again at the press
+   (as every press did before this). */
+function soFactsRead(){
+  const p = quoteSendCompanyFacts();
+  p.catch(() => {});
+  return p;
+}
+
 /* The letter for what is ticked now, or null when the window was closed
    while the company's two rows loaded or there is no business name (said). */
 async function supplierOrderLetter(o, chosen, on){
-  const facts = await quoteSendCompanyFacts();
+  let facts = await o.facts.catch(() => null);
+  if (!facts || !facts.companyName) { o.facts = soFactsRead(); facts = await o.facts; }
   if (matOrder !== o) return null;
   if (!facts.companyName) { msg('soMsg', tr('jobPhotosNoCompany'), 'err'); return null; }
   const words = when => when ? when.toLocaleDateString(dateLocale()) : '';
