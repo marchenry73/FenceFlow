@@ -31,8 +31,8 @@ async function reload(answers, held = {}, away = { data: [], error: null }) {
     ${grab("noteLoad")} ${grab("renderLoadWarnings")}
     return (async () => { ${stretch}
       return { loadWarnings, declinedAway, ${Object.keys(LISTS).join(",")} }; })();`;
-  const out = await new Function("had", "crewAccessLoad", "cancelAsksLoad", "quoteDeclinesLoad", "lostReasonsLoad", "crewHoldsLoad", "declinedAwayLoad", "visibleJobs", "profile",
-    "showTestPref", "$", "tr", ...vars, body)(had, ok, ok, ok, ok, ok, away, (x) => x, null, () => false, () => strip,
+  const out = await new Function("had", "crewAccessLoad", "cancelAsksLoad", "quoteDeclinesLoad", "lostReasonsLoad", "crewHoldsLoad", "declinedAwayLoad", "optionMarksLoad", "visibleJobs", "profile",
+    "showTestPref", "$", "tr", ...vars, body)(had, ok, ok, ok, ok, ok, away, undefined /* the jobs list's option marks (a759): settles to nothing */, (x) => x, null, () => false, () => strip,
     (k) => DICT.en[k] ?? k, ...vars.map((v) => answers[v] || ok));
   return { ...out, strip };
 }

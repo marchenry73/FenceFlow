@@ -245,9 +245,8 @@ async function applyPaymentToJob(admin: any, payment: any) {
     await quietly("test payment", () => notifyTestPayment(admin, job, Number(payment.amount_cents || 0) / 100));
     // AND THE RECEIPT, marked as a test and addressed to HIM -- "it should
     // also send an email when the person make a payment even if it was a test
-    // one". payment-receipt is what refuses to send a test receipt to the
-    // customer; this branch simply asks, exactly as the live one does.
-    await askForReceipt(payment.id);
+    // one". Asked by the CALLER, once the row reads "paid": see the note
+    // where the live branch ends.
     return;
   }
 
@@ -318,10 +317,15 @@ async function applyPaymentToJob(admin: any, payment: any) {
   await quietly("payment received", () =>
     notifyPaid(admin, job, Number(payment.amount_cents || 0) / 100, paidDollars));
 
-  // HER RECEIPT, last: after the ledger row, after amount_paid, after the
-  // push. A receipt is a statement about money that has been recorded, so
-  // nothing sends one until the recording has happened.
-  await askForReceipt(payment.id);
+  /* HER RECEIPT IS NOT ASKED FOR HERE.
+
+     It was, as this function's last line, from 20 Nov to 27 Dec 2026 -- and
+     in that time no link payment and no saved-card charge sent one.
+     payment-receipt reads the payment row and sends only for status "paid",
+     and both callers flip the row to "paid" AFTER this function returns
+     (booked first, flipped second: see creditPaymentLink). So it answered
+     "skipped: not paid" with a 200, this webhook answered 200, and Stripe
+     never came back. Every caller now asks once the row reads "paid". */
 }
 
 /**
@@ -613,7 +617,11 @@ async function creditPaymentLink(admin: any, session: any): Promise<void> {
       intentId,
       livemode: session.livemode === true || pending.livemode === true,
     });
-    if (extra) await applyPaymentToJob(admin, extra);
+    if (extra) {
+      await applyPaymentToJob(admin, extra);
+      // Written as "paid" from the start, so the receipt can be asked at once.
+      await askForReceipt(extra.id);
+    }
     return;
   }
 
@@ -644,6 +652,10 @@ async function creditPaymentLink(admin: any, session: any): Promise<void> {
           external_id: String(session.payment_intent ?? ""),
         })
         .eq("id", pending.id));
+
+    // The receipt, only now: payment-receipt sends for a row that reads
+    // "paid" and for no other. A test payment's goes to the company itself.
+    await askForReceipt(pending.id);
 
     /* LAST, and after the money is booked. Recording the card is the lesser
        of the two things this event does, so it never runs before the greater
@@ -1216,6 +1228,7 @@ Deno.serve(async (req) => {
           console.error("OFF-SESSION CHARGE BOOKED FROM METADATA", intentId,
             "-- no pending row existed when the webhook arrived");
           await applyPaymentToJob(admin, fromMeta);
+          await askForReceipt(fromMeta.id);
           break;
         }
 
@@ -1234,6 +1247,9 @@ Deno.serve(async (req) => {
           admin.from("job_payments")
             .update({ status: "paid", paid_at: new Date().toISOString() })
             .eq("id", owed.id));
+        // After the flip, as in creditPaymentLink: a receipt asked for a row
+        // still "pending" is skipped and never asked again.
+        await askForReceipt(owed.id);
         break;
       }
 
