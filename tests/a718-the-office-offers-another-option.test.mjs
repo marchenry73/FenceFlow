@@ -114,6 +114,7 @@ function sheet({ live = true, group = null, label = "", edit = true } = {}) {
     const tr = (k, ...a) => [k, ...a].join('|'), plainError = (s) => s;
     const msg = (id, text, kind) => { $(id).textContent = text; $(id).className = 'msg ' + kind; };
     const leaveForCustomer = async () => true;
+    const loadJobOptionMarks = async () => {}, renderJobs = () => {};   // the jobs list's mark (a759)
     ${grab("refreshJobOptions")}
     ${grab("offerAnotherOption")}
     ${grab("saveJobOptionLabel")}

@@ -56,6 +56,72 @@ export async function groupForNewOption(db, jobId, state, newId) {
   }
 }
 
+/* THE JOBS LIST'S MARK ("Option: Better").
+   Read apart from the list (its own request, as the columns note above says),
+   only the jobs that are in a group. Display only: a failed read, or r123 not
+   there, leaves the list as it was, with no marks. */
+export const OPTION_GROUP_COLUMNS =
+  'id, option_group, option_label, status, quote_approved_at, signed_at, reapproval_required_at, cancelled_at';
+
+/** quote-view's optionAgreed: approved online, signed in person, or waiting
+    for a re-approval of an approval, and not declined since. */
+export function optionAgreed(r) {
+  return !!(r && (r.quote_approved_at || r.signed_at || r.reapproval_required_at)) && r.status !== 'DECLINED';
+}
+
+/** Job id -> { label, size, chosen, otherChosen } for every job in a group
+    that still has two or more jobs (deleted ones are not read; cancelled ones
+    are not counted, as on the quote page). `chosen`: this one is agreed;
+    `otherChosen`: another one in its group is. */
+export function optionMarks(rows) {
+  const groups = new Map();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || !r.option_group || r.cancelled_at) continue;
+    const g = String(r.option_group);
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(r);
+  }
+  const marks = new Map();
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    for (const r of members) {
+      const chosen = optionAgreed(r);
+      marks.set(String(r.id), {
+        label: cleanOptionLabel(r.option_label),
+        size: members.length,
+        chosen,
+        otherChosen: !chosen && members.some((o) => o !== r && optionAgreed(o)),
+      });
+    }
+  }
+  return marks;
+}
+
+/** The words for a mark: { key, arg, tone } (tone: 'ok' chosen, 'na' another
+    was chosen, '' still open). null for no mark. */
+export function optionMarkWords(mark) {
+  if (!mark) return null;
+  const named = mark.label !== '';
+  const arg = named ? mark.label : String(mark.size);
+  if (mark.chosen) return { key: named ? 'jobOptionChosenNamed' : 'jobOptionChosenOf', arg, tone: 'ok' };
+  if (mark.otherChosen) return { key: named ? 'jobOptionOtherNamed' : 'jobOptionOtherOf', arg, tone: 'na' };
+  return { key: named ? 'jobOptionNamed' : 'jobOptionOf', arg, tone: '' };
+}
+
+/** The office's read of the grouped jobs: { rows } or { error }. Never throws;
+    a missing column (r123 not applied) is { rows: [] }. */
+export async function readOptionGroups(paged, db) {
+  try {
+    const res = await paged(() => db.from('jobs').select(OPTION_GROUP_COLUMNS)
+      .not('option_group', 'is', null).is('deleted_at', null));
+    if (res && !res.error) return { rows: res.data || [] };
+    if (String(res?.error?.code) === '42703') return { rows: [] };
+    return { error: res?.error || { message: '' } };
+  } catch (e) {
+    return { error: { message: String(e?.message || e) } };
+  }
+}
+
 /** Saves this job's label. { label } or { error }; a row the write did not
     reach is an error, not "saved". */
 export async function saveOptionLabel(db, jobId, raw) {

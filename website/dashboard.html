@@ -6381,6 +6381,7 @@ import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } from './js/lib/job-options.mjs';
+import { readOptionGroups, optionMarks, optionMarkWords } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
@@ -11084,6 +11085,21 @@ async function loadLostReasons(){
 }
 const lostReasonOf = j => (lostReasons && lostReasons.get(String(j.id))) || '';
 
+/* Job id -> its Good / Better / Best mark for the jobs list (js/lib/
+   job-options.mjs). Display only: a failed read keeps the last marks and is
+   not named; before r123 there are none. */
+let jobOptionMarks = new Map();
+async function loadJobOptionMarks(){
+  const got = await readOptionGroups(pagedRows, db);
+  if (got.error) { console.warn('loadJobOptionMarks failed:', got.error); return; }
+  jobOptionMarks = optionMarks(got.rows);
+}
+function jobOptionPill(j){
+  const w = optionMarkWords(jobOptionMarks.get(String(j.id)));
+  if (!w) return '';
+  return '<span class="pill jc-option' + (w.tone ? ' ' + w.tone : '') + '">' + esc(tr(w.key, w.arg)) + '</span>';
+}
+
 /* The jobs a crew stopped, and why (js/lib/crew-hold.mjs), for Home's line
    about them. Read apart from the job list like the lost reasons: the reason
    is not in the list's columns. null until it has answered once; after a
@@ -11214,6 +11230,7 @@ async function loadAll(){
   const lostReasonsLoad = loadLostReasons();
   const crewHoldsLoad = loadCrewHolds();
   const declinedAwayLoad = loadDeclinedAway();
+  const optionMarksLoad = loadJobOptionMarks();
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -11329,6 +11346,7 @@ async function loadAll(){
   quoteDeclines = declinesRead.data || [];
   reportLoadIssue('lwLostReasons', await lostReasonsLoad);
   reportLoadIssue('lwCrewHolds', await crewHoldsLoad);
+  await optionMarksLoad;   // never rejects; a failure keeps the last marks
 
   fieldChanges = fc && !fc.error ? (fc.data || []) : [];
   failedJobPayments = fjp && !fjp.error ? (fjp.data || []) : [];
@@ -14594,6 +14612,8 @@ async function saveJobOptionLabel(){
   $('j_option_label').value = got.label;
   jobOptionState = { ...jobOptionState, label: got.label };
   msg('optionMsg', tr('optionLabelSaved'), 'ok');
+  // The jobs list's mark carries the name: read the groups again for it.
+  loadJobOptionMarks().then(renderJobs);
 }
 
 $('j_option').addEventListener('click', offerAnotherOption);
@@ -15001,7 +15021,8 @@ function renderJobs(){
       <td class="jc-addr">${esc(j.address)||tr('jobNoValue')}</td>
       <td class="jc-status"><span class="pill ${esc(j.status)}">${esc(jobStatusLabel(j.status))}</span>
         ${j.cancelled_at ? '<span class="pill no">'+esc(tr('jobCancelledBadge'))+'</span>' : ''}
-        ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg)">'+esc(tr('jobWizardBadge'))+'</span>' : ''}</td>
+        ${j.wizard_step ? '<span class="pill" style="background:var(--warn-bg);color:var(--warn-fg)">'+esc(tr('jobWizardBadge'))+'</span>' : ''}
+        ${jobOptionPill(j)}</td>
       <td class="jc-stage"><span class="pill na">${esc(stageLabel(stageOf(j)))}</span></td>
       <td class="jc-date${j.scheduled_date?'':' jc-none'}">${j.scheduled_date?d(j.scheduled_date).toLocaleDateString(dateLocale()):'—'}</td>
       <td class="jobTotalCell num"${seeMoneyHere?'':' style="display:none"'}>${seeMoneyHere?money(contractTotalOf(j)||0):''}</td>
