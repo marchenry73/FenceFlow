@@ -609,8 +609,17 @@ Deno.serve(async (req) => {
     //     reads exactly like success (the same trap stripe-webhook's
     //     keeps_card names). The row was just read two statements ago, so no
     //     match means it moved or went away underneath us.
+    //
+    // STAMPED ONCE. Square sends payment.updated for a completed payment
+    // again whenever anything about it changes later (a refund against it,
+    // a retry), and this wrote `paid_at: now` every time: a deposit paid in
+    // November read as paid on the day of its December refund. A request that
+    // already reads "paid" keeps the moment it was paid; the write is still
+    // made, so everything below runs exactly as it did.
     const { data: markedPaid, error: markPaidError } = await admin.from("job_payments")
-      .update({ status: "paid", paid_at: new Date().toISOString() })
+      .update(String(request.status ?? "") === "paid"
+        ? { status: "paid" }
+        : { status: "paid", paid_at: new Date().toISOString() })
       .eq("processor", "square")
       .eq("external_id", orderId)
       .eq("company_id", companyId)

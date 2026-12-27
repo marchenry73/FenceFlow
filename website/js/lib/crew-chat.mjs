@@ -69,8 +69,15 @@ export function tagsIn(text, people) {
   return found;
 }
 
-export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, onAvailable, confirm = async () => true }) {
+/** How long to wait before asking for the chat list again: 20 s, doubling, five minutes at most. */
+export const chatRetryMs = tries => Math.min(5 * 60000, 20000 * 2 ** Math.min(Math.max(0, tries), 10));
+// Answers that will not change by asking again: no such function (a database
+// without the chat), and a refusal (42501: this login may not have it).
+const NO_SUCH_FUNCTION = ['PGRST202', '42883', '42501'];
+
+export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, onAvailable, confirm = async () => true, retryIn = chatRetryMs }) {
   let chats = [], open = null, messages = [], channel = null, timer = null;
+  let starts = 0, again = null, noChat = false;  // which start() is current; its next try; the server has no chat
   let failedId = null;       // the id of a send whose answer never came, used again on the retry
   let failedText = '', sending = false, loadSeq = 0;
   let team = [], people = [];  // everybody else here; everybody else in the open chat
@@ -361,6 +368,8 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
 
   async function refresh() {
     const { data, error } = await db.rpc('crew_chat_list');
+    // "No such function" is a database without the chat; anything else is the line.
+    noChat = !!error && NO_SUCH_FUNCTION.includes(String(error.code));
     if (error || !Array.isArray(data)) return false;
     chats = data;
     paintBadge();
@@ -794,10 +803,27 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     if (open && onScreen()) await load(open, false);
   }
 
-  /** After sign-in. Asks once; a server without the chat leaves the tab hidden. */
+  /** After sign-in. A server without the chat leaves the tab hidden. A read
+      that failed for any other reason (the line, a timeout, a laptop waking)
+      is asked again, later each time: it used to be taken for "no chat" and
+      the tab stayed hidden until the page was reloaded. */
   async function start() {
     stop();
-    if (!company() || !(await refresh())) return false;
+    return begin(starts, 0);
+  }
+
+  async function begin(mine, tries) {
+    if (!company()) return false;
+    let there = false;
+    try { there = await refresh(); } catch (e) { noChat = false; }
+    if (mine !== starts) return false;       // signed out, or started again, meanwhile
+    if (!there) {
+      if (!noChat) {
+        again = setTimeout(() => begin(mine, tries + 1).catch(e => console.error('crew chat did not start:', e)), retryIn(tries));
+        again.unref?.();
+      }
+      return false;
+    }
     onAvailable(true);
     peopleIn(TEAM).then(list => { team = list; paintPeople(); });
     channel = db.channel('crew-chat')
@@ -811,6 +837,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
 
   function stop() {
     onAvailable(false);
+    starts++; clearTimeout(again); again = null;
     if (channel) db.removeChannel(channel);
     if (live) db.removeChannel(live);
     if (recording) stopRecording(false);

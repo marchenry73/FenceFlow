@@ -183,16 +183,33 @@ export async function recordClearedPayment(
   // reaches the cloud. Writing the ledger first means the money is recorded
   // either way, and the app rebuilds the paid figure from the ledger when the
   // job finally arrives.
+  //
+  // THE DAY IT CAME IS WRITTEN ONCE. A processor tells us about the same
+  // payment again -- a retry, and Square's payment.updated whenever anything
+  // about a completed payment changes afterwards, a refund against it
+  // included. This upsert carried `received_at: now` and `note: ""` every
+  // time, so a deposit taken in November and refunded in part in December
+  // moved to December in the ledger (one month's income lost it, the next
+  // gained it) and a note the office had written on the row was wiped. On a
+  // conflict Postgres writes only the columns that are sent, so a row that is
+  // already there is sent without those two: the amount may still be put
+  // right, the day and the note stay. Read or thrown, as everywhere here: a
+  // failed look is not "not there yet".
+  const ledgerId = `${p.processor}-${p.externalId}`;
+  const known = await mustRead("look for this payment in the ledger", admin.from("payment_records")
+    .select("sync_id")
+    .eq("company_id", p.companyId)
+    .eq("sync_id", ledgerId)
+    .maybeSingle());
   await mustWrite("record the payment in the ledger",
     admin.from("payment_records").upsert({
-    sync_id: `${p.processor}-${p.externalId}`,
+    sync_id: ledgerId,
     company_id: p.companyId,
     job_sync_id: p.jobSyncId,
     amount: p.amount,
     method: "CARD",
-    received_at: new Date().toISOString(),
+    ...(known ? {} : { received_at: new Date().toISOString(), note: "" }),
     reference: p.externalId,
-    note: "",
     recorded_by: p.processor === "square" ? "Square" : "Stripe",
   }, { onConflict: "company_id,sync_id" }));
 

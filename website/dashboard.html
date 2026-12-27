@@ -16701,6 +16701,21 @@ function timesInRange(){
   });
 }
 
+/* The per-foot pay that belongs in the Time tab's total: the credits of the
+   person, the job and the dates in view. Every credit the company ever earned
+   used to be added whatever was picked, so "This week" read thousands for two
+   days' work. A credit is dated as payroll dates it (finishedAt); one with no
+   date is in no dated range. */
+function perFootPayInView(credits, filter, bounds){
+  return (credits || []).filter(c => {
+    if (filter.who && c.who !== filter.who) return false;
+    if (filter.job && c.jobSyncId !== filter.job) return false;
+    if (bounds.from === null) return true;
+    const ms = c.finishedAt ? new Date(c.finishedAt).getTime() : NaN;
+    return ms >= bounds.from && ms < bounds.to;
+  }).reduce((s, c) => s + c.pay, 0);
+}
+
 /* Every WHOLE week the range touches -- see the note above about overtime. */
 function timesInWholeWeeks(){
   const { from } = timeRangeBounds();
@@ -17089,7 +17104,7 @@ async function renderTime(){
   // Per-foot shifts cost nothing by the hour; their crew's pay is the
   // per-foot credit on each completed job instead.
   const tc=done.reduce((s,t)=>s+shiftHourCost(t),0)
-    + perFootCredits(jobs, times, employees, runs).reduce((s,c)=>s+c.pay,0);
+    + perFootPayInView(perFootCredits(jobs, times, employees, runs), timeFilter, timeRangeBounds());
   $('timeTotals').textContent = done.length
     ? tr('timeTotalsLine', th.toFixed(1), money(tc)) : '';
   // Both tables below split the same shifts into regular/overtime by week,
@@ -17168,7 +17183,10 @@ function renderTimesheet(ot){
         || (t.original_ended_at && t.original_ended_at !== t.ended_at);
       const entry = byDay.get(day) ||
         { hours: 0, breakMin: 0, anyBreakRecorded: false, anyBreakMissing: false,
-          corrected: false, reason: '', shifts: [] };
+          corrected: false, reason: '', shifts: [], at: Infinity };
+      // When the day was, for the order below: its label is for people, and
+      // "13/11/2026" (es, fr) is no date to a browser.
+      entry.at = Math.min(entry.at, d(t.started_at).getTime());
       entry.hours += paidHoursOf(t);
       entry.shifts.push(t);
       // breakMin only accumulates shifts that actually recorded one -- a
@@ -17185,7 +17203,7 @@ function renderTimesheet(ot){
     const reg = Math.min(total, ot.otAfter);
     const otHrs = Math.max(0, total - ot.otAfter);
     const dayList = [...byDay.entries()]
-      .sort((a,c) => new Date(a[0]) - new Date(c[0]))
+      .sort((a,c) => a[1].at - c[1].at)
       .map(([day, e]) => {
         // "no break recorded" is never printed as part of the hours line --
         // it shows once, in the week's own note below, so a day with nothing
