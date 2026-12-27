@@ -367,6 +367,9 @@ async function stripeGet(
  * so the event is simply retried again.
  */
 const LATE_EVENT_SECONDS = 120;
+
+/** Stripe's statuses a subscription never leaves (create-checkout-session's FINISHED). */
+const FINISHED_SUBSCRIPTION = new Set(["canceled", "incomplete_expired"]);
 async function subscriptionNow(event: any, subscriptionId: string): Promise<any | null> {
   const age = Date.now() / 1000 - Number(event?.created);
   if (!(age > LATE_EVENT_SECONDS) || !subscriptionId) return null;
@@ -1452,13 +1455,26 @@ Deno.serve(async (req) => {
         // Read or thrown: a failed read used to look like "no subscription
         // yet", which lets exactly that old one take over.
         const current = await mustRead("read the company's subscription", admin.from("companies")
-          .select("stripe_subscription_id").eq("id", companyId).maybeSingle());
+          .select("stripe_subscription_id, subscription_status").eq("id", companyId).maybeSingle());
         if (!current) break;                 // the company is gone
         const stored = current?.stripe_subscription_id;
+        // A company that cancelled and subscribes again still points at the
+        // OLD subscription until checkout.session.completed records the new
+        // one, and Stripe does not promise that event comes first. When this
+        // event came first it was dropped below, checkout then stored the new
+        // id without a status (on purpose: see there), and the company read
+        // "canceled" with a paid subscription behind it -- locked out until the
+        // next renewal. A stored subscription that has ENDED speaks for nobody,
+        // so a new one carrying this company's id takes over. One that is
+        // still live (trialing, active, past_due, unpaid, incomplete) is never
+        // taken over: that is the old-subscription guard this keeps.
+        const storedHasEnded = FINISHED_SUBSCRIPTION.has(String(current?.subscription_status ?? ""));
         if (event.type === "customer.subscription.deleted") {
           if (stored !== sub.id) break;      // stale subscription; ignore
-        } else if (stored && stored !== sub.id) {
+        } else if (stored && stored !== sub.id && !storedHasEnded) {
           break;                              // a different sub owns this company
+        } else if (stored && stored !== sub.id && sub.status === "canceled") {
+          break;                              // nothing to take over with
         } else if (!stored && sub.status === "canceled") {
           // A retried event from a subscription this company no longer points
           // at. There is nothing to cancel on a company with no subscription;
@@ -1468,8 +1484,8 @@ Deno.serve(async (req) => {
         // Deleted is final. Anything else that arrives late is asked about.
         if (event.type !== "customer.subscription.deleted") {
           sub = (await subscriptionNow(event, String(sub.id ?? ""))) ?? sub;
-          // The same rule as above, for one that has ended since.
-          if (!stored && sub.status === "canceled") break;
+          // The same rules as above, for one that has ended since.
+          if (stored !== sub.id && sub.status === "canceled") break;
         }
 
         const status = event.type === "customer.subscription.deleted"
