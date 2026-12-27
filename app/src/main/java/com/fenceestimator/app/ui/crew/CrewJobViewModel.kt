@@ -93,6 +93,10 @@ class CrewJobViewModel(
         repository.observeTimeEntries(jobId)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** [employeeId]'s approved shifts on every job: the "Your Pay" card's week overtime spans jobs. */
+    fun approvedShiftsOf(employeeId: Long): kotlinx.coroutines.flow.Flow<List<com.fenceestimator.app.data.TimeEntry>> =
+        repository.observeApprovedShifts(employeeId)
+
     // Everyone, including people who have left: this list resolves the name on
     // a job as well as offering a choice, and a finished job should not start
     // reading "Unassigned" because somebody moved on.

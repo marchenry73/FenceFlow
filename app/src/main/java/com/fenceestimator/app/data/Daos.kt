@@ -589,6 +589,13 @@ interface TimeEntryDao {
     )
     fun observeReviewedForEmployee(employeeId: Long): Flow<List<TimeEntry>>
 
+    /**
+     * One person's approved shifts on every job on the phone: a week's
+     * overtime is counted over all of them (CrewPay.forJob's allMyShifts).
+     */
+    @Query("SELECT * FROM time_entries WHERE employeeId = :employeeId AND approvedAt IS NOT NULL")
+    fun observeApprovedForEmployee(employeeId: Long): Flow<List<TimeEntry>>
+
     /** Finished shifts nobody has signed off yet, oldest first so the queue drains in order. */
     @Query(
         "SELECT * FROM time_entries WHERE endedAt IS NOT NULL " +

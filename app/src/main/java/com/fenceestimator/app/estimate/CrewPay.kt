@@ -168,6 +168,15 @@ object CrewPay {
          */
         overtimeAfterHours: Double = CrewOvertime.AFTER_HOURS,
         overtimeMultiplier: Double = CrewOvertime.MULTIPLIER,
+        /**
+         * [employee]'s shifts on EVERY job this phone holds, or null. Overtime
+         * is a week's hours, not a job's: 30 h here and 15 h on another job is
+         * five hours of overtime the office pays, and with only this job's
+         * shifts the card saw 30 h and showed none. Given, the week is counted
+         * across all of them and this job's share is taken from it (see
+         * [hourlyShareWithWeekOvertime]); null keeps the job-only figure.
+         */
+        allMyShifts: List<TimeEntry>? = null,
     ): Earnings {
         // THIS person's shifts, not the job's.
         //
@@ -235,8 +244,13 @@ object CrewPay {
                 // have this screen say "45 * rate" for a week the dashboard
                 // pays 40*rate + 5*rate*1.5, one real dollar figure per crew
                 // member disagreeing between the two surfaces.
-                amount = hourlyAmountWithOvertime(
+                amount = if (allMyShifts == null) hourlyAmountWithOvertime(
                     approved,
+                    CrewOvertime.afterHoursOf(overtimeAfterHours),
+                    CrewOvertime.multiplierOf(overtimeMultiplier),
+                ) else hourlyShareWithWeekOvertime(
+                    approved,
+                    allMyShifts.filter { it.employeeId == employee.id && it.isApproved },
                     CrewOvertime.afterHoursOf(overtimeAfterHours),
                     CrewOvertime.multiplierOf(overtimeMultiplier),
                 ),
@@ -285,6 +299,51 @@ object CrewPay {
                 if (totalHours <= 0.0) return@sumOf 0.0
                 val weightedRate = weekEntries.sumOf { it.payableHours * it.hourlyRate } / totalHours
                 val (regular, overtime) = CrewOvertime.split(totalHours, afterHours)
+                regular * weightedRate + overtime * weightedRate * multiplier
+            }
+    }
+
+    /**
+     * This job's part of what the office pays for each week it was worked in.
+     *
+     * Per week (the office's Sunday start), over [allMine] and [thisJob]
+     * together: the week's hours split at
+     * [afterHours] and its rate weighted by hours, exactly as
+     * [hourlyAmountWithOvertime] and the office's renderPay do (counted once by syncId). The overtime
+     * hours are the ones worked after the threshold was reached, in the order
+     * the shifts started, so they belong to the job they were worked on; a
+     * shift that crosses it is part regular, part overtime. Every job's share
+     * of a week adds up to the office's figure for that week.
+     */
+    private fun hourlyShareWithWeekOvertime(
+        thisJob: List<TimeEntry>,
+        allMine: List<TimeEntry>,
+        afterHours: Double,
+        multiplier: Double,
+    ): Double {
+        if (thisJob.isEmpty()) return 0.0
+        // By syncId, the shift's own name everywhere (a row not saved yet has id 0).
+        val here = thisJob.map { it.syncId }.toSet()
+        val everything = (thisJob + allMine).distinctBy { it.syncId }
+        val weeksHere = thisJob.map { CrewOvertime.weekStart(it.startedAt) }.toSet()
+        return everything.groupBy { CrewOvertime.weekStart(it.startedAt) }
+            .filterKeys { it in weeksHere }
+            .values.sumOf { week ->
+                val totalHours = week.sumOf { it.payableHours }
+                if (totalHours <= 0.0) return@sumOf 0.0
+                val weightedRate = week.sumOf { it.payableHours * it.hourlyRate } / totalHours
+                var before = 0.0
+                var regular = 0.0
+                var overtime = 0.0
+                for (shift in week.sortedWith(compareBy({ it.startedAt }, { it.syncId }))) {
+                    val h = shift.payableHours
+                    if (shift.syncId in here) {
+                        val reg = (afterHours - before).coerceIn(0.0, h)
+                        regular += reg
+                        overtime += h - reg
+                    }
+                    before += h
+                }
                 regular * weightedRate + overtime * weightedRate * multiplier
             }
     }

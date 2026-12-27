@@ -740,12 +740,17 @@ fun CrewJobScreen(
                     // PDFs and (now) the office all measure by.
                     val pxPerFt = com.fenceestimator.app.estimate.DrawingScale.of(currentJob)
                         ?: com.fenceestimator.app.ui.survey.SurveyViewModel.PIXELS_PER_FOOT_GRID
+                    // Their approved shifts on every job: overtime is the
+                    // week's, and the other jobs' hours count toward it.
+                    val allMyShifts by remember(assigned.id) { viewModel.approvedShiftsOf(assigned.id) }
+                        .collectAsState(initial = null)
                     val pay = com.fenceestimator.app.estimate.CrewPay.forJob(
                         assigned, entries, runs, pxPerFt,
                         perFootCrewCount = perFootCrew ?: 1,
                         jobCompleted = currentJob.status == com.fenceestimator.app.data.JobStatus.COMPLETED,
                         overtimeAfterHours = crewProfile.overtimeAfterHours,
                         overtimeMultiplier = crewProfile.overtimeMultiplier,
+                        allMyShifts = allMyShifts,
                     )
                     // rateIsUnset is included here on purpose: without it, a
                     // crew member whose approved hours (or built feet) came

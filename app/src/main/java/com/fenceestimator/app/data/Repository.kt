@@ -1706,6 +1706,10 @@ class Repository(private val db: AppDatabase) {
     /** [employeeId]'s shifts the office sent back or corrected, on any job -- see TimeEntryDao.observeReviewedForEmployee. */
     fun observeReviewedShifts(employeeId: Long): Flow<List<TimeEntry>> =
         timeEntryDao.observeReviewedForEmployee(employeeId)
+
+    /** [employeeId]'s approved shifts on every job: a week's overtime spans jobs (CrewPay.forJob). */
+    fun observeApprovedShifts(employeeId: Long): Flow<List<TimeEntry>> =
+        timeEntryDao.observeApprovedForEmployee(employeeId)
     suspend fun getTimeEntries(jobId: Long): List<TimeEntry> = timeEntryDao.getForJob(jobId)
     suspend fun getAllTimeEntries(): List<TimeEntry> = timeEntryDao.getAll()
     suspend fun deleteTimeEntry(entry: TimeEntry) = deleteSynced(entry.syncId, "time_entries") { timeEntryDao.delete(entry) }
