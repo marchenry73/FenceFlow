@@ -134,9 +134,29 @@ object PayrollFile {
     private class FootCredit(val employeeId: Long, val earnedAt: Long, val pay: Double)
 
     /**
-     * One credit per per-foot worker per finished job, dated by their own last
-     * shift on it, or by the job when nobody clocked on and it goes to the
-     * person it is assigned to.
+     * From this moment a per-foot credit is paid in the week the job was
+     * completed, the office's rule (`perFootCredits` in website/js/lib/pay.mjs,
+     * same date). Move both to the Sunday the release goes out.
+     *
+     * Before, it was dated by the worker's last shift, else the job's last
+     * edit: a job marked done the week after its last shift landed in a week
+     * already exported (in no file), and a job nobody clocked on moved to a new
+     * week with every edit (in two files). Jobs finished before r47 (no
+     * completedAt) and work or completion before this date keep the old rule:
+     * they may already have been paid from the week it gave them.
+     */
+    internal val PAY_BY_COMPLETION_SINCE: Long = java.time.Instant.parse("2027-01-03T00:00:00Z").toEpochMilli()
+
+    internal fun footEarnedAt(completedAt: Long?, lastShiftEnd: Long?, updatedAt: Long): Long =
+        if (completedAt != null && completedAt >= PAY_BY_COMPLETION_SINCE &&
+            (lastShiftEnd == null || lastShiftEnd >= PAY_BY_COMPLETION_SINCE)) completedAt
+        else lastShiftEnd ?: updatedAt
+
+    /**
+     * One credit per per-foot worker per finished job, dated by [footEarnedAt]:
+     * the job's completion, or (before the cutover) their own last shift on it,
+     * or the job when nobody clocked on and it goes to the person it is
+     * assigned to.
      */
     private fun footCredits(
         shifts: List<TimeEntry>,
@@ -158,7 +178,11 @@ object PayrollFile {
             crew.map { person ->
                 FootCredit(
                     employeeId = person.id,
-                    earnedAt = worked.filter { it.employeeId == person.id }.maxOfOrNull { it.endedAt!! } ?: job.updatedAt,
+                    earnedAt = footEarnedAt(
+                        job.completedAt,
+                        worked.filter { it.employeeId == person.id }.maxOfOrNull { it.endedAt!! },
+                        job.updatedAt,
+                    ),
                     pay = CrewPay.perFootPay(feet, crew.size, person.perFootRate, jobCompleted = true),
                 )
             }

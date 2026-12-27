@@ -131,6 +131,51 @@ class PayrollFileTest {
         assertEquals(800.0, row.pay, 1e-9)
     }
 
+    // After the cutover (PAY_BY_COMPLETION_SINCE, Sunday 3 Jan 2027).
+    private val janSunday = LocalDate.of(2027, 1, 10)
+
+    @Test
+    fun `a job completed the week after its last shift is paid in the week it was completed`() {
+        val done = at(janSunday.plusWeeks(1).plusDays(1), 9)
+        val job = Job(id = 1, status = JobStatus.COMPLETED, completedAt = done, updatedAt = done)
+        val shifts = listOf(shift(2, janSunday.plusDays(4), rate = 0.0))
+        val runs = mapOf(1L to listOf(run(1, 100f)))
+        val shiftWeek = build(shifts, jobs = listOf(job), runs = runs, weeks = listOf(janSunday)).rows.single()
+        assertEquals(0.0, shiftWeek.pay, 1e-9)
+        val doneWeek = build(shifts, jobs = listOf(job), runs = runs, weeks = listOf(janSunday.plusWeeks(1))).rows.single()
+        assertEquals(800.0, doneWeek.pay, 1e-9)
+    }
+
+    @Test
+    fun `a later edit does not move a finished job nobody clocked on into another week`() {
+        val job = Job(
+            id = 1, status = JobStatus.COMPLETED, assignedEmployeeId = 2,
+            completedAt = at(janSunday.plusDays(2), 9), updatedAt = at(janSunday.plusWeeks(3).plusDays(1), 9),
+        )
+        val runs = mapOf(1L to listOf(run(1, 100f)))
+        val weeks = (0L..3L).map { janSunday.plusWeeks(it) }
+        val rows = build(emptyList(), jobs = listOf(job), runs = runs, weeks = weeks).rows
+        assertEquals(listOf(janSunday to 800.0), rows.map { it.weekOf to it.pay })
+    }
+
+    @Test
+    fun `work done before the cutover keeps the week it was already paid in`() {
+        val lastShift = LocalDate.of(2026, 12, 29)
+        val job = Job(id = 1, status = JobStatus.COMPLETED, completedAt = at(janSunday.plusDays(1), 9))
+        val shifts = listOf(shift(2, lastShift, rate = 0.0))
+        val runs = mapOf(1L to listOf(run(1, 100f)))
+        val old = CrewOvertime.weekStart(at(lastShift, 12))
+        val rows = build(shifts, jobs = listOf(job), runs = runs, weeks = listOf(old, janSunday)).rows
+        assertEquals(listOf(old to 800.0), rows.filter { it.pay > 0.0 }.map { it.weekOf to it.pay })
+    }
+
+    @Test
+    fun `the cutover is the office's`() {
+        val lib = java.io.File("../website/js/lib/pay.mjs").readText()
+        val since = Regex("""PAY_BY_COMPLETION_SINCE = '([^']+)'""").find(lib)!!.groupValues[1]
+        assertEquals(java.time.Instant.parse(since).toEpochMilli(), PayrollFile.PAY_BY_COMPLETION_SINCE)
+    }
+
     @Test
     fun `the periods are whole weeks that are over, except this week`() {
         val now = at(sunday.plusDays(3), 12)

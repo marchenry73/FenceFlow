@@ -109,9 +109,34 @@ export function perFootPayForJob(jobFeet, workers, rate, completed){
   if (!completed || !(Number(rate) > 0)) return 0;
   return perFootShareFeet(jobFeet, workers) * Number(rate);
 }
+/* WHICH WEEK A PER-FOOT CREDIT IS PAID IN.
+
+   It was dated by the worker's own last shift on the job, else the job's last
+   update. Both were wrong in a way that costs money. A job marked done in the
+   week after its last shift put the credit into a week whose payroll file had
+   already gone out, so it was in no file at all. A job nobody clocked on was
+   dated by updated_at, which every later edit moves: a note typed a month on
+   put the same credit into a second week's file.
+
+   Now: the day the job was completed (completed_at, written once by r47's
+   trigger, never moved). The old rule stays for jobs that have no completed_at
+   (finished before r47) and for any job whose work or completion falls before
+   PAY_BY_COMPLETION_SINCE: those credits may already have been paid from the
+   week the old rule gave them, and moving them now would pay them twice.
+   Move the date to the Sunday the release goes out (both copies:
+   PayrollFile.PAY_BY_COMPLETION_SINCE on the phone). Kept inside
+   perFootCredits because several tests lift that function on its own. */
 /** One credit per PER_FOOT worker per COMPLETED job: their share and pay,
-    dated by their own last shift on it (else the job's last update). */
+    dated by the job's completion (the old rule before the cutover, above). */
 export function perFootCredits(jobsIn, shifts, emps, allRuns){
+  const PAY_BY_COMPLETION_SINCE = '2027-01-03T00:00:00Z';
+  const earnedAt = (completedAt, lastShiftEnd, updatedAt) => {
+    const since = Date.parse(PAY_BY_COMPLETION_SINCE);
+    const done = completedAt ? Date.parse(completedAt) : NaN;
+    const last = lastShiftEnd ? Date.parse(lastShiftEnd) : NaN;
+    if (done >= since && (!lastShiftEnd || last >= since)) return completedAt;
+    return lastShiftEnd || updatedAt || null;
+  };
   const out = [];
   (jobsIn || []).forEach(j => {
     if (j.status !== 'COMPLETED' || j.deleted_at) return;
@@ -129,7 +154,7 @@ export function perFootCredits(jobsIn, shifts, emps, allRuns){
         empSyncId: e.sync_id, who: e.name || 'Unknown', jobSyncId: j.sync_id,
         jobFeet: feet, workers: pf.length, share: perFootShareFeet(feet, pf.length),
         rate, pay: perFootPayForJob(feet, pf.length, rate, true),
-        finishedAt: ends.length ? ends[ends.length - 1] : (j.updated_at || null)
+        finishedAt: earnedAt(j.completed_at, ends.length ? ends[ends.length - 1] : null, j.updated_at)
       });
     });
   });
