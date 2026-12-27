@@ -48,7 +48,8 @@ function table(data) {
 function handlerFor(source, { signedIn = true } = {}) {
   const mailed = [];
   const tables = { jobs: JOB, fence_runs: RUNS, companies: COMPANY };
-  const client = { from: (t) => table(tables[t]) };
+  // rpc: the sending allowance (a772 tests it); here always the first send.
+  const client = { from: (t) => table(tables[t]), rpc: async () => ({ data: 1, error: null }) };
   let handler;
   const deps = {
     ...sharedReplies(),
@@ -62,6 +63,7 @@ function handlerFor(source, { signedIn = true } = {}) {
     hoaLetter: () => ({ subject: 's', text: 't', html: 'h' }),
     scopeOfWorkLines: () => [], pdfFromText: () => new Uint8Array(1), toBase64: () => 'AA==',
     isSandbox: () => false, sandboxMessage: () => '',
+    RESEND_SENDS_PER_HOUR: 60, RESEND_SENDS_PER_DAY: 300,
     Deno: {
       serve: (fn) => { handler = fn; },
       env: { get: (k) => (k === 'MAIL_API_URL' ? undefined : k === 'SUPABASE_URL' ? 'https://project.invalid' : 'x') },

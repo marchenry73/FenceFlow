@@ -33,7 +33,9 @@
  * file is only the impure half: read, ask, send, stamp.
  */
 import { corsHeaders, json, mailCaller } from "../_shared/mail/caller.ts";
+import type { MailCaller } from "../_shared/mail/caller.ts";
 import { MESSAGES, toMailError } from "../_shared/mail/errors.ts";
+import { RESEND_SENDS_PER_DAY, RESEND_SENDS_PER_HOUR } from "../_shared/mail/limits.ts";
 import { describeJob, hoaLetter, RunMeasurement, scopeOfWorkLines } from "../_shared/job-spec.ts";
 import { pdfFromText, toBase64 } from "../_shared/pdf-text.ts";
 import { isSandbox, sandboxMessage } from "../_shared/sandbox.ts";
@@ -54,6 +56,33 @@ function senderWithName(name: string, address: string): string {
   const clean = String(name ?? "").replace(/[\r\n<>"]/g, "").trim().slice(0, 70);
   if (!clean || address.includes("<")) return address;
   return `"${clean}" <${address}>`;
+}
+
+/**
+ * THE COMPANY'S SENDING ALLOWANCE, the same one every other letter through
+ * the platform's mail key is counted in (mail-send's "fenceflow" sender,
+ * quote-approval-email): 60 an hour and 300 a day per company, kind
+ * send_resend. Until 27 Dec 2026 this function counted nothing, so a pressed
+ * (or scripted) button could send through FenceFlowApp's key without end, on
+ * an address the caller may set on the job itself.
+ *
+ * The hour is recorded and counted, the day counted without recording, as
+ * mail-send does. Called just before the provider, so a letter refused for a
+ * missing address or drawing costs nothing; a provider refusal still counts.
+ * Anything but a number refuses: an empty answer read as "under the limit" is
+ * how limits vanish. Held by tests/a772.
+ */
+async function sendingAllowed(caller: MailCaller): Promise<"ok" | "limit" | "error"> {
+  const { data: hour, error } = await caller.admin.rpc("note_mail_event", {
+    p_company: caller.companyId, p_actor: caller.uid, p_kind: "send_resend", p_window: "1 hour",
+  });
+  if (error || typeof hour !== "number") return "error";
+  if (hour > RESEND_SENDS_PER_HOUR) return "limit";
+  const { data: day, error: dayError } = await caller.admin.rpc("mail_event_count", {
+    p_company: caller.companyId, p_kind: "send_resend", p_window: "1 day",
+  });
+  if (dayError || typeof day !== "number") return "error";
+  return day > RESEND_SENDS_PER_DAY ? "limit" : "ok";
 }
 
 Deno.serve(async (req) => {
@@ -257,6 +286,18 @@ Deno.serve(async (req) => {
     // nobody is watching for them. A reply here should land in the inbox the
     // owner already reads.
     const replyTo = String(company?.email ?? "").trim();
+
+    const allowance = await sendingAllowed(caller);
+    if (allowance === "limit") {
+      return json({
+        error: `Company email sends at most ${RESEND_SENDS_PER_HOUR} emails an hour and ${RESEND_SENDS_PER_DAY} a day this way. Nothing was sent; try again later.`,
+        code: "rate_limited",
+      }, 429);
+    }
+    if (allowance === "error") {
+      console.error(`${FN}: the sending allowance could not be read; nothing sent`);
+      return json({ error: "Could not check the company's email allowance just now. Nothing was sent." }, 500);
+    }
 
     const res = await fetch(mailUrl, {
       method: "POST",
