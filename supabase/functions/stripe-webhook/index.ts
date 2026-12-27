@@ -506,11 +506,14 @@ async function recordUnexpectedStripePayment(admin: any, p: {
   amountCents: number;
   intentId: string;
   livemode: boolean;
+  /** "pending" when the caller books first and flips the row itself. */
+  status?: "paid" | "pending";
 }): Promise<any | null> {
   if (!p.companyId || !p.jobSyncId || !p.intentId) return null;
+  const paidNow = p.status !== "pending";
 
   const already = await mustRead("look for this payment's request", admin.from("job_payments")
-    .select("id, job_sync_id, amount_cents, company_id, livemode, stripe_id")
+    .select("id, job_sync_id, amount_cents, company_id, status, livemode, stripe_id")
     .eq("processor", "stripe").eq("external_id", p.intentId).maybeSingle());
   if (already) return already;
 
@@ -522,14 +525,14 @@ async function recordUnexpectedStripePayment(admin: any, p: {
       amount_cents: p.amountCents,
       fee_cents: 0,
       currency: p.currency || "usd",
-      status: "paid",
-      paid_at: new Date().toISOString(),
+      status: paidNow ? "paid" : "pending",
+      ...(paidNow ? { paid_at: new Date().toISOString() } : {}),
       payment_url: "",
       processor: "stripe",
       external_id: p.intentId,
       livemode: p.livemode,
     })
-    .select("id, job_sync_id, amount_cents, company_id, livemode, stripe_id")
+    .select("id, job_sync_id, amount_cents, company_id, status, livemode, stripe_id")
     .maybeSingle();
 
   /* THROWN, NOT SWALLOWED. The money is real and Stripe is waiting for an
@@ -1201,7 +1204,7 @@ Deno.serve(async (req) => {
            only THEN inserts the row, so this event can genuinely arrive first
            -- and breaking on it answered 200 to money that was never booked.
            An empty answer read as good news, again. */
-        const owed = await mustRead("look for the request this charge is for", admin.from("job_payments")
+        let owed = await mustRead("look for the request this charge is for", admin.from("job_payments")
           .select("id, job_sync_id, amount_cents, company_id, status, livemode")
           .eq("external_id", intentId)
           .eq("processor", "stripe")
@@ -1217,8 +1220,17 @@ Deno.serve(async (req) => {
              create-payment-link's own insert afterwards hits the unique index
              on (processor, external_id) and fails, which it already reports
              to the office as "charged but not recorded". That message is now
-             wrong in the kinder direction: the money IS recorded, here. */
+             wrong in the kinder direction: the money IS recorded, here.
+
+             WRITTEN "pending", AND FLIPPED BELOW LIKE ANY OTHER. Until 27 Dec
+             2026 this row was written as "paid" from the start and booked
+             after. A booking that threw answered 500, Stripe came back, the
+             row was found reading "paid", taken for a redelivery, and
+             answered 200: money taken, no ledger row, nothing on the job.
+             Booked first, flipped second holds here as everywhere else. It is
+             the same row create-payment-link itself would have written. */
           const fromMeta = await recordUnexpectedStripePayment(admin, {
+            status: "pending",
             companyId: String(charged?.metadata?.company_id ?? ""),
             jobSyncId: String(charged?.metadata?.job_sync_id ?? ""),
             kind: charged?.metadata?.kind ?? null,
@@ -1230,9 +1242,7 @@ Deno.serve(async (req) => {
           if (!fromMeta) break;
           console.error("OFF-SESSION CHARGE BOOKED FROM METADATA", intentId,
             "-- no pending row existed when the webhook arrived");
-          await applyPaymentToJob(admin, fromMeta);
-          await askForReceipt(fromMeta.id);
-          break;
+          owed = fromMeta;
         }
 
         // A redelivery of this same event. Already banked; nothing to do.
@@ -1473,8 +1483,11 @@ Deno.serve(async (req) => {
           if (stored !== sub.id) break;      // stale subscription; ignore
         } else if (stored && stored !== sub.id && !storedHasEnded) {
           break;                              // a different sub owns this company
-        } else if (stored && stored !== sub.id && sub.status === "canceled") {
-          break;                              // nothing to take over with
+        } else if (stored && stored !== sub.id && FINISHED_SUBSCRIPTION.has(String(sub.status))) {
+          // Nothing to take over with. Also an abandoned checkout that ran
+          // out (incomplete_expired): it would leave the company pointing at
+          // a subscription nobody pays, with that plan's price beside it.
+          break;
         } else if (!stored && sub.status === "canceled") {
           // A retried event from a subscription this company no longer points
           // at. There is nothing to cancel on a company with no subscription;
@@ -1486,6 +1499,7 @@ Deno.serve(async (req) => {
           sub = (await subscriptionNow(event, String(sub.id ?? ""))) ?? sub;
           // The same rules as above, for one that has ended since.
           if (stored !== sub.id && sub.status === "canceled") break;
+          if (stored && stored !== sub.id && FINISHED_SUBSCRIPTION.has(String(sub.status))) break;
         }
 
         const status = event.type === "customer.subscription.deleted"
@@ -1522,7 +1536,7 @@ Deno.serve(async (req) => {
           }
           return Math.round(cents) / 100;
         };
-        const monthly = status === "canceled" ? 0 : priceOf(sub);
+        const monthly = FINISHED_SUBSCRIPTION.has(status) ? 0 : priceOf(sub);
 
         const patch: Record<string, unknown> = {
           stripe_subscription_id: sub.id,
@@ -1605,12 +1619,22 @@ Deno.serve(async (req) => {
           // and is not carried for ever either.
           const now = await subscriptionNow(event, subId);
           if (now && now.status !== "past_due") break;
+          // The last failed attempt and the cancellation it causes are sent
+          // together, in no promised order, and an event this young is not
+          // asked about above. Arriving second, this one stamped a company
+          // already "canceled" as "past_due" with seven fresh days of grace:
+          // a week of service after the subscription had ended, and a status
+          // that then kept a new subscription from taking over (it reads as
+          // live). A subscription that has ended does not fall behind.
+          const behind = await mustRead("find the company whose payment failed", admin.from("companies")
+            .select("id, subscription_status").eq("stripe_subscription_id", subId).maybeSingle());
+          if (!behind?.id || FINISHED_SUBSCRIPTION.has(String(behind.subscription_status ?? ""))) break;
           await mustWrite("start the grace period", admin.from("companies")
             .update({
               subscription_status: "past_due",
               grace_ends_at: new Date(Date.now() + 7 * 86400000).toISOString(),
             })
-            .eq("stripe_subscription_id", subId));
+            .eq("id", behind.id));
         }
         break;
       }

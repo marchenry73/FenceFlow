@@ -1157,6 +1157,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     fixTimeWorkerSavedMsg:'Turno corregido y asignado. Ahora cuenta para las horas de esa persona.',
     fixTimeNothingChangedErr:'No se guardó nada: este turno ya no está aquí, o no es suyo para cambiarlo. Recargue la página y vuelva a mirar.',
     fixTimeOwnApprovedErr:'Este es su propio turno y ya está aprobado, así que sus horas se quedan como se pagaron. Pida a otro encargado que lo corrija.',
+    fixTimeOwnApprovedMoveErr:'Usted no puede pasar un turno aprobado desde su propio nombre ni a su propio nombre. Pida a otro encargado que lo corrija.',
     fixTimeLabelRate:'Pago por hora de este turno ($)', fixTimeRateSaveBtn:'Cambiar la tarifa',
     fixTimeRateNote:'Un turno conserva la tarifa con la que se trabajó, también después de un aumento. Cámbiela solo si estaba mal.',
     fixTimeRateNowNote:'Su tarifa actual es de %s por hora. Este turno conserva la tarifa con la que se trabajó. Cámbiela solo si estaba mal.',

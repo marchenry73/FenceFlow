@@ -1156,6 +1156,10 @@
      badge shape everywhere: 6px corners, 12px words (the 12px floor). */
   .pill{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;
         border:1px solid transparent;white-space:nowrap}
+  /* "Option: Better" while nothing is chosen yet has no tone: without an
+     outline it read as loose bold words in the Status cell. Before .ok and
+     .na so a chosen / not chosen mark keeps its own border. */
+  .pill.jc-option{border-color:var(--line)}
   .pill.ok{background:var(--ok-bg);color:var(--ok-fg);border-color:var(--ok)}
   .pill.wait{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn)}
   .pill.no{background:var(--bad-bg);color:var(--bad-fg);border-color:var(--bad)}
@@ -11090,7 +11094,12 @@ const lostReasonOf = j => (lostReasons && lostReasons.get(String(j.id))) || '';
    not named; before r123 there are none. */
 let jobOptionMarks = new Map();
 async function loadJobOptionMarks(){
+  // Only the newest read may paint: the page load's read and the one after an
+  // option is renamed can overlap, and the older one landing last put the old
+  // name back until the next load.
+  const ask = loadJobOptionMarks.ask = (loadJobOptionMarks.ask || 0) + 1;
   const got = await readOptionGroups(pagedRows, db);
+  if (ask !== loadJobOptionMarks.ask) return;
   if (got.error) { console.warn('loadJobOptionMarks failed:', got.error); return; }
   jobOptionMarks = optionMarks(got.rows);
 }
@@ -14142,9 +14151,13 @@ async function textSupplierOrder(){
   try {
     const letter = await supplierOrderLetter(o, chosen, on);
     if (!letter) return;
-    let copied = false;
-    try { await navigator.clipboard.writeText(letter.text); copied = true; } catch (_) { /* said below */ }
+    // The texting app first, in the click's own turn. The copy is started
+    // before it (it needs the click too) and only waited on after: a real
+    // clipboard answers a task later, and Safari opens nothing by then.
+    let copy = null, copied = false;
+    try { copy = navigator.clipboard.writeText(letter.text); } catch (_) { /* no clipboard here */ }
     window.open(orderTextHref(tel, letter.text));
+    try { if (copy) { await copy; copied = true; } } catch (_) { /* said below */ }
     msg('soMsg', tr(copied ? 'soTextCopied' : 'soTextOpened', supplier.name) + (canEdit() ? ' ' + tr('soTextMark') : ''), 'ok');
   } catch (e) {
     msg('soMsg', tr('errNetwork'), 'err');
@@ -17604,6 +17617,42 @@ function ownApprovedClockChange(t, patch, roster, uid){
      Number(patch.break_minutes) !== Number(t.break_minutes ?? NaN));
 }
 
+/* The other half of the same rule (r132's second trigger): an approved shift
+   is not moved from or to your own name by you. Without it the first rule was
+   one detour long: move it to a colleague, correct it as "somebody else's",
+   move it back. */
+function ownApprovedWorkerMove(t, patch, roster, uid){
+  if (!t || !t.approved_at || !uid || !patch) return false;
+  if (!Object.prototype.hasOwnProperty.call(patch, 'employee_sync_id')) return false;
+  const was = blankWorkerId(t.employee_sync_id), now = blankWorkerId(patch.employee_sync_id);
+  if (was === now) return false;
+  const mine = (id) => (roster || []).some(e => e && String(e.sync_id) === id &&
+    e.profile_id && String(e.profile_id) === String(uid));
+  return mine(was) || mine(now);
+}
+
+/* What the sheet's two time boxes really change. The boxes show minutes; a
+   phone's clock keeps seconds. Sending back a box nobody touched cut the
+   seconds off both ends of every corrected shift, and (since r132) made any
+   save on your own approved shift, even one that only moved the worker or
+   added a break note, look like a change of hours. A box that still shows
+   what the shift holds is left out of the write. */
+function fixTimeClockPatch(t, startVal, endVal){
+  const out = {};
+  if (!t.started_at || startVal !== forLocalInput(t.started_at)) out.started_at = new Date(startVal).toISOString();
+  if (!t.ended_at || endVal !== forLocalInput(t.ended_at)) out.ended_at = new Date(endVal).toISOString();
+  return out;
+}
+
+/* r132's refusals carry a hint, so a reader whose roster cannot tell whose
+   shift it is (no profile_id without SEE_PAY) still gets the sentence in
+   their own language and not the database's English. '' = not one of them. */
+function fixTimeRefusalKey(error){
+  const hint = String(error && error.hint || '');
+  return hint === 'own_approved_shift' ? 'fixTimeOwnApprovedErr'
+       : hint === 'own_approved_shift_worker' ? 'fixTimeOwnApprovedMoveErr' : '';
+}
+
 async function saveFixTime(){
   const t = fixingShift;
   if (!t) return;
@@ -17630,7 +17679,7 @@ async function saveFixTime(){
   // slipped date that turns eight hours into two hundred.
   if ((end - start) > 20*36e5) return msg('fixTimeMsg',tr('fixTimeTooLong'),'err');
 
-  const patch = { started_at: start.toISOString(), ended_at: end.toISOString(),
+  const patch = { ...fixTimeClockPatch(t, startVal, endVal),
                    correction_reason: reason, ...worker.patch };
   // Left blank on purpose leaves break_minutes untouched -- the key is simply
   // omitted from the patch, so a manager correcting only the times does not
@@ -17651,8 +17700,15 @@ async function saveFixTime(){
     }
     patch.break_minutes = breakMin;
   }
-  if (ownApprovedClockChange(t, patch, employees, profile && profile.id)) {
-    return msg('fixTimeMsg', tr('fixTimeOwnApprovedErr'), 'err');
+  // Not asked of the owner: the owner pays the wages, and in a company with
+  // one login "ask another manager" has nobody behind it (r132 agrees).
+  if (!(profile && profile.role === 'OWNER')) {
+    if (ownApprovedClockChange(t, patch, employees, profile && profile.id)) {
+      return msg('fixTimeMsg', tr('fixTimeOwnApprovedErr'), 'err');
+    }
+    if (ownApprovedWorkerMove(t, patch, employees, profile && profile.id)) {
+      return msg('fixTimeMsg', tr('fixTimeOwnApprovedMoveErr'), 'err');
+    }
   }
 
   // .select('id') so the save is judged on what it CHANGED, not on the absence
@@ -17663,7 +17719,7 @@ async function saveFixTime(){
   // corrected" for it. An empty answer is not good news.
   const { data: changedRows, error } = await db.from('time_entries')
     .update(patch).eq('id', t.id).select('id');
-  if (error) return msg('fixTimeMsg', error.message, 'err');
+  if (error) return msg('fixTimeMsg', fixTimeRefusalKey(error) ? tr(fixTimeRefusalKey(error)) : error.message, 'err');
   if (!changedRows || !changedRows.length) return msg('fixTimeMsg', tr('fixTimeNothingChangedErr'), 'err');
   const attached = worker.changed;
   closeFixTime();
