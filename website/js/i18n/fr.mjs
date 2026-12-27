@@ -1156,6 +1156,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     fixTimeWorkerNotOurs:'Cette personne n\'est pas de cette entreprise. Choisissez quelqu\'un dans la liste.',
     fixTimeWorkerSavedMsg:'Quart corrigé et rattaché. Il compte maintenant dans les heures de cette personne.',
     fixTimeNothingChangedErr:'Rien n\'a été enregistré : ce quart n\'est plus ici, ou il ne vous appartient pas de le modifier. Rechargez la page et regardez à nouveau.',
+    fixTimeOwnApprovedErr:'C\'est votre propre quart et il est déjà approuvé : ses heures restent telles qu\'elles ont été payées. Demandez à un autre responsable de le corriger.',
     fixTimeLabelRate:'Paie à l’heure pour ce quart ($)', fixTimeRateSaveBtn:'Changer le taux',
     fixTimeRateNote:'Un quart garde le taux auquel il a été travaillé, même après une augmentation. Ne le changez que s’il était faux.',
     fixTimeRateNowNote:'Son taux actuel est de %s l’heure. Ce quart garde le taux auquel il a été travaillé. Ne le changez que s’il était faux.',

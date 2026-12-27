@@ -1170,6 +1170,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     fixTimeWorkerNotOurs:'That person is not on this company. Pick somebody from the list.',
     fixTimeWorkerSavedMsg:'Shift corrected and attached. It now counts towards that person\'s hours.',
     fixTimeNothingChangedErr:'Nothing was saved — this shift is no longer here, or it is not yours to change. Reload the page and look again.',
+    fixTimeOwnApprovedErr:'This is your own shift and it is already approved, so its hours stay as they were paid. Ask another manager to correct it.',
     fixTimeLabelRate:'Pay per hour for this shift ($)', fixTimeRateSaveBtn:'Change the rate',
     fixTimeRateNote:'A shift keeps the rate it was worked at, also after a raise. Change it only if it was wrong.',
     fixTimeRateNowNote:'Their rate now is %s an hour. This shift keeps the rate it was worked at. Change it only if it was wrong.',

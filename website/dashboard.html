@@ -17584,6 +17584,26 @@ function openFixTime(id){
 
 function closeFixTime(){ fixingShift = null; $('fixTimeSheet').style.display = 'none'; }
 
+/* Your own shift, once it is approved, keeps the hours it was paid on: the
+   person being paid does not correct them (approve_time_entry already refuses
+   to let you approve your own). supabase_r132 refuses it server-side for every
+   signed-in caller; this says it in a sentence first. "Yours" is the stored
+   worker's login (employees.profile_id = you), as is_my_shift() reads it; a
+   roster read without profile_id (crew_roster) cannot tell, and the server
+   still decides. Only the clock counts: start, finish, break. Compared by
+   moment, so a sheet saved with the same minutes is not a change. */
+function ownApprovedClockChange(t, patch, roster, uid){
+  if (!t || !t.approved_at || !uid || !patch) return false;
+  const who = blankWorkerId(t.employee_sync_id);
+  const emp = (roster || []).find(e => e && String(e.sync_id) === who);
+  if (!emp || !emp.profile_id || String(emp.profile_id) !== String(uid)) return false;
+  const moved = (k) => Object.prototype.hasOwnProperty.call(patch, k) &&
+    new Date(patch[k]).getTime() !== new Date(t[k]).getTime();
+  return moved('started_at') || moved('ended_at') ||
+    (Object.prototype.hasOwnProperty.call(patch, 'break_minutes') &&
+     Number(patch.break_minutes) !== Number(t.break_minutes ?? NaN));
+}
+
 async function saveFixTime(){
   const t = fixingShift;
   if (!t) return;
@@ -17630,6 +17650,9 @@ async function saveFixTime(){
       return msg('fixTimeMsg', tr('fixTimeBreakTooLong', breakMin, shiftMin.toFixed(0)), 'err');
     }
     patch.break_minutes = breakMin;
+  }
+  if (ownApprovedClockChange(t, patch, employees, profile && profile.id)) {
+    return msg('fixTimeMsg', tr('fixTimeOwnApprovedErr'), 'err');
   }
 
   // .select('id') so the save is judged on what it CHANGED, not on the absence
