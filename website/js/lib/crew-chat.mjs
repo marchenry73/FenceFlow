@@ -86,6 +86,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
   let visit = 0;               // moves every time another chat is opened
   let sendingIn = -1;          // the visit whose box holds the message that is on its way
   let about = null;            // { kind: 'reply' | 'edit', m }
+  let held = null;             // { text, about }: the box as it was when Edit was pressed, back when the edit ends
   let menu = null;             // { id, kind: 'react' | 'more' }: the one message whose buttons are open
   let since = null;            // how far back this chat was opened up; null is the newest PAGE
   let all = false;             // nothing older is left
@@ -541,12 +542,23 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
 
   /** What is in the box of the chat being left, half written or refused, stays with that chat. */
   function keepDraft() {
-    const text = $('chatText').value;
-    // Words being changed are still in their message; a message on its way speaks for itself (send).
-    if (!open || about?.kind === 'edit' || (sending && sendingIn === visit) || (!text.trim() && !pending.length)) return;
+    // Words being changed are still in their message: what is kept is the box as it was before Edit.
+    const editing = about?.kind === 'edit';
+    const text = editing ? held?.text ?? '' : $('chatText').value;
+    const answering = editing ? held?.about ?? null : about;
+    held = null;
+    // A message on its way speaks for itself (send).
+    if (!open || (sending && sendingIn === visit) || (!text.trim() && !pending.length)) return;
     // Still the message that failed: the same id, in case it arrived and only the answer was lost.
     const same = failedId && failedText === text.trim() && failedFiles === pending.map(p => p.n).join();
-    unsent.set(open, [...(unsent.get(open) || []), { id: same ? failedId : null, text, list: [...pending], went: [], about }]);
+    unsent.set(open, [...(unsent.get(open) || []), { id: same ? failedId : null, text, list: [...pending], went: [], about: answering }]);
+  }
+
+  /** The edit is over (saved, cancelled, or left for a reply): the box as it was before it. */
+  function unhold() {
+    $('chatText').value = held?.text ?? '';
+    about = held?.about ?? null;
+    held = null;
   }
 
   /** The first thing written in a chat that never went goes back in its box, ready to send. */
@@ -651,7 +663,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     sending = false;
     $('chatSend').disabled = false;
     if (!next) return;
-    if (about?.m.id === m.id) { about = null; $('chatText').value = ''; }
+    if (about?.kind === 'edit' && about.m.id === m.id) unhold();
     replace(next);
     await refresh();
   }
@@ -705,9 +717,12 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
   async function act(m, what) {
     menu = null;
     if (what === 'reply' || what === 'edit') {
-      if (about?.kind === 'edit') $('chatText').value = '';
+      if (what === 'edit') {
+        // A second Edit keeps the draft from before the first.
+        if (about?.kind !== 'edit') held = { text: $('chatText').value, about };
+        $('chatText').value = m.body;
+      } else if (about?.kind === 'edit') unhold();
       about = { kind: what, m };
-      if (what === 'edit') $('chatText').value = m.body;
       paintThread();
       $('chatText').focus();
       return;
@@ -719,8 +734,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
   }
 
   function dropAbout() {
-    if (about?.kind === 'edit') $('chatText').value = '';
-    about = null;
+    if (about?.kind === 'edit') unhold(); else about = null;
     paintAbout();
   }
 
@@ -846,7 +860,7 @@ export function createCrewChat({ db, $, tr, esc, me, company, jobs, dateLocale, 
     forget();
     unsent.clear(); visit++; // the next person to sign in here sees none of it
     links.clear();
-    live = null; liveOk = false; about = null; menu = null; since = null; seen = []; typing = new Map();
+    live = null; liveOk = false; about = null; held = null; menu = null; since = null; seen = []; typing = new Map();
     channel = null; chats = []; open = null; messages = []; team = []; people = [];
   }
 
