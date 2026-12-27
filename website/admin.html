@@ -1457,6 +1457,11 @@ const TL = {
     confirmPromoteTitle:'Promote this release?',
     confirmPromoteBody:'"%s" will become visible to every company, not just the ones it currently goes to. This cannot be undone from here -- publishing a fresh limited release is how you\'d narrow it again.',
     promoteBtn:'Promote',
+    releaseWithdrawBtn:'Withdraw',
+    confirmWithdrawTitle:'Withdraw this release?',
+    confirmWithdrawBody:'No phone that checks for an update from now on is offered "%s". Phones that already installed it keep it: a fix has to go out as a new build. %s Promote it again to put it back.',
+    withdrawFallsBackTo:'Phones on an older build are offered "%s" instead, if it is newer than theirs.',
+    withdrawFallsBackToNothing:'No other release is out to everyone, so phones are offered no update until you publish one.',
     confirmMoneyChangeTitle:'Change what %s pays?',
     confirmMoneyChangeBody:'%s. They are not told, and nothing here takes a payment — it changes what the next bill is worked out from.',
     confirmMoneyChangeLabel:'Change it',
@@ -1818,6 +1823,11 @@ const TL = {
     confirmPromoteTitle:'¿Promover esta versión?',
     confirmPromoteBody:'"%s" pasará a ser visible para todas las empresas, no solo las que la reciben ahora. Esto no se puede deshacer desde aquí — publicar una nueva versión limitada es la forma de reducirla de nuevo.',
     promoteBtn:'Promover',
+    releaseWithdrawBtn:'Retirar',
+    confirmWithdrawTitle:'¿Retirar esta versión?',
+    confirmWithdrawBody:'A ningún teléfono que busque una actualización a partir de ahora se le ofrecerá "%s". Los teléfonos que ya la instalaron la conservan: una corrección tiene que salir como una compilación nueva. %s Promuévala de nuevo para volver a ofrecerla.',
+    withdrawFallsBackTo:'A los teléfonos con una compilación anterior se les ofrecerá "%s" en su lugar, si es más nueva que la suya.',
+    withdrawFallsBackToNothing:'Ninguna otra versión está publicada para todos, así que no se ofrecerá ninguna actualización hasta que publique una.',
     confirmMoneyChangeTitle:'¿Cambiar lo que paga %s?',
     confirmMoneyChangeBody:'%s. No se les avisa, y esto no cobra ningún pago — cambia sobre qué se calcula la próxima factura.',
     confirmMoneyChangeLabel:'Cambiarlo',
@@ -2179,6 +2189,11 @@ const TL = {
     confirmPromoteTitle:'Promouvoir cette version ?',
     confirmPromoteBody:'« %s » deviendra visible pour toutes les entreprises, pas seulement celles qui la reçoivent actuellement. Ceci ne peut pas être annulé d\'ici — publier une nouvelle version limitée est la façon de la restreindre à nouveau.',
     promoteBtn:'Promouvoir',
+    releaseWithdrawBtn:'Retirer',
+    confirmWithdrawTitle:'Retirer cette version ?',
+    confirmWithdrawBody:'Aucun téléphone qui cherche une mise à jour à partir de maintenant ne se verra proposer « %s ». Les téléphones qui l\'ont déjà installée la gardent : une correction doit sortir comme une nouvelle build. %s Promouvez-la à nouveau pour la remettre.',
+    withdrawFallsBackTo:'Les téléphones sur une build plus ancienne se verront proposer « %s » à la place, si elle est plus récente que la leur.',
+    withdrawFallsBackToNothing:'Aucune autre version n\'est publiée pour tout le monde : aucune mise à jour ne sera proposée tant que vous n\'en publiez pas une.',
     confirmMoneyChangeTitle:'Changer ce que paie %s ?',
     confirmMoneyChangeBody:'%s. Ils ne sont pas prévenus, et ceci ne prélève aucun paiement — cela change la base de calcul de la prochaine facture.',
     confirmMoneyChangeLabel:'Changer',
@@ -5261,9 +5276,33 @@ function renderReleases() {
       <td>${audienceCell}</td>
       <td class="nowrap">${day(r.released_at)}</td>
       <td>${r.download_url ? `<a href="${esc(r.download_url)}" target="_blank" rel="noopener">${esc(tr('releaseDownload'))}</a>` : '—'}<br>
-        ${limited ? `<button data-promote="${esc(r.id)}" style="margin-top:6px">${esc(tr('releasePromoteBtn'))}</button>` : ''}</td>
+        ${limited ? `<button data-promote="${esc(r.id)}" style="margin-top:6px">${esc(tr('releasePromoteBtn'))}</button>` : ''}
+        ${!limited || names.length || releaseAudienceError
+          ? `<button class="danger" data-withdraw="${esc(r.id)}" style="margin-top:6px">${esc(tr('releaseWithdrawBtn'))}</button>` : ''}</td>
     </tr>`;
   }).join('');
+
+  // Taking a bad build back: admin_demote_release, the inverse of the promote
+  // below (supabase_p2_release_rollback.sql, live). It stops the build being
+  // OFFERED; it cannot uninstall it, and the dialog says so, and which release
+  // phones fall back to. Not drawn on a row already withdrawn (limited, nobody
+  // named): there is nothing left to take back.
+  document.querySelectorAll('[data-withdraw]').forEach(b =>
+    b.addEventListener('click', async () => {
+      const r = releases.find(x => x.id === b.dataset.withdraw);
+      const now = new Date();
+      const fallback = releases
+        .filter(x => x !== r && x.audience !== 'limited'
+          && !(x.available_from && new Date(x.available_from) > now))
+        .sort((a, c) => Number(c.version_code) - Number(a.version_code))[0];
+      await adminAction('admin_demote_release', { target_id: b.dataset.withdraw }, {
+        title: tr('confirmWithdrawTitle'),
+        body: tr('confirmWithdrawBody', r ? r.version_name : '',
+          fallback ? tr('withdrawFallsBackTo', fallback.version_name) : tr('withdrawFallsBackToNothing')),
+        confirmLabel: tr('releaseWithdrawBtn'),
+        danger: true,
+      }, b);
+    }));
 
   document.querySelectorAll('[data-promote]').forEach(b =>
     b.addEventListener('click', async () => {
