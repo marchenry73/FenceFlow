@@ -5403,3 +5403,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** inventory gap (f): any login could overwrite the customer's change-order signature in storage.
 - **Strongest argument against:** r137 is dangerous if run early: every phone on 1.1573/1.1656 still upserts change-order drawings and would be refused (the 17 Sep fault). The header says so in capitals; the app half alone changes nothing a user sees (file names are unique per capture).
 - **Tests:** ChangeOrderDrawingIsWriteOnceTest 3 (pins the SQL's folder list to the Kotlin set); gradle and website suite: see the commit message.
+
+## 2026-12-28 ~05:30: "Paid in full" is measured against the agreed price on the server too (a781)
+- **What:** `paidInFullAt` / `readJobForMoney` in `_shared/record-payment.ts`; the cleared-payment recorder, the refund recorder and stripe-webhook's own booking rank the status against `billableTotal` instead of `contract_total`.
+- **Why:** inventory 28 Dec: contract_total moves after acceptance, so a job paid its whole agreed price stayed "Deposit paid" (or a deposit read "Paid in full") on every list that reads the status, while the phone and office said otherwise.
+- **Strongest argument against:** a job with an accepted price now costs one more read (change orders) per payment, and a failure of that read answers 500 where it used to book; the processor retries, and the ledger upsert is idempotent. The a4 SQL trigger for money recorded by a login still uses contract_total (up-only).
+- **Tests:** a781 12/12 (8 red before the fix, including both Stripe-path cases); the 15 payment test files 200 tests, 0 fail; whole website suite: see the commit message. Never run against Stripe, Square or Deno.

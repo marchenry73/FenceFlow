@@ -18,6 +18,13 @@
 
 // For square-webhook, which takes everything it shares about payments from here.
 export { currentSquareToken } from "./square-token.ts";
+import {
+  billableTotal,
+  CHANGE_ORDER_COLUMNS,
+  CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG,
+  changeOrderInputs,
+  missingAcceptanceFlag,
+} from "./quote-deposit.ts";
 
 /**
  * A money write that is allowed to fail loudly.
@@ -138,6 +145,71 @@ export function nextPaymentStatus(args: {
   return wantedRank < currentRank ? wanted : current;
 }
 
+/** What a booking reads of the job beside its own columns: the acceptance. */
+const ACCEPTANCE_COLUMNS = "accepted_total, signed_at, quote_approved_at, reapproval_required_at";
+
+/**
+ * One job, read for a money write: `columns` plus the acceptance columns
+ * [paidInFullAt] needs. A database the price-stability columns never reached
+ * (supabase_r6_price_stability.sql) is read with `columns` alone, so the
+ * function books exactly as it did before rather than refusing every payment
+ * until the SQL lands. Null means no such job; a failed read throws.
+ */
+// deno-lint-ignore no-explicit-any
+export async function readJobForMoney(admin: any, what: string, companyId: string, jobSyncId: string,
+  columns: string): Promise<any> {
+  const read = (cols: string) => admin.from("jobs")
+    .select(cols)
+    .eq("company_id", companyId)
+    .eq("sync_id", jobSyncId)
+    .maybeSingle();
+  let res = await read(columns + ", " + ACCEPTANCE_COLUMNS);
+  if (res?.error && /accepted_total/.test(String(res.error?.message ?? ""))) res = await read(columns);
+  return mustRead(what, Promise.resolve(res));
+}
+
+/**
+ * THE FIGURE "PAID IN FULL" IS MEASURED AGAINST: what the customer agreed to.
+ *
+ * billableTotal (quote-deposit.ts), the rule the phone (JobMoney.billableTotal),
+ * the office, the quote page and every payment link already bill against: the
+ * accepted price plus extra work signed since, while an acceptance stands;
+ * contract_total otherwise. The status used to be decided against
+ * contract_total alone, which moves after acceptance (a price-job commit, an
+ * old phone's live recompute): a job agreed at $9,710 whose contract_total
+ * drifted to $13,410 stayed "Deposit paid" after the whole $9,710 came in, and
+ * one that drifted down read "Paid in full" on a deposit and dropped off the
+ * unpaid lists.
+ *
+ * The change orders are read only for a job with an accepted price on record
+ * (no other job needs them), and a failed read throws: billing a total that
+ * silently leaves signed extra work out is a guess, and the processor retries
+ * a 500.
+ */
+// deno-lint-ignore no-explicit-any
+export async function paidInFullAt(admin: any, companyId: string, jobSyncId: string, job: any): Promise<number> {
+  const contractTotal = Number(job?.contract_total || 0);
+  if (job?.accepted_total == null) return contractTotal;
+  const read = (cols: string) => admin.from("change_orders")
+    .select(cols)
+    .eq("company_id", companyId)
+    .eq("job_sync_id", jobSyncId);
+  let res = await read(CHANGE_ORDER_COLUMNS);
+  if (res?.error && missingAcceptanceFlag(res.error)) res = await read(CHANGE_ORDER_COLUMNS_BEFORE_ACCEPTANCE_FLAG);
+  const orders = await mustRead("read the job's change orders", Promise.resolve(res));
+  return billableTotal({
+    depositAmount: null,
+    contractTotal,
+    amountPaid: null,
+    refundedAmount: null,
+    acceptedTotal: Number(job.accepted_total),
+    signedAt: job.signed_at ?? null,
+    quoteApprovedAt: job.quote_approved_at ?? null,
+    reapprovalRequiredAt: job.reapproval_required_at ?? null,
+    changeOrders: changeOrderInputs(orders),
+  });
+}
+
 export interface ProcessorRefund {
   companyId: string;
   jobSyncId: string;
@@ -237,15 +309,11 @@ export async function recordClearedPayment(
   const paid = (ledger ?? []).reduce(
     (sum: number, r: any) => sum + Math.max(0, Number(r.amount || 0)), 0);
 
-  const job = await mustRead("read the job this payment is for", admin.from("jobs")
-    // contract_total, refunded_amount and payment_status join the read so the
-    // status below can be decided rather than assumed. recordRefund already
-    // reads the same three for the same purpose.
-    .select("id, sync_id, company_id, customer_name, deposit_amount, " +
-            "contract_total, refunded_amount, payment_status")
-    .eq("company_id", p.companyId)
-    .eq("sync_id", p.jobSyncId)
-    .maybeSingle());
+  // contract_total, refunded_amount and payment_status (and the acceptance,
+  // readJobForMoney) join the read so the status below can be decided rather
+  // than assumed. recordRefund reads the same for the same purpose.
+  const job = await readJobForMoney(admin, "read the job this payment is for", p.companyId, p.jobSyncId,
+    "id, sync_id, company_id, customer_name, deposit_amount, contract_total, refunded_amount, payment_status");
 
   if (!job) {
     return {
@@ -271,7 +339,7 @@ export async function recordClearedPayment(
      decides that, so nothing changes for a job this server has not priced. */
   const nextStatus = nextPaymentStatus({
     netPaid: paid - Number(job.refunded_amount || 0),
-    contractTotal: Number(job.contract_total || 0),
+    contractTotal: await paidInFullAt(admin, p.companyId, p.jobSyncId, job),
     current: String(job.payment_status ?? "UNPAID"),
     direction: "up",
   });
@@ -341,11 +409,8 @@ export async function recordRefund(
 
   // The trigger has already rebuilt the cached figures from the ledger by the
   // time the upsert returns, so these are post-refund numbers.
-  const job = await mustRead("read the job this refund is for", admin.from("jobs")
-    .select("id, amount_paid, refunded_amount, contract_total, payment_status")
-    .eq("company_id", r.companyId)
-    .eq("sync_id", r.jobSyncId)
-    .maybeSingle());
+  const job = await readJobForMoney(admin, "read the job this refund is for", r.companyId, r.jobSyncId,
+    "id, amount_paid, refunded_amount, contract_total, payment_status");
   if (!job) {
     return { recorded: true, reason: "refund in the ledger; the job has not synced from the phone yet" };
   }
@@ -354,7 +419,7 @@ export async function recordRefund(
   const current = String(job.payment_status ?? "UNPAID");
   const should = nextPaymentStatus({
     netPaid: net,
-    contractTotal: Number(job.contract_total || 0),
+    contractTotal: await paidInFullAt(admin, r.companyId, r.jobSyncId, job),
     current,
     direction: "down",
   });

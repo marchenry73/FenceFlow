@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { recordRefund, minorToMajor, mustRead, nextPaymentStatus } from "../_shared/record-payment.ts";
+import { recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, readJobForMoney } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -201,17 +201,13 @@ async function applyPaymentToJob(admin: any, payment: any) {
   //
   // Not there is fine; not KNOWN is not. mustRead throws, so a failed read is
   // never taken for a job that has yet to sync.
-  const job = await mustRead("read the job this payment is for", admin.from("jobs")
-    // contract_total, refunded_amount and payment_status join the read so the
-    // status below can be DECIDED rather than assumed -- see nextPaymentStatus
-    // in ../_shared/record-payment.ts. The shared recorder already reads the
-    // same three for the same purpose; this copy used to read none of them and
-    // wrote a flat DEPOSIT_PAID instead.
-    .select("id, sync_id, company_id, customer_name, deposit_amount, " +
-            "contract_total, refunded_amount, payment_status")
-    .eq("company_id", payment.company_id)
-    .eq("sync_id", payment.job_sync_id)
-    .maybeSingle());
+  // contract_total, refunded_amount and payment_status (and the acceptance,
+  // readJobForMoney) join the read so the status below can be DECIDED rather
+  // than assumed -- see nextPaymentStatus and paidInFullAt in
+  // ../_shared/record-payment.ts, which the shared recorder uses the same way.
+  const job = await readJobForMoney(admin, "read the job this payment is for",
+    payment.company_id, payment.job_sync_id,
+    "id, sync_id, company_id, customer_name, deposit_amount, contract_total, refunded_amount, payment_status");
 
   // Within one Stripe mode only.
   //
@@ -292,10 +288,12 @@ async function applyPaymentToJob(admin: any, payment: any) {
 
      One ladder now, in ../_shared/record-payment.ts, used by this path, by
      the shared recorder Square uses, and by the refund path. A job this
-     server has never priced still lands on DEPOSIT_PAID exactly as before. */
+     server has never priced still lands on DEPOSIT_PAID exactly as before.
+     Measured against what the customer agreed to (paidInFullAt), not the
+     contract_total that moves after acceptance. */
   const nextStatus = nextPaymentStatus({
     netPaid: paidDollars - Number(job.refunded_amount || 0),
-    contractTotal: Number(job.contract_total || 0),
+    contractTotal: await paidInFullAt(admin, payment.company_id, payment.job_sync_id, job),
     current: String(job.payment_status ?? "UNPAID"),
     direction: "up",
   });
