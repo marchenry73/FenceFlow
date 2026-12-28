@@ -5397,3 +5397,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** inventory gap (d): any login could re-point or blank a photo. Reading the sync also showed an honest loss: `toCloud` sends "" for a file the phone never had, so a second phone's removal blanked the cloud's path.
 - **Strongest argument against:** soft-delete stays open to every login; a phone that uploads its own copy after the cloud already holds a path keeps a local path the cloud ignores (both files exist, harmless). Not run on Postgres.
 - **Tests:** a780 6/6 (fails without the SQL file). Whole website suite: see the commit message.
+
+## 2026-12-28 ~04:40: a signed change order's drawing becomes write-once (phone half + r137, NOT APPLIED)
+- **What:** `FileSync.WRITE_ONCE_KINDS` gains "change-order" (now internal), so the phone uploads those drawings without upsert and treats "already there" as uploaded; r137 re-makes the storage policy with 'change-order' added.
+- **Why:** inventory gap (f): any login could overwrite the customer's change-order signature in storage.
+- **Strongest argument against:** r137 is dangerous if run early: every phone on 1.1573/1.1656 still upserts change-order drawings and would be refused (the 17 Sep fault). The header says so in capitals; the app half alone changes nothing a user sees (file names are unique per capture).
+- **Tests:** ChangeOrderDrawingIsWriteOnceTest 3 (pins the SQL's folder list to the Kotlin set); gradle and website suite: see the commit message.

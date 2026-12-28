@@ -65,9 +65,15 @@ object FileSync {
 
     /**
      * Kinds the server treats as write-once: the customer's signature on the
-     * quote and the final sign-off. Nothing in the product ever replaces one.
+     * quote, the final sign-off, and a signed change order's drawing. Nothing
+     * in the product ever replaces one: every capture gets a new file name
+     * (a change order signed again is a new file, ChangeOrderEdits.signedFor).
+     *
+     * "change-order" is here BEFORE the server holds it (r137, which must not
+     * be run until every phone has this build): a phone that still asks for an
+     * upsert on a write-once folder is refused even for a new file.
      */
-    private val WRITE_ONCE_KINDS = setOf("signature", "final-sign-off")
+    internal val WRITE_ONCE_KINDS = setOf("signature", "final-sign-off", "change-order")
 
     private fun looksLikeAlreadyThere(e: Throwable): Boolean {
         val text = generateSequence(e) { it.cause }
