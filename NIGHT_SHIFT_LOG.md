@@ -5391,3 +5391,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** inventory section 1, the row-security line, worst three first; (a) lets "charge card on file" take one customer's money for another's job.
 - **Strongest argument against:** none of the three ran on Postgres (no PGlite here); the tests read the SQL's shape and the clients. The current_user test in r134/r135 assumes the definer functions are owned by a role other than authenticated/anon (postgres on Supabase). r133 leaves nobody but the server able to take a card off a job. Found while writing: `hold_money_columns('unit_price')` on INSERT, the one-line r135, would have zeroed every new company's seeded catalog (seed runs in create_company_with_owner before the profile is OWNER), so not used.
 - **Tests:** a777 5/5, a778 6/6, a779 4/4 (each fails without its SQL file). Whole website suite: see the commit message. No Kotlin changed, so gradle not run.
+
+## 2026-12-28 ~04:00: a photo row keeps its file and its job (r136, NOT APPLIED; a780)
+- **What:** `hold_photo_file_and_job` (job_photos, before update, DEFINER, claims-judged like r133): job_sync_id and sync_id held at OLD; storage_path write-once.
+- **Why:** inventory gap (d): any login could re-point or blank a photo. Reading the sync also showed an honest loss: `toCloud` sends "" for a file the phone never had, so a second phone's removal blanked the cloud's path.
+- **Strongest argument against:** soft-delete stays open to every login; a phone that uploads its own copy after the cloud already holds a path keeps a local path the cloud ignores (both files exist, harmless). Not run on Postgres.
+- **Tests:** a780 6/6 (fails without the SQL file). Whole website suite: see the commit message.
