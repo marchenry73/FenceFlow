@@ -1257,6 +1257,8 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     settingsGateRateMsg:'A gate rate cannot be negative — it is copied onto every new job. Nothing was saved.',
     numRangeErr:'%s has to be between %s and %s. Nothing was saved.',
     numBelowZeroErr:'%s cannot be below zero. Nothing was saved.',
+    numUnreadableErr:'%s is not a number: type digits only, with no $, % or words. Nothing was saved.',
+    numUnreadableAnyErr:'One of the number boxes holds something that is not a number: type digits only, with no $, % or words. Nothing was saved.',
     settingsWasteMsg:'Waste has to be between 0 and 100 percent. Nothing was saved.',
     settingsPaceHead:'How fast your crew installs',
     settingsPaceNote:'A schedule, not a price. FenceFlowApp divides a job’s fence feet by this to say how many days the work takes, and it reaches no quote and nobody’s wage. Leave it empty and a phone uses 125 feet a day. It reaches an owner’s or a manager’s phone — a crew member’s phone stays on 125, because the short list of settings a crew phone is allowed to read does not include this one. Hours in a workday and break time stay on each phone.',

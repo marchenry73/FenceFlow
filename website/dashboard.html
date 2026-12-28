@@ -6397,6 +6397,7 @@ import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markC
   CREW_HOLD_LIST_COLUMNS, crewStops, crewHoldStillMatters, crewHoldLine, crewHoldRowsWith, crewHoldSameAs } from './js/lib/crew-hold.mjs';
 import { jobStepGroups, readJobSteps } from './js/lib/job-steps.mjs';
 import { mayEditTip, tipBoxValue, tipPatchOf, tipsOfPeriod, tipsLineHtml } from './js/lib/job-tip.mjs';
+import { unreadableNumberBox, numberBoxLabel } from './js/lib/number-boxes.mjs';
 import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mjs';
 import { offBookedCount } from './js/lib/cal-crew.mjs';
 import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso, siteDays, offOnJob } from './js/lib/crew-days-off.mjs';
@@ -6830,6 +6831,19 @@ function outOfRange(ids, where){
   const name = el.closest('div')?.querySelector('label')?.textContent || '';
   msg(where, el.max ? tr('numRangeErr', name, el.min, el.max) : tr('numBelowZeroErr', name), 'err');
   el.focus();
+  return true;
+}
+/** Says so and returns true when one of these boxes holds text the browser
+    could not read as a number ("15%", "$1500", "25/hr"). Such a box reads as
+    '', and num('') is 0, so a save wrote a real 0 over a markup, a deposit or a
+    pay rate and said Saved. Asked first by every save that reads number boxes;
+    a box emptied on purpose is not this. js/lib/number-boxes.mjs, a775. */
+function notANumber(ids, where){
+  const el = unreadableNumberBox(ids.map(id => $(id)));
+  if (!el) return false;
+  const name = numberBoxLabel(el);
+  msg(where, name ? tr('numUnreadableErr', name) : tr('numUnreadableAnyErr'), 'err');
+  el.focus?.();
   return true;
 }
 /* HOURS AS PEOPLE READ THEM. A clocked-hours figure in the office language's
@@ -18937,6 +18951,9 @@ function openCatItemDialog(existing, forcedType){
 
 async function saveCatItemDialog(){
   if(!canEdit()) return;
+  // Text the browser could not read as a number would be saved as a price of 0
+  // (the height box has its own sentence below). a775.
+  if (typeof notANumber === 'function' && notANumber(['ci_price', 'ci_covers', 'ci_supplier'], 'catItemDialogMsg')) return;
   const form = {
     name: $('ci_name').value.trim(),
     fence_type: $('ci_fence_type').value,
@@ -23236,6 +23253,9 @@ async function refreshTiers(){
 
 async function saveTierDialog(){
   if(!canEdit()) return;
+  // Text the browser could not read as a number would be saved as 0. a775.
+  if (typeof notANumber === 'function'
+      && notANumber(['t_labor_rate', 't_labor_flat', 't_markup', 't_discount', 't_sort'], 'tierDialogMsg')) return;
   const form = {
     name: $('t_name').value.trim(),
     labor_rate_per_ft: num($('t_labor_rate').value),
@@ -29084,6 +29104,8 @@ function rememberJobSheetFill(){
 
 async function saveJob(){
   if(!openJob||!canEdit()) return;
+  // "15%" in Markup reads as an emptied box, and would be saved as 0. a775.
+  if (typeof notANumber === 'function' && notANumber(J_NUM.map(k => 'j_' + k), 'jobMsg')) return;
   const patch={};
   // ONLY WHAT WAS EDITED HERE. The whole sheet used to go back, so adding a
   // note to a job opened an hour ago also wrote back its old status over the
@@ -31024,6 +31046,10 @@ function wizStepPricingHtml(){
 }
 
 async function wizSavePricing(){
+  // Text the browser could not read as a number would be saved as a rate of 0. a775.
+  if (typeof notANumber === 'function' && notANumber(['wz_tax', 'wz_markup', 'wz_discount', 'wz_labor_ft',
+    'wz_labor_flat', 'wz_min_charge', 'wz_min_labor_charge', 'wz_waste', 'wz_gate_rate', 'wz_teardown_feet',
+    'wz_teardown_flat', 'wz_teardown_ft', 'wz_trash_haul'], 'wizMsg')) return false;
   const patch = {
     tax_rate_percent:num($('wz_tax').value), markup_percent:num($('wz_markup').value),
     discount_percent:num($('wz_discount').value), labor_rate_per_ft:num($('wz_labor_ft').value),
@@ -31388,6 +31414,8 @@ function wizStepScheduleHtml(){
 }
 
 async function wizSaveSchedule(){
+  // "$1500" in the deposit box reads as empty, and would be saved as no deposit. a775.
+  if (typeof notANumber === 'function' && notANumber(['wz_deposit', 'wz_sched_hours'], 'wizMsg')) return false;
   const patch = {
     estimated_duration_hours: num($('wz_sched_hours').value),
     assigned_employee_sync_id: $('wz_sched_crew').value || null,
@@ -35054,6 +35082,8 @@ async function showEmp(id){
 async function saveEmp(){
   if(!canEdit()) return;
   const emp = openEmp;   // whose sheet this was when Save was pressed
+  // "25/hr" in a rate box reads as empty, and would be saved as a rate of 0. a775.
+  if (typeof notANumber === 'function' && notANumber(['e_hourly_rate', 'e_per_foot_rate'], 'empMsg')) return;
   const patch={name:($('e_name').value||'').trim(),role:$('e_role').value,phone:$('e_phone').value,
     email:$('e_email').value,notes:$('e_notes').value};
   // A nameless row is a blank line on the Team list and in every crew picker.
@@ -35363,6 +35393,10 @@ async function saveSettings(){
   // num('') is 0, so leaving a box empty used to write a real zero over a real
   // figure -- a blank minimum charge became no minimum at all. Blank numerics
   // are simply left out, and the server keeps whatever is already there.
+  //
+  // A box holding text the browser could not read ("7%") also reads as blank:
+  // it was left out and the page still said Saved. It is refused by name. a775.
+  if (typeof notANumber === 'function' && notANumber(SET_NUM, 'setMsg')) return;
   const payload={};
   // Boxes written to a second place further down.
   const SET_TWICE=['s_businessName','s_phone','s_license','s_email','s_spacing','s_pw','s_ph','s_bags'];
