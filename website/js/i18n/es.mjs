@@ -2053,6 +2053,8 @@ hoaMaybeSentMsg:'No llegó una respuesta clara, así que la carta a %s puede hab
     empLabelLinkedLogin:'Acceso vinculado', empLinkedLoginNone:'No vinculado',
     empLinkedLoginNote:'Conecte a este miembro de la cuadrilla con uno de los accesos de su empresa para que pueda ver sus propias horas corregidas y aceptarlas o disputarlas desde el teléfono. Nadie ve el pago ni los registros de otros miembros de la cuadrilla a través de esto.',
     empLinkedLoginTaken:'%s ya está vinculado a %s',
+    empLinkedLoginUnread:'Vinculado (no se pudo cargar la lista de accesos)',
+    empLinkedLoginGone:'Vinculado a un acceso que ya no está en su equipo',
     empLinkedLoginSavedOk:'Vinculado a %s.', empLinkedLoginRemovedOk:'Acceso desvinculado.',
     empLinkedLoginConflictErr:'Ese acceso se acaba de vincular a otro miembro de la cuadrilla. Elija de nuevo.',
     empEmailingMsg:'Enviando correo a %s…', empInviteEmailedMsg:'Invitación enviada por correo a %s.',

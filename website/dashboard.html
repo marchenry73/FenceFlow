@@ -34982,11 +34982,13 @@ async function sendCrewInviteNow(emp){
 // company id itself. Re-fetched each time the crew editor opens rather than
 // cached across the session: a login this account just removed on the
 // Billing tab must not still be offered here as something to attach.
-let companyMemberOptions = null;
+// A read that fails answers null, never [] (a776): an empty list left the
+// picker on "Not linked", and the next Save unlinked the person's login.
 async function loadCompanyMemberOptions(){
-  const { data, error } = await db.rpc('company_members');
-  companyMemberOptions = error ? [] : (data || []);
-  return companyMemberOptions;
+  try {
+    const { data, error } = await db.rpc('company_members');
+    return error || !Array.isArray(data) ? null : data;
+  } catch { return null; }
 }
 
 /* profile_id is what both acknowledge_my_shift and dispute_my_shift check
@@ -35010,8 +35012,15 @@ function renderLinkSelect(members){
   const sel = $('e_profile_id');
   const taken = linkedElsewhereMap();
   const current = openEmp?.profile_id || '';
-  sel.innerHTML = `<option value="">${esc(tr('empLinkedLoginNone'))}</option>` +
-    members.map(m=>{
+  const list = members || [];
+  // The stored login is always one of the choices, so the picker opens on it
+  // and a Save that did not touch it leaves it alone: when the list could not
+  // be read, or the login is no longer on it. Unlinking stays a choice. a776.
+  const kept = current && !list.some(m=>m.id===current)
+    ? `<option value="${esc(current)}" selected>${esc(tr(members ? 'empLinkedLoginGone' : 'empLinkedLoginUnread'))}</option>`
+    : '';
+  sel.innerHTML = `<option value="">${esc(tr('empLinkedLoginNone'))}</option>` + kept +
+    list.map(m=>{
       const other = taken.get(m.id);
       const disabled = other && m.id !== current;
       const label = other && m.id !== current
@@ -35075,7 +35084,7 @@ async function showEmp(id){
   $('e_profile_id').previousElementSibling && ($('e_profile_id').previousElementSibling.style.display = openEmp ? '' : 'none');
   $('e_link_note').style.display = openEmp ? '' : 'none';
   if(openEmp){
-    renderLinkSelect(companyMemberOptions || await loadCompanyMemberOptions());
+    renderLinkSelect(await loadCompanyMemberOptions());
   }
   $('empOverlay').classList.add('on');
 }

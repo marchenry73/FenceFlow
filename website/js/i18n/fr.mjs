@@ -2053,6 +2053,8 @@ hoaMaybeSentMsg:'Aucune réponse claire n\'est revenue : la lettre à %s est peu
     empLabelLinkedLogin:'Accès lié', empLinkedLoginNone:'Non lié',
     empLinkedLoginNote:'Reliez ce membre de l\'équipe à l\'un des accès de votre entreprise afin qu\'il puisse voir ses propres heures corrigées et les accepter ou les contester depuis le téléphone. Personne ne voit la paie ni les dossiers des autres membres de l\'équipe par ce biais.',
     empLinkedLoginTaken:'%s est déjà lié à %s',
+    empLinkedLoginUnread:'Lié (la liste des accès n\'a pas pu être chargée)',
+    empLinkedLoginGone:'Lié à un accès qui ne fait plus partie de votre équipe',
     empLinkedLoginSavedOk:'Lié à %s.', empLinkedLoginRemovedOk:'Accès délié.',
     empLinkedLoginConflictErr:'Cet accès vient d\'être lié à un autre membre de l\'équipe. Choisissez-en un autre.',
     empEmailingMsg:'Envoi d\'un courriel à %s…', empInviteEmailedMsg:'Invitation envoyée par courriel à %s.',

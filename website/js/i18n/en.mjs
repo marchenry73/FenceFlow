@@ -2068,6 +2068,8 @@ hoaMaybeSentMsg:'No clear answer came back, so the letter to %s may have gone. C
     empLabelLinkedLogin:'Linked login', empLinkedLoginNone:'Not linked',
     empLinkedLoginNote:'Connect this crew member to one of your company\'s logins so they can see their own corrected hours and accept or dispute them from the phone. Nobody sees pay or other crew members\' records through this.',
     empLinkedLoginTaken:'%s is already linked to %s',
+    empLinkedLoginUnread:'Linked (the list of logins could not be loaded)',
+    empLinkedLoginGone:'Linked to a login no longer on your team',
     empLinkedLoginSavedOk:'Linked to %s.', empLinkedLoginRemovedOk:'Login unlinked.',
     empLinkedLoginConflictErr:'That login just got linked to another crew member. Pick again.',
     empEmailingMsg:'Emailing %s…', empInviteEmailedMsg:'Invite emailed to %s.',
