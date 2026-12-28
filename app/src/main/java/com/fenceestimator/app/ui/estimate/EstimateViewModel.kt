@@ -11,6 +11,7 @@ import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.MaterialItem
 import com.fenceestimator.app.data.Repository
+import com.fenceestimator.app.data.signedWith
 import com.fenceestimator.app.estimate.DrawingScale
 import com.fenceestimator.app.estimate.EstimateEngine
 import com.fenceestimator.app.estimate.PdfExporter
@@ -1026,13 +1027,7 @@ class EstimateViewModel(
         val agreed = totals.value
         viewModelScope.launch {
             repository.recordSignedAcceptance(
-                current.copy(
-                    signatureImagePath = path,
-                    signedAt = System.currentTimeMillis(),
-                    signedContractTotal = agreed.grandTotal,
-                    signedLinearFeet = agreed.billableLinearFeet,
-                    acceptedTotal = agreed.grandTotal.takeIf { it > 0.005 } ?: current.acceptedTotal
-                )
+                current.signedWith(path, agreed.grandTotal, agreed.billableLinearFeet)
             )
         }
     }

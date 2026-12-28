@@ -23,6 +23,7 @@ import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FieldChange
 import com.fenceestimator.app.data.signedFor
+import com.fenceestimator.app.data.signedWith
 import com.fenceestimator.app.data.withCustomerToldAboutHold
 import com.fenceestimator.app.data.withTerms
 import io.github.jan.supabase.postgrest.postgrest
@@ -803,13 +804,7 @@ class JobDetailViewModel(
         val agreed = contractTotal.value
         viewModelScope.launch {
             repository.recordSignedAcceptance(
-                current.copy(
-                    signatureImagePath = path,
-                    signedAt = System.currentTimeMillis(),
-                    signedContractTotal = agreed.grandTotal,
-                    signedLinearFeet = agreed.billableLinearFeet,
-                    acceptedTotal = agreed.grandTotal.takeIf { it > 0.005 } ?: current.acceptedTotal
-                )
+                current.signedWith(path, agreed.grandTotal, agreed.billableLinearFeet)
             )
         }
     }

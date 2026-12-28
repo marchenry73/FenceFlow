@@ -8,6 +8,7 @@ import com.fenceestimator.app.data.NO_MONEY_HERE
 import com.fenceestimator.app.data.PaymentStatus
 import com.fenceestimator.app.data.PermitStatus
 import com.fenceestimator.app.data.Repository
+import com.fenceestimator.app.data.awaitsItsOwnUpload
 import com.fenceestimator.app.estimate.EstimateEngine
 import com.fenceestimator.app.estimate.JobMoney
 import io.github.jan.supabase.postgrest.postgrest
@@ -2174,7 +2175,10 @@ internal fun CloudJob.mergeOnto(local: Job, keepMoney: Boolean = false): Job = l
     paymentLinkUrl = if (keepMoney) local.paymentLinkUrl else paymentLinkUrl.ifBlank { local.paymentLinkUrl },
     paymentLinkAmount = if (keepMoney) local.paymentLinkAmount else (if (paymentLinkAmount > 0.0) paymentLinkAmount else local.paymentLinkAmount),
     surveyStoragePath = surveyStoragePath ?: local.surveyStoragePath,
-    signatureStoragePath = signatureStoragePath ?: local.signatureStoragePath,
+    // A drawing signed here and not up yet keeps waiting for its own upload:
+    // the cloud's path for the same signature is the earlier drawing's.
+    signatureStoragePath = if (local.awaitsItsOwnUpload(CloudTime.parseMillis(signedAt))) null
+        else signatureStoragePath ?: local.signatureStoragePath,
     finalSignOffStoragePath = finalSignOffStoragePath ?: local.finalSignOffStoragePath,
     depositAmount = if (keepMoney) local.depositAmount else depositAmount,
     // Follows the figure it describes. Taking the cloud's deposit but
@@ -2710,7 +2714,13 @@ internal fun ownerRowToPush(
     val cleared = COLUMNS_THAT_CAN_BE_CLEARED
         .filter { it !in ours && (it in base || (newPicture && it.startsWith("calibration_"))) }
         .associateWith { JsonNull }
-    return JsonObject(full.filterKeys { it !in theirs } + unassigned + cleared)
+    // Signed again here, the new drawing not up yet (Job.signedWith): the
+    // cloud's drawing is the earlier signature's, and left in place stood
+    // under the new date and price on every other phone.
+    val signedAgain = if ("signed_at" in crewChangedKeys(ours, base).orEmpty() && "signed_at" in ours &&
+        "signature_storage_path" !in ours && "signature_storage_path" in base
+    ) mapOf("signature_storage_path" to JsonNull) else emptyMap()
+    return JsonObject(full.filterKeys { it !in theirs } + unassigned + cleared + signedAgain)
 }
 
 /**
