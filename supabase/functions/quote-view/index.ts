@@ -2534,7 +2534,11 @@ Deno.serve(async (req) => {
   if (connError) return tryAgain("the card connection");
 
   // The first open is worth knowing about; later opens are just reading.
-  if (!job.quote_viewed_at) {
+  // Not the office's own Open (quote.html passes its &office=1 on): the owner
+  // checking the quote is not her first look, and "sent, not opened" and the
+  // "you looked but did not answer" nudge both read this stamp. Anyone may add
+  // the mark; all it does is leave this one stamp unwritten.
+  if (!job.quote_viewed_at && url.searchParams.get("office") !== "1") {
     await admin.from("jobs").update({ quote_viewed_at: new Date().toISOString() })
       .eq("id", job.id);
   }

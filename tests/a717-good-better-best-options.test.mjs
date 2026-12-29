@@ -260,7 +260,9 @@ test("the SQL file is marked NOT APPLIED and adds the two columns, nothing dropp
 function drawOptions(q, lang) {
   const els = {};
   const $ = (id) => (els[id] ??= { style: { display: "none" }, textContent: "", innerHTML: "" });
-  new Function("$", "quote", "LANG", `${TABLE}
+  // OFFICE_MARK: a customer's page ('' as the page starts); a784 checks the office's.
+  new Function("$", "quote", "LANG", `let OFFICE_MARK = '';
+    ${TABLE}
     ${grabLine("money")}
     ${grabLine("esc")}
     ${["tr", "renderOptions"].map(grabFn).join("\n")}

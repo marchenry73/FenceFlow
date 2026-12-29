@@ -33,7 +33,8 @@ test("the office opening the quote sends no language, so hers stays", () => {
 });
 
 test("the page's fetch uses that answer", () => {
-  assert.match(PAGE, /fetch\(API\+'\/quote-view\?t='\+encodeURIComponent\(token\)\+READER_LANG\)/);
+  // (+OFFICE_MARK since a784, which checks that mark.)
+  assert.match(PAGE, /fetch\(API\+'\/quote-view\?t='\+encodeURIComponent\(token\)\+READER_LANG\+OFFICE_MARK\)/);
 });
 
 test("the office's two Open buttons mark their link; the copy and the letters do not", () => {

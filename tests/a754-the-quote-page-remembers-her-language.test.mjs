@@ -106,7 +106,8 @@ async function open(query, { t = {}, fail = {} } = {}) {
 test("the page asks for its quote in the language it is shown in", () => {
   // READER_LANG is '&lang='+LANG, except on the office's own opens (a755).
   assert.match(PAGE, /const READER_LANG = office \? '' : '&lang='\+LANG;/);
-  assert.match(PAGE, /fetch\(API\+'\/quote-view\?t='\+encodeURIComponent\(token\)\+READER_LANG\)/);
+  // (+OFFICE_MARK since a784: '' on a customer's page, so her GET is as before.)
+  assert.match(PAGE, /fetch\(API\+'\/quote-view\?t='\+encodeURIComponent\(token\)\+READER_LANG\+OFFICE_MARK\)/);
 });
 
 test("quote-view keeps the last language the page was read in, one row per job", async () => {

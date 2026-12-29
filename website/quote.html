@@ -1459,6 +1459,8 @@ const friendly=e=>(e instanceof TypeError)
 const token=new URLSearchParams(location.search).get('t')||'';
 
 let quote=null;
+// '&office=1' when the office's own Open buttons (or the phone's) opened this page, else ''.
+let OFFICE_MARK='';
 
 async function load(){
   applyStaticText();
@@ -1482,7 +1484,10 @@ async function load(){
   try { office = new URLSearchParams(location.search).get('office') === '1'; } catch (e) { /* no URL API */ }
   const READER_LANG = office ? '' : '&lang='+LANG;
   /* END READER LANG */
-  try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)+READER_LANG); }
+  // And the office's open is not her first look either: quote-view stamps
+  // "viewed" only for a GET without it. The option cards keep it too.
+  OFFICE_MARK = office ? '&office=1' : '';
+  try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)+READER_LANG+OFFICE_MARK); }
   catch(e){ fail(tr('noServer')); return; }
   const j=await r.json().catch(()=>({}));
   // 400 and 404 are the server saying there is no such quote. Anything else is
@@ -1510,7 +1515,7 @@ function renderOptions(){
   const el=$('optionsRow');
   const q=quote||{};
   const isToken=t=>/^[0-9a-f-]{36}$/.test(String(t||''));
-  const link=t=>'?t='+t+'&lang='+LANG;
+  const link=t=>'?t='+t+'&lang='+LANG+OFFICE_MARK;
   let html='';
   if(!q.cancelledAt && q.approvalBlocked==='option_chosen' && q.optionChosen && isToken(q.optionChosen.token)){
     html='<a class="opt-go" href="'+esc(link(q.optionChosen.token))+'">'+esc(tr('optionChosenLink'))+'</a>';
