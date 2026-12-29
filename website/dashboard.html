@@ -11994,6 +11994,11 @@ function renderBilling(){
       status === 'trialing' && row?.has_subscription
                             ? tr('billPlanPickedLine', plan || tr('billYourWord'), trial ? tr('billStartsOnSuffix',trial) : tr('billStartsWhenTrialEnds')) :
       status === 'trialing' ? tr('billFreeTrialWord') + (plan?tr('billOfPlanSuffix',plan):'') + (trial?tr('billUntilSuffix',trial):'') + (trial ? tr('billPickPlanSuffix') : '.') :
+      // A company that signed itself up is 'pending' with 30 free days (r75)
+      // and was told only "No plan yet": the date its month ends was nowhere.
+      // No plan named: 'crew' on that row is the free month's tier, not a pick.
+      status === 'pending' && trial && !row?.has_subscription && d(row.trial_ends_at) > new Date()
+                            ? tr('billFreeTrialWord') + tr('billUntilSuffix', trial) + tr('billPickPlanSuffix') :
       status === 'past_due' ? tr('billPastDueMsg') :
       status === 'canceled' ? tr('billCanceledMsg') :
                               tr('billNoPlanYetMsg');

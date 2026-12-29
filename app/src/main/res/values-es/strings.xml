@@ -2570,6 +2570,15 @@
     <string name="wipe_notice_body">Este teléfono se borró al iniciar sesión, porque los trabajos que tenía pertenecían a otra cuenta. No se perdió nada: solo se borra cuando el trabajo de esa cuenta ya está guardado, o cuando los datos eran la demostración.</string>
     <string name="wipe_notice_dismiss">Entendido</string>
     <string name="grace_notice_days">Un pago no se procesó. FenceFlow seguirá funcionando %1$d día(s) más y luego se detendrá hasta que se arregle la tarjeta: consulta Facturación.</string>
+    <string name="trial_your_plan">Su plan</string>
+    <string name="trial_your_plan_named">Su plan %1$s</string>
+    <string name="trial_plan_starts_today">%1$s comienza hoy: su tarjeta se cobra hoy.</string>
+    <string name="trial_plan_starts_tomorrow">%1$s comienza mañana: su tarjeta se cobra entonces.</string>
+    <string name="trial_plan_starts_in">%1$s comienza en %2$d días: su tarjeta se cobra entonces.</string>
+    <string name="trial_free_month_today">Su mes gratis termina hoy.</string>
+    <string name="trial_free_month_tomorrow">Su mes gratis termina mañana.</string>
+    <string name="trial_free_month_in">Su mes gratis termina en %1$d días.</string>
+    <string name="trial_free_month_pick">Para seguir, elija un plan en el sitio web de FenceFlowApp.</string>
     <string name="mode_help_draw">Toca cada esquina de la línea de la cerca. Cada toque añade un lado y la longitud se va sumando.</string>
     <string name="mode_help_calibrate">Fija la escala: toca dos puntos cuya distancia conozcas y escribe esa distancia. Nada se puede cotizar hasta que lo hagas.</string>
     <string name="mode_help_gate">Toca un lado para poner un portón. El portón se cobra por pie de abertura, no por portón.</string>

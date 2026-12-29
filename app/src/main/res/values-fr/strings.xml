@@ -2570,6 +2570,15 @@
     <string name="wipe_notice_body">Ce téléphone a été vidé à votre connexion, car les chantiers qu’il contenait appartenaient à un autre compte. Rien n’a été perdu : il ne se vide que lorsque le travail de ce compte est déjà enregistré, ou lorsqu’il s’agissait de la démonstration.</string>
     <string name="wipe_notice_dismiss">Compris</string>
     <string name="grace_notice_days">Un paiement n’a pas abouti. FenceFlow fonctionne encore %1$d jour(s), puis s’arrêtera jusqu’à ce que la carte soit réglée — voir Facturation.</string>
+    <string name="trial_your_plan">Votre forfait</string>
+    <string name="trial_your_plan_named">Votre forfait %1$s</string>
+    <string name="trial_plan_starts_today">%1$s démarre aujourd’hui — votre carte est débitée aujourd’hui.</string>
+    <string name="trial_plan_starts_tomorrow">%1$s démarre demain — votre carte sera débitée à ce moment-là.</string>
+    <string name="trial_plan_starts_in">%1$s démarre dans %2$d jours — votre carte sera débitée à ce moment-là.</string>
+    <string name="trial_free_month_today">Votre mois gratuit se termine aujourd’hui.</string>
+    <string name="trial_free_month_tomorrow">Votre mois gratuit se termine demain.</string>
+    <string name="trial_free_month_in">Votre mois gratuit se termine dans %1$d jours.</string>
+    <string name="trial_free_month_pick">Pour continuer, choisissez un forfait sur le site FenceFlowApp.</string>
     <string name="mode_help_draw">Touchez chaque coin de la ligne de clôture. Chaque appui ajoute un côté et la longueur s’additionne.</string>
     <string name="mode_help_calibrate">Définissez l’échelle : touchez deux points dont vous connaissez la distance, puis saisissez-la. Rien ne peut être chiffré avant.</string>
     <string name="mode_help_gate">Touchez un côté pour y poser un portail. Un portail est facturé au pied d’ouverture, pas à l’unité.</string>

@@ -2648,6 +2648,15 @@
     <string name="wipe_notice_body">This phone was cleared when you signed in, because the jobs on it belonged to a different account. Nothing was lost: it only clears once that account’s work is already saved, or when the data was the demo.</string>
     <string name="wipe_notice_dismiss">Got it</string>
     <string name="grace_notice_days">A payment did not go through. FenceFlow keeps working for %1$d more day(s), then stops until the card is sorted out — see Billing.</string>
+    <string name="trial_your_plan">Your plan</string>
+    <string name="trial_your_plan_named">Your %1$s plan</string>
+    <string name="trial_plan_starts_today">%1$s starts today — your card is charged today.</string>
+    <string name="trial_plan_starts_tomorrow">%1$s starts tomorrow — your card is charged then.</string>
+    <string name="trial_plan_starts_in">%1$s starts in %2$d days — your card is charged then.</string>
+    <string name="trial_free_month_today">Your free month ends today.</string>
+    <string name="trial_free_month_tomorrow">Your free month ends tomorrow.</string>
+    <string name="trial_free_month_in">Your free month ends in %1$d days.</string>
+    <string name="trial_free_month_pick">To keep going, pick a plan on the FenceFlowApp website.</string>
     <string name="mode_help_draw">Tap each corner of the fence line. Every tap adds a side, and the length adds up as you go.</string>
     <string name="mode_help_calibrate">Set the scale: tap two spots you know the distance between, then type that distance. Nothing can be priced until you do.</string>
     <string name="mode_help_gate">Tap a side to put a gate in it. A gate is charged per foot of opening, not per gate.</string>

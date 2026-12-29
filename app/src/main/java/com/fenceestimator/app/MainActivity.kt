@@ -684,7 +684,10 @@ class MainActivity : FragmentActivity() {
                                                 )
                                             }
                                         }
-                                        if (svc?.subscribed == true && daysLeft != null && daysLeft in 0..7) {
+                                        val trialNotice = com.fenceestimator.app.cloud.TrialNotice.of(svc)
+                                        if (svc != null && daysLeft != null &&
+                                            trialNotice?.kind == com.fenceestimator.app.cloud.TrialNotice.Kind.PLAN_STARTS
+                                        ) {
                                             // Somebody who has already picked a plan
                                             // during their trial is not deciding
                                             // anything any more -- a card is on file
@@ -702,12 +705,14 @@ class MainActivity : FragmentActivity() {
                                             // miss: "today" is charged TODAY, not "then" -- the
                                             // card is charged the moment the trial ends, and on
                                             // day zero that moment is today, not some later "then".
-                                            val plan = svc.plan.trim()
-                                                .let { if (it.isBlank()) "Your" else it.lowercase().replaceFirstChar { c -> c.uppercase() } }
+                                            val planName = svc.plan.trim()
+                                            val plan = if (planName.isBlank()) stringResource(R.string.trial_your_plan)
+                                                else stringResource(R.string.trial_your_plan_named,
+                                                    planName.lowercase().replaceFirstChar { c -> c.uppercase() })
                                             val bannerText = when {
-                                                daysLeft <= 0 -> "Your $plan plan starts today — your card is charged today."
-                                                daysLeft == 1 -> "Your $plan plan starts tomorrow — your card is charged then."
-                                                else -> "Your $plan plan starts in $daysLeft days — your card is charged then."
+                                                daysLeft <= 0 -> stringResource(R.string.trial_plan_starts_today, plan)
+                                                daysLeft == 1 -> stringResource(R.string.trial_plan_starts_tomorrow, plan)
+                                                else -> stringResource(R.string.trial_plan_starts_in, plan, daysLeft)
                                             }
                                             androidx.compose.material3.Surface(
                                                 color = MaterialTheme.colorScheme.secondaryContainer,
@@ -720,16 +725,19 @@ class MainActivity : FragmentActivity() {
                                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                                 )
                                             }
-                                        } else if (svc?.subscriptionStatus == "trialing" &&
-                                            daysLeft != null && daysLeft <= 3
+                                        } else if (daysLeft != null &&
+                                            trialNotice?.kind == com.fenceestimator.app.cloud.TrialNotice.Kind.FREE_TIME_ENDS
                                         ) {
                                             androidx.compose.material3.Surface(
                                                 color = MaterialTheme.colorScheme.errorContainer,
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Text(
-                                                    if (daysLeft <= 1) "Your trial ends today. Get in touch to keep your data flowing."
-                                                    else "Your trial ends in $daysLeft days.",
+                                                    when {
+                                                        daysLeft <= 0 -> stringResource(R.string.trial_free_month_today)
+                                                        daysLeft == 1 -> stringResource(R.string.trial_free_month_tomorrow)
+                                                        else -> stringResource(R.string.trial_free_month_in, daysLeft)
+                                                    } + " " + stringResource(R.string.trial_free_month_pick),
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
