@@ -2217,9 +2217,11 @@ function render(){
 /* What pressing the button would actually collect, or 0 if nothing.
    depositDue comes from the same rule create-payment-link charges by, so
    the figure on the button is the figure on the card. The fallback to
-   q.deposit is for a page cached from before that field existed. */
-function dueNow(){
-  if(!quote || !quote.paymentsReady) return 0;
+   q.deposit is for a page cached from before that field existed.
+   withoutCards: the same figure for a company that cannot take cards (the
+   Cash App link), where the card button itself is offered nothing. */
+function dueNow(withoutCards){
+  if(!quote || (!quote.paymentsReady && !withoutCards)) return 0;
   // The work is finished: the button takes everything that is left, deposit
   // included. Under 50 cents the card processor refuses it.
   if(quote.workFinished){
@@ -2293,7 +2295,8 @@ const PAY_FIELD={cashapp:'cashApp',zelle:'zelle',wire:'wire',cash:'cash'};
  * it, and because a figure typed by hand at a kerbside is a figure that can be
  * wrong.
  *
- * THE AMOUNT COMES FROM dueNow(), the same source the card button uses, and it
+ * THE AMOUNT COMES FROM dueNow(true), the card button's own rule without its
+ * "cards switched on" gate (a company with no cards is who uses this), and it
  * is the DEPOSIT or nothing -- never a second opinion about what is owed. This
  * file's rule is that no figure is restated ("a second copy of the total in a
  * second place is how the two come to disagree") and a link is a second place.
@@ -2515,7 +2518,7 @@ function renderHowToPay(q, balance){
           // appended to it -- unlike the Cash App link, it was CREATED for an
           // amount, and quote-view has already refused to send it here unless
           // that amount still matches what is due.
-          const tap = (p.key==='cashapp') ? cashAppLink(p.value, dueNow())
+          const tap = (p.key==='cashapp') ? cashAppLink(p.value, dueNow(true))
                     : (p.key==='link') ? p.value : null;
           return '<div class="pm-val" id="pmv'+i+'">'
             + (tap ? '<a href="'+esc(tap)+'" target="_blank" rel="noopener">'+esc(p.value)+'</a>'

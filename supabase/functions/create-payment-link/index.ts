@@ -1012,7 +1012,17 @@ Deno.serve(async (req) => {
         // up, for the balance only. Nobody is being committed to anything
         // there; it is a debt that already exists.
         const owesOnSignedContract = body.kind === "balance" && qjob.status === "COMPLETED" && signedInPerson(qjob);
-        if (!owesOnSignedContract) return unavailable();
+        if (!owesOnSignedContract) {
+          // She did approve, and the office's change to the drawing withdrew it
+          // (reapp_withdraw_approval). Her page, opened before that, still
+          // shows the button; "no longer available" told her the quote was
+          // gone. The token holder already sees the withdrawal on quote-view,
+          // so saying it here tells a stranger nothing new.
+          if (!qjob.reapproval_required_at) return unavailable();
+          if (qjob.cancelled_at) return json({ code: "job_cancelled" }, 409);
+          if (qjob.status === "DECLINED") return json({ code: "quote_unavailable" }, 409);
+          return json({ code: "reapproval_pending", error: "The price changed after you approved it. Please approve the new price first." }, 409);
+        }
       }
 
       // The office cancelled this job (a date; the status and the approval stay
@@ -1443,7 +1453,7 @@ async function makeLink(
     // homeowner's own quoteToken link, above) never reaches this arithmetic at
     // all in that state: reapp_withdraw_approval() clears quote_approved_at to
     // null when it sets reapproval_required_at, so door two's own
-    // `if (!qjob.quote_approved_at) return 404` refuses it first. Door one
+    // `if (!qjob.quote_approved_at)` refuses it first (reapproval_pending). Door one
     // (here) has no equivalent gate, so nothing stopped it from billing the
     // live, un-agreed figure -- real money, on two real jobs (James Bond:
     // signed $35,240, live $36,290; John Beaunissant: signed $15,540, live

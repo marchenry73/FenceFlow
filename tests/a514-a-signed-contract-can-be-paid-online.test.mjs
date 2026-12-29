@@ -151,7 +151,8 @@ test("the page and the server refuse the same jobs", async () => {
     ["not finished", { status: "ACCEPTED" }, 404],
     ["never signed", { signed_at: null }, 404],
     ["no signed price on record", { accepted_total: null }, 404],
-    ["a drawing change withdrew the agreement", { reapproval_required_at: SIGNED }, 404],
+    // 409 reapproval_pending since a786: the new price is waiting for her yes.
+    ["a drawing change withdrew the agreement", { reapproval_required_at: SIGNED }, 409],
     ["cancelled", { cancelled_at: SIGNED }, 409],
     ["paid in full", { amount_paid: 5000 }, 400],
   ]) {
