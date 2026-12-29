@@ -108,6 +108,7 @@
 
 import { corsHeaders, errorResponse, isUuid, json, loadAccountAsCaller, mailCaller, readJsonBody, triggerCaller } from "../_shared/mail/caller.ts";
 import type { MailCaller } from "../_shared/mail/caller.ts";
+import { permissionFor } from "../_shared/job-push.ts";
 import { accountStatusFor, errorBody, forCustomHost, MailError, MESSAGES, redact } from "../_shared/mail/errors.ts";
 import type { MailErrorCode } from "../_shared/mail/errors.ts";
 import { denoResolver, resolveAndCheck, resolvePreset, validateCustomHost, ZOHO_REGIONS } from "../_shared/mail/hosts.ts";
@@ -1559,16 +1560,13 @@ async function sendParsed(caller: MailCaller, deps: SendDeps, req: SendRequest, 
  *    has stopped paying does not get FenceFlowApp spending its Resend quota on a
  *    letter queued before it lapsed.
  *
- *    ONE GAP, STATED RATHER THAN HIDDEN: can_use_company_mail() reads
- *    auth.uid() and has_permission() has no form that takes a user id, so the
- *    full gate cannot be re-asked for somebody else without parameterising a
- *    function that many RLS policies depend on. The checks above cover a
- *    departure, a demotion to CREW, a company change and a lapsed company;
- *    they do NOT cover SEE_MONEY being revoked from a non-CREW role between
- *    scheduling and sending. That letter was composed and addressed by that
- *    person while they held the right, so sending it is the action they
- *    already authorised -- but it is a gap, and closing it means giving
- *    has_permission a uid form as its own change.
+ *    can_use_company_mail() reads auth.uid(), which is null here, so the gate
+ *    is asked again in its own terms by mayStillUseMail(): SEE_MONEY through
+ *    permissionFor (job-push.ts, the copy of has_permission a test holds to
+ *    the SQL), then the owner's "Company email" switch in mail_access. Until
+ *    29 Dec neither was asked, and a letter went out for somebody whose mail
+ *    the owner had since switched off; its draft is readable by its author
+ *    alone, so nobody else could stop it.
  *
  *  - A letter about a job that ended after it was written, or a quote for a
  *    job that is already over. Nobody is watching when this goes, and "here is
@@ -1680,6 +1678,23 @@ async function refuseIfJobIsOver(admin: MailCaller["admin"], draft: Row, company
   }
 }
 
+/**
+ * can_use_company_mail() (supabase_mail.sql) for a named person: SEE_MONEY,
+ * and OWNER, or their mail_access row, or MANAGER with no row. CREW, the
+ * company and its standing are asked by the caller. An unread switch is not a
+ * yes: the letter waits for the next sweep.
+ */
+async function mayStillUseMail(admin: MailCaller["admin"], profile: Row, authorId: string, companyId: string): Promise<boolean> {
+  const role = String(profile.role ?? "");
+  if (!permissionFor(role, String(profile.permission_overrides ?? ""), "SEE_MONEY")) return false;
+  if (role === "OWNER") return true;
+  const { data: access, error } = await admin
+    .from("mail_access").select("allowed")
+    .eq("company_id", companyId).eq("profile_id", authorId).maybeSingle();
+  if (error) throw new ScheduledRetry("Whether the sender may still use company email could not be read.");
+  return access ? access.allowed === true : role === "MANAGER";
+}
+
 async function sendOneScheduled(
   admin: MailCaller["admin"],
   deps: SendDeps,
@@ -1715,13 +1730,16 @@ async function sendOneScheduled(
 
   // The author, as they stand NOW -- not as they stood when this was queued.
   const { data: profile, error: profileError } = await admin
-    .from("profiles").select("company_id, role").eq("id", authorId).maybeSingle();
+    .from("profiles").select("company_id, role, permission_overrides").eq("id", authorId).maybeSingle();
   if (profileError) throw new ScheduledRetry("The sender's account could not be read.");
   if (!profile) throw new ScheduledRefusal("The person who scheduled this no longer has an account.");
   const role = String(profile.role ?? "");
   if (role === "CREW") throw new ScheduledRefusal("The person who scheduled this may no longer send mail.");
   if (String(profile.company_id ?? "") !== companyId) {
     throw new ScheduledRefusal("The person who scheduled this has moved to another company.");
+  }
+  if (!(await mayStillUseMail(admin, profile, authorId, companyId))) {
+    throw new ScheduledRefusal("Not sent: the person who scheduled this no longer has company email.");
   }
 
   const { data: allowed, error: allowedError } = await admin.rpc("company_allowed", { cid: companyId });

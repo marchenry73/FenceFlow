@@ -232,6 +232,17 @@ test("no company name falls back to MAIL_FROM_NAME, then to FenceFlowApp -- neve
   }
 });
 
+test("a company email that is not an address is left off the letter, not handed over for the provider to refuse (29 Dec)", async () => {
+  resetEnv();
+  for (const [companyEmail, expected] of [["call the office", undefined], ["", undefined],
+    ["Acme <office@acme.example.test>", "office@acme.example.test"]]) {
+    const mail = fakeMail();
+    const r = await invite({ db: fakeDb({ companyEmail }), mail });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(mail.sent[0].reply_to, expected, companyEmail);
+  }
+});
+
 test("a MAIL_FROM that is not an address is 'not set up yet', not a letter handed to the provider to refuse", async () => {
   resetEnv({ MAIL_FROM: "not an address" });
   const mail = fakeMail();

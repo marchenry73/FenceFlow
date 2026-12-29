@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, readJobForMoney } from "../_shared/record-payment.ts";
+import { firstTelling, recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, readJobForMoney } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -251,16 +251,21 @@ async function applyPaymentToJob(admin: any, payment: any) {
   // ledger itself -- cash, check and card together, the same rule the app
   // uses. Summing job_payments here counted Stripe alone and stamped a
   // Stripe-only figure over a job that also had cash on it.
+  //
+  // The day it came and the office's note are written once. Stripe retries for
+  // days when anything after this line fails, and every retry moved the
+  // payment to its own day and blanked the note: see firstTelling.
+  const ledgerId = "stripe-" + payment.id;
+  const once = await firstTelling(admin, payment.company_id, ledgerId, "");
   await mustWrite("record the payment in the ledger",
     admin.from("payment_records").upsert({
-    sync_id: "stripe-" + payment.id,
+    sync_id: ledgerId,
     company_id: payment.company_id,
     job_sync_id: payment.job_sync_id,
     amount: Number(payment.amount_cents || 0) / 100,
     method: "CARD",
-    received_at: new Date().toISOString(),
+    ...once,
     reference: String(payment.stripe_id ?? ""),
-    note: "",
     recorded_by: "Stripe",
   }, { onConflict: "company_id,sync_id" }));
 
@@ -1408,16 +1413,17 @@ Deno.serve(async (req) => {
 
         // And back again if the company wins it.
         if (event.type === "charge.dispute.funds_reinstated") {
+          const ledgerId = "stripe-dispute-reinstated-" + String(dispute.id ?? "");
+          const once = await firstTelling(admin, request.company_id, ledgerId, "chargeback reversed in your favour");
           await mustWrite("book the reinstated funds",
             admin.from("payment_records").upsert({
-              sync_id: "stripe-dispute-reinstated-" + String(dispute.id ?? ""),
+              sync_id: ledgerId,
               company_id: request.company_id,
               job_sync_id: request.job_sync_id,
               amount: Math.abs(amount),
               method: "CARD",
-              received_at: new Date().toISOString(),
+              ...once,
               reference: String(dispute.id ?? ""),
-              note: "chargeback reversed in your favour",
               recorded_by: "Stripe",
             }, { onConflict: "company_id,sync_id" }));
         }

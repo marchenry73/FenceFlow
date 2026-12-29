@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { currentSquareToken, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
+import { currentSquareToken, firstTelling, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -447,16 +447,17 @@ Deno.serve(async (req) => {
         }
       }
       if (state === "WON" && disputeDebit) {
+        const ledgerId = "square-dispute-reinstated-" + disputeId;
+        const once = await firstTelling(admin, request.company_id, ledgerId, "chargeback reversed in your favour");
         await mustWrite("book the reinstated funds",
           admin.from("payment_records").upsert({
-            sync_id: "square-dispute-reinstated-" + disputeId,
+            sync_id: ledgerId,
             company_id: request.company_id,
             job_sync_id: request.job_sync_id,
             amount: Math.abs(amount),
             method: "CARD",
-            received_at: new Date().toISOString(),
+            ...once,
             reference: disputeId,
-            note: "chargeback reversed in your favour",
             recorded_by: "Square",
           }, { onConflict: "company_id,sync_id" }));
       }

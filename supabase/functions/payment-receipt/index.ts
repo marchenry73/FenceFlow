@@ -32,7 +32,7 @@
  * "already_sent" and sends nothing. Claimed BEFORE the provider call, for r31's
  * reason: a customer who did not get a receipt for a payment she knows she made
  * is a phone call, and a customer who got five thinks she was charged five
- * times.
+ * times. Given back only when the provider says outright that it sent nothing.
  *
  * THE WORDS ARE NOT IN THIS FILE. _shared/payment-receipt.ts holds every
  * sentence in three languages, as a pure function of facts, so all of it is
@@ -57,6 +57,8 @@ import { isSandbox } from "../_shared/sandbox.ts";
 
 const FN = "payment-receipt";
 const SEND_TIMEOUT_MS = 20_000;
+/** How long to wait before asking again after a 429, each time. */
+const BUSY_WAITS_MS = [1_500, 4_000];
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -298,20 +300,29 @@ Deno.serve(async (req) => {
     ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
   });
 
+  const post = () => fetch(mailUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${mailKey}`,
+      "Content-Type": "application/json",
+      // Same event, same key: the provider de-duplicates even if the claim
+      // above were somehow won twice.
+      "Idempotency-Key": `receipt-${paymentId}`,
+    },
+    body: payload,
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  });
   let res: Response;
   try {
-    res = await fetch(mailUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${mailKey}`,
-        "Content-Type": "application/json",
-        // Same event, same key: the provider de-duplicates even if the claim
-        // above were somehow won twice.
-        "Idempotency-Key": `receipt-${paymentId}`,
-      },
-      body: payload,
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-    });
+    res = await post();
+    // "Too many at once" is a burst, and it took nothing. The webhook asks for
+    // a receipt once, so this is the only place that can ask again.
+    for (const wait of BUSY_WAITS_MS) {
+      if (res.status !== 429) break;
+      await res.body?.cancel().catch(() => {});
+      await new Promise((done) => setTimeout(done, wait));
+      res = await post();
+    }
   } catch (e) {
     // The claim stands. See the header: not retried, logged, and the office can
     // send it by hand from the job's mail panel.
@@ -322,6 +333,15 @@ Deno.serve(async (req) => {
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     console.error(`${FN}: the mail provider refused`, res.status, detail.slice(0, 300));
+    // A 4xx says in words that nothing was sent, so the claim is given back: the
+    // row must not read as receipted, and asking again must be able to send. Any
+    // other answer may have gone out, and that claim stands. 409 is this
+    // idempotency key already in use, which is a send under way.
+    if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 409) {
+      const { error: backErr } = await db.from("job_payments")
+        .update({ receipt_sent_at: null }).eq("id", paymentId);
+      if (backErr) console.error(`${FN}: could not give the claim back`);
+    }
     return json({ state: "failed", status: res.status }, 502);
   }
 

@@ -6105,6 +6105,12 @@
         <span class="sub" id="impGuess" data-t="impGuess">(worked out from the columns — change it if that is wrong)</span>
       </div>
       <p class="sub" id="impCounts"></p>
+      <!-- Only for a job list that carries money already collected (previewImport). -->
+      <div id="impPaidOnBox" style="display:none;margin:0 0 10px">
+        <label data-t="impPaidOnLabel" for="impPaidOn">Date for money already collected</label>
+        <input type="date" id="impPaidOn" aria-describedby="impPaidOnNote" style="max-width:220px">
+        <p class="sub" id="impPaidOnNote" data-t="impPaidOnNote" style="margin:6px 0 0">The file does not say when each payment came in. This date keeps the old money out of this month’s figures and your QuickBooks file.</p>
+      </div>
       <div class="scroll"><table>
         <thead id="impHead"></thead>
         <tbody id="impRows"></tbody>
@@ -9334,7 +9340,9 @@ async function signUp(){
   // Stamped with the email it belongs to. Without that, an abandoned sign-up
   // sat in this browser and the NEXT person to sign in here silently became
   // the owner of a company named after someone else.
-  localStorage.setItem('ff_pending_company', JSON.stringify({name, company, email}));
+  // Storage can be refused (see rememberEmail); the account is made by now, so
+  // that must not read as a failed sign-up. The form asks again instead.
+  try { localStorage.setItem('ff_pending_company', JSON.stringify({name, company, email})); } catch (e) {}
   if(!data.session){
     setAuthMode('signin');
     // An address that already has an account: the sign-in service answers as
@@ -9367,7 +9375,7 @@ async function finishCompany(){
   const {error}=await db.rpc('create_company_with_owner',
     {company_name:company, owner_name:name});
   if(error) return msg('authMsg',error.message,'err');
-  localStorage.removeItem('ff_pending_company');
+  try { localStorage.removeItem('ff_pending_company'); } catch (e) {}
   await boot();
 }
 
@@ -9621,7 +9629,9 @@ async function boot(){
 
     // No company yet. If they told us its name at sign-up, create it now;
     // otherwise ask for it -- never bounce them to the phone app.
-    let pending = JSON.parse(localStorage.getItem('ff_pending_company')||'null');
+    let pending = null, notMade = null;
+    try { pending = JSON.parse(localStorage.getItem('ff_pending_company')||'null'); }
+    catch (e) { /* storage refused, or not ours to read: the form below asks */ }
     // Only the person who typed it may use it. Compared as the sign-in service
     // keeps addresses (lower case): a phone's capital first letter made the
     // person who typed it a stranger, and the business name was thrown away.
@@ -9632,11 +9642,24 @@ async function boot(){
     if (pending?.company) {
       const {error} = await db.rpc('create_company_with_owner',
         {company_name:pending.company, owner_name:pending.name||''});
-      if(!error){ localStorage.removeItem('ff_pending_company'); return boot(); }
+      // "Already belong" is an earlier try whose answer never arrived, or another
+      // tab: the business is there, so open it. The name is forgotten first, so
+      // this cannot go round twice.
+      if(!error || /already belong to a business/i.test(String(error.message||''))){
+        localStorage.removeItem('ff_pending_company'); return boot();
+      }
+      notMade = error;
     }
     signedInEmail = user.email || '';
     setAuthMode('company');
     if (pending?.company) { $('suCompany').value=pending.company; $('suName').value=pending.name||''; }
+    // Said, not swallowed: this form came up under "Creating your account…"
+    // with no word that the business had been tried and refused.
+    if (notMade) {
+      console.error('business not made at sign-up:', notMade);
+      msg('authMsg', tr('authErrCompanyNotMade', plainError(notMade.message || String(notMade))), 'err');
+    }
+    else if ($('authMsg').classList.contains('working')) { $('authMsg').className = 'msg'; $('authMsg').textContent = ''; }
     return;
   }
   // An owner who has not started setting up belongs on the welcome page.
@@ -10605,12 +10628,14 @@ async function settleAfterCheckout(){
    it -- keep working unchanged.
 
    `build` is called ONCE PER PAGE and must return a fresh query builder:
-   postgrest builders accumulate, so reusing one would stack the ranges. */
-async function pagedRows(build){
+   postgrest builders accumulate, so reusing one would stack the ranges.
+   `key` is a column no two rows share, for an answer that has no id: a report
+   function is cut at a thousand rows like any table. */
+async function pagedRows(build, key = 'id'){
   const PAGE = 1000;
   const all = [];
   for (let from = 0; ; from += PAGE) {
-    const res = await build().order('id', { ascending: true }).range(from, from + PAGE - 1);
+    const res = await build().order(key, { ascending: true }).range(from, from + PAGE - 1);
     // Handed back with whatever was already gathered, so a caller that marks
     // failures per chunk still sees the failure.
     if (res.error) return res;
@@ -11508,7 +11533,9 @@ async function loadAll(){
   // in this variable and in the network tab, before render was ever asked.
   // The same reasoning has to apply to the fetch or it applies to nothing.
   if (hasAdvancedReports()) {
-    const costing = await db.rpc('job_costing', { from_date: null, to_date: null });
+    // Paged: it answers one row per job ever made, dearest first, so a company
+    // past its thousandth job lost its smallest ones from every profit figure.
+    const costing = await pagedRows(() => db.rpc('job_costing', { from_date: null, to_date: null }), 'job_sync_id');
     // Quoted, profit and margin re-based on the accepted price wherever one
     // stands -- see anchorCostingRow(). Every other row is the server's own.
     noteLoad('lwCosting', canSeeMoney() && readFailed(costing));
@@ -11628,7 +11655,7 @@ async function loadAll(){
 
   try {
     if (hasAdvancedReports()) {
-      const aging = await db.rpc('ar_aging');
+      const aging = await pagedRows(() => db.rpc('ar_aging'), 'job_sync_id');
       noteLoad('lwAging', canSeeMoney() && readFailed(aging));
       arAgingServer = aging.error ? [] : (aging.data || []);
       // Re-based on the accepted price -- see anchorArRows(). Only the
@@ -34014,8 +34041,18 @@ function parseCsv(text){
 
 function impMoney(v){
   const raw=String(v==null?'':v);
-  const cleaned=raw.replace(/[^0-9.\-]/g,'');
+  let cleaned=raw.replace(/[^0-9.,\-]/g,'');
   if(!cleaned) return 0;
+  /* A Spanish or French sheet writes "12,50" and "1.234,56". Dropping every
+     comma read those as 1250 and 1.23456. With both marks the last one is the
+     decimal; one comma is a decimal unless three digits follow it ("8,988");
+     a mark that repeats is always thousands. A lone point stays a decimal. */
+  const comma=cleaned.lastIndexOf(','), point=cleaned.lastIndexOf('.');
+  const once=m=>cleaned.indexOf(m)===cleaned.lastIndexOf(m);
+  const decimal = comma>=0 && point>=0 ? (comma>point ? ',' : '.')
+                : comma>=0 ? (once(',') && !/,\d{3}$/.test(cleaned) ? ',' : '')
+                : (once('.') ? '.' : '');
+  cleaned=[...cleaned].filter(c=>c===decimal||(c!==','&&c!=='.')).join('').replace(',','.');
   const n=Number(cleaned);
   if(!isFinite(n)) return 0;
   return /\(/.test(raw) ? -Math.abs(n) : n;   // (123.45) is how accountants write -123.45
@@ -34027,9 +34064,14 @@ function impStatus(v){
   // Accents are dropped first, so "Terminé", "Aprobado" and "Envoyé" read
   // like their spelled-without-accents forms. Each line also carries the
   // Spanish and French words a Spanish or French office's old system uses.
-  const t=String(v||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  let t=String(v||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
   if(!t) return 'DRAFT';
   if(/(lost|dead|declin|reject|cancel|no sale|unsold|perdid|rechaz|perdu|refus|annul)/.test(t)) return 'DECLINED';
+  // "Unpaid", "Unsigned", "Incomplete", "Not approved yet" each hold the word
+  // they deny, and read as finished or won. The denied word is taken out; what
+  // is left ("Invoiced - unpaid", "Estimate, not signed") still decides.
+  t=t.replace(/\b(?:not|no|non|pas)\s+(?:yet\s+|been\s+|encore\s+)*[\p{L}]+/gu,' ')
+     .replace(/\b(?:un|in)(?:paid|signed|sent|complet\w*|finished|approved|accepted|scheduled|active|activo|actif)\b/g,' ');
   // \bpay / \bpagad: "Impayé" (unpaid) is not finished.
   if(/(paid|complet|closed|finish|install|done|invoiced|\bpagad|terminad|finaliz|cerrad|\bfactur|\bpaye|termine|ferme)/.test(t)) return 'COMPLETED';
   if(/(approv|accept|signed|won|sold|convert|schedul|in progress|active|deposit|aprob|acept|firmad|ganad|vendid|programad|en curso|en progreso|activo|anticipo|signe|gagne|vendu|planifie|en cours|actif|acompte)/.test(t)) return 'ACCEPTED';
@@ -34356,6 +34398,10 @@ function previewImport(reuse){
     impView={kind, shown, ready:impReady.length, dupes, noName};
   }
   paintImportPreview();
+  const today=new Date();
+  $('impPaidOnBox').style.display = kind==='jobs' && impReady.some(p=>p.paid>0) ? '' : 'none';
+  $('impPaidOn').max=localDayStr(today);
+  if(!$('impPaidOn').value) $('impPaidOn').value=localDayStr(new Date(today.getFullYear(), today.getMonth(), 0));
   $('impPreviewBox').style.display='';
   $('impGo').disabled=impReady.length===0;
   msg('impMsg','','info'); $('impMsg').style.display='none';
@@ -34547,6 +34593,14 @@ async function runImport(){
      ledger. The ledger is what every total in the product is rebuilt from, so
      this is the only place the figure can be written and survive. */
   if(kind==='jobs'){
+    /* DATED WHEN HE SAYS, NEVER "NOW". Stamped with the moment of the import,
+       years of old deposits all read as collected this month, in the reports
+       and in the QuickBooks file. Midday, so no time zone moves the day. A box
+       left empty, or a day still to come, is the last day of last month. */
+    const now=new Date();
+    const [y,m,d]=String($('impPaidOn').value||'').split('-').map(Number);
+    let paidOn=new Date(y,m-1,d,12);
+    if(!(paidOn<=now)) paidOn=new Date(now.getFullYear(), now.getMonth(), 0, 12);
     const withMoney=impReady.filter(p => p.paid > 0);
     for(let i=0;i<withMoney.length;i+=100){
       if(withMoney[i]._paidIn) continue;
@@ -34556,7 +34610,7 @@ async function runImport(){
         job_sync_id:p._sync,
         amount:p.paid,
         method:'OTHER',
-        received_at:new Date().toISOString(),
+        received_at:paidOn.toISOString(),
         reference:'',
         note:'Opening balance carried in from their previous system',
         recorded_by:(profile.full_name||'Import'),
