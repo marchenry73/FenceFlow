@@ -631,6 +631,7 @@ fun SettingsScreen(
                             )
                         }
                     }
+                    MorningBriefSwitch(session)
                 }
             }
             SettingsCardId.CREW_VIEW -> {

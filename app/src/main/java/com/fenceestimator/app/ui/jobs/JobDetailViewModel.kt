@@ -900,6 +900,11 @@ class JobDetailViewModel(
         }
     }
 
+    /** Which of these jobs this phone holds, by its own id for each. */
+    suspend fun idsOnThisPhone(syncIds: List<String>): Map<String, Long> =
+        if (syncIds.isEmpty()) emptyMap()
+        else repository.getVisibleJobs().filter { it.syncId in syncIds }.associate { it.syncId to it.id }
+
     private var copying = false
 
     /**

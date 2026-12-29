@@ -204,6 +204,9 @@ fun PersonalSettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // A foreman plans the work and cannot reach the full
+                    // Settings. Its own store, not one of the four keys above.
+                    MorningBriefSwitch(session)
                 }
             }
             item {

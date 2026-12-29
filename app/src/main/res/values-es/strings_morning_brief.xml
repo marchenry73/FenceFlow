@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="brief_switch">Resumen de la mañana</string>
+    <string name="brief_switch_explain">Un aviso cada mañana después de las 7: los trabajos de hoy y quién los dirige, los presupuestos que esperan respuesta y lo que deben los trabajos terminados. Solo en este teléfono.</string>
+    <string name="brief_not_allowed">Los avisos de esta app están apagados, así que no se mostrará nada. Actívelos en los ajustes del teléfono.</string>
+    <string name="brief_title">%1$d trabajos hoy</string>
+    <string name="brief_title_one">1 trabajo hoy</string>
+    <string name="brief_title_none">No hay trabajos para hoy</string>
+    <string name="brief_no_lead">sin encargado</string>
+    <string name="brief_more">y %1$d más</string>
+    <string name="brief_waiting">%1$d presupuestos llevan %2$d días o más sin respuesta.</string>
+    <string name="brief_waiting_one">1 presupuesto lleva %1$d días o más sin respuesta.</string>
+    <string name="brief_owed">%1$s por cobrar de trabajos terminados.</string>
+</resources>

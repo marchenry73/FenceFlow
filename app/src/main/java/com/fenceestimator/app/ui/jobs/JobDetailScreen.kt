@@ -375,9 +375,16 @@ fun JobDetailScreen(
     // and whether the customer chose another. Read from the server only; the
     // card sits inside the Send quote item, so the section order is unchanged.
     var quoteOptions by remember(currentJob.syncId) { mutableStateOf<QuoteOptions.View?>(null) }
+    var optionJumps by remember(currentJob.syncId) { mutableStateOf<List<QuoteOptions.Jump>>(emptyList()) }
+    var optionIds by remember(currentJob.syncId) { mutableStateOf<Map<String, Long>>(emptyMap()) }
     LaunchedEffect(currentJob.syncId, currentJob.updatedAt, session.canSeeMoney, session.isGuestDemo) {
         if (!session.canSeeMoney || session.isGuestDemo) quoteOptions = null
         else com.fenceestimator.app.cloud.QuoteOptionsApi.group(session.companyId ?: "", currentJob.syncId)
+            ?.also {
+                optionJumps = QuoteOptions.jumps(currentJob.syncId, it)
+                // An option not synced to this phone yet has nothing to open.
+                optionIds = viewModel.idsOnThisPhone(optionJumps.map { jump -> jump.syncId })
+            }
             // null = not read (no signal): keep what is on screen.
             ?.let { quoteOptions = QuoteOptions.view(currentJob.syncId, it) }
     }
@@ -890,7 +897,10 @@ fun JobDetailScreen(
                 // has done already -- "emailed on", "waiting for signal" --
                 // stays on show with the choices folded away.
                 quoteOptions?.let {
-                    QuoteOptionsCard(it)
+                    QuoteOptionsCard(
+                        it, optionJumps.filter { jump -> jump.syncId in optionIds },
+                        onOpen = { jump -> optionIds[jump.syncId]?.let(onOpenJob) }
+                    )
                     Spacer(Modifier.height(Space.sm))
                 }
                 SendQuoteToggle(open = sendOpen, onToggle = { sendOpen = !sendOpen })

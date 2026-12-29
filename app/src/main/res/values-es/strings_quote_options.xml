@@ -8,5 +8,7 @@
     <string name="qo_chosen_here">El cliente eligió esta opción.</string>
     <string name="qo_chosen_elsewhere">El cliente eligió %1$s. Esta opción ya no se puede aprobar: agende y construya la elegida.</string>
     <string name="qo_chosen_elsewhere_unnamed">El cliente eligió otra opción de este presupuesto. Esta opción ya no se puede aprobar: agende y construya la elegida.</string>
+    <string name="qo_open">Abrir %1$s</string>
+    <string name="qo_open_numbered">Abrir la opción %1$d</string>
     <string name="qo_name_hint">Las opciones se nombran en la ficha del trabajo, en la oficina.</string>
 </resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The owner's morning summary (notify/MorningBrief.kt) and its switch in Settings. -->
+    <string name="brief_switch">Morning summary</string>
+    <string name="brief_switch_explain">A notification each morning after 7: today’s jobs and who leads them, quotes waiting for an answer, and money owed on finished jobs. On this phone only.</string>
+    <string name="brief_not_allowed">Notifications are off for this app, so nothing will show. Turn them on in the phone’s own settings.</string>
+    <string name="brief_title">%1$d jobs today</string>
+    <string name="brief_title_one">1 job today</string>
+    <string name="brief_title_none">No jobs booked today</string>
+    <string name="brief_no_lead">no lead picked</string>
+    <string name="brief_more">and %1$d more</string>
+    <string name="brief_waiting">%1$d quotes have waited %2$d days or more for an answer.</string>
+    <string name="brief_waiting_one">1 quote has waited %1$d days or more for an answer.</string>
+    <string name="brief_owed">%1$s still owed on finished jobs.</string>
+</resources>

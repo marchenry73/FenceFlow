@@ -44,12 +44,28 @@ object QuoteOptions {
         is View.ChosenElsewhere -> v.chosen == null
     }
 
+    /** Another option to open from the card; [number] is its place in the group, for one with no name. */
+    data class Jump(val syncId: String, val label: String?, val number: Int)
+
+    /** The chosen option when it is another one, else every other option, oldest first. */
+    fun jumps(mySyncId: String, rows: List<OptionRow>?): List<Jump> {
+        if (view(mySyncId, rows) == null) return emptyList()
+        val all = inOrder(rows.orEmpty())
+        val chosen = all.firstOrNull { it.syncId != mySyncId && agreed(it) }
+        return all.mapIndexedNotNull { i, row ->
+            if (row.syncId == mySyncId || (chosen != null && row !== chosen)) null
+            else Jump(row.syncId, cleanLabel(row.label), i + 1)
+        }
+    }
+
+    private fun inOrder(rows: List<OptionRow>): List<OptionRow> =
+        rows.distinctBy { it.syncId }.sortedWith(compareBy<OptionRow>({ it.createdAt.orEmpty() }, { it.syncId }))
+
     fun view(mySyncId: String, rows: List<OptionRow>?): View? {
         if (rows == null) return null
-        val distinct = rows.distinctBy { it.syncId }
+        val distinct = inOrder(rows)
         val me = distinct.firstOrNull { it.syncId == mySyncId } ?: return null
         val others = distinct.filter { it.syncId != mySyncId }
-            .sortedWith(compareBy<OptionRow>({ it.createdAt.orEmpty() }, { it.syncId }))
         if (others.isEmpty()) return null
         val mine = cleanLabel(me.label)
         // quote-view looks at the others first: one of them chosen wins.

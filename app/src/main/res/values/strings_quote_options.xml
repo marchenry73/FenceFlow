@@ -9,5 +9,7 @@
     <string name="qo_chosen_here">The customer chose this option.</string>
     <string name="qo_chosen_elsewhere">The customer chose %1$s. This option can no longer be approved: book and build the chosen one.</string>
     <string name="qo_chosen_elsewhere_unnamed">The customer chose another option of this quote. This option can no longer be approved: book and build the chosen one.</string>
+    <string name="qo_open">Open %1$s</string>
+    <string name="qo_open_numbered">Open option %1$d</string>
     <string name="qo_name_hint">Options are named on the office job sheet.</string>
 </resources>

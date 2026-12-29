@@ -49,6 +49,7 @@ class AlertCheckService : JobService() {
                     } else {
                         runCatching { app.overdueWatcher.checkOnce() }
                         runCatching { app.weeklySummary.checkOnce() }
+                        runCatching { app.morningBrief.checkOnce() }
                         // A quote email left waiting for signal, with the app closed.
                         runCatching { app.quoteOutbox.checkOnce() }
                     }

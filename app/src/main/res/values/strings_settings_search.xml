@@ -10,7 +10,7 @@
     <string name="set_search_kw_contract_terms">contract, terms, conditions, right to cancel, cancellation, warranty, deposit, legal, fine print, signature</string>
     <string name="set_search_kw_account_and_team">sign in, log in, login, account, plan, subscription, crew, employees, staff, workers, pay rate, wages, team, members, invite</string>
     <string name="set_search_kw_appearance">theme, dark mode, light mode, night, colors, colours, language, English, Spanish, French, Español, Français</string>
-    <string name="set_search_kw_home_screen">dashboard, figures, numbers, cards, tiles, start page, morning</string>
+    <string name="set_search_kw_home_screen">dashboard, figures, numbers, cards, tiles, start page, morning summary, notification, alert</string>
     <string name="set_search_kw_crew_view">what the crew sees, customer phone, notes, walkthrough, clock in, clock out, time clock, punch in, hours</string>
     <string name="set_search_kw_job_defaults">tax, sales tax, markup, margin, panel width, panel height, post spacing, concrete, bags, labor rate, labour rate, minimum charge, minimum job</string>
     <string name="set_search_kw_pricing_tiers">discount, family, church, military, commercial, tier, price level, labor rate, labour rate, markup</string>

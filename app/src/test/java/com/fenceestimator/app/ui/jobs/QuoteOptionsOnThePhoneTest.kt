@@ -112,6 +112,33 @@ class QuoteOptionsOnThePhoneTest {
         assertTrue(api.contains("withOwnRow(own, rows)"))
     }
 
+    // --- A tap opens another option (29 Dec). ---
+
+    @Test
+    fun `none chosen, every other option can be opened, an unnamed one by its place`() {
+        val rows = listOf(row("a3", null), row("a2", "Better"), row("a1", "Good"))
+        assertEquals(
+            listOf(QuoteOptions.Jump("a1", "Good", 1), QuoteOptions.Jump("a3", null, 3)),
+            QuoteOptions.jumps("a2", rows)
+        )
+    }
+
+    @Test
+    fun `another one chosen, only that one is offered to open`() {
+        val rows = listOf(row("a1", "Good"), row("a2", "Better", approved = "2026-12-22T09:00:00Z"), row("a3", "Best"))
+        assertEquals(listOf(QuoteOptions.Jump("a2", "Better", 2)), QuoteOptions.jumps("a1", rows))
+        assertEquals("from the chosen one, the others", listOf("a1", "a3"), QuoteOptions.jumps("a2", rows).map { it.syncId })
+    }
+
+    @Test
+    fun `no card, nothing to open`() {
+        assertTrue(QuoteOptions.jumps("a1", null).isEmpty())
+        assertTrue(QuoteOptions.jumps("a1", listOf(row("a1", "Good"))).isEmpty())
+        assertTrue(QuoteOptions.jumps("a9", listOf(row("a1", "Good"), row("a2", "Better"))).isEmpty())
+        val screen = File(root, "ui/jobs/JobDetailScreen.kt").readText()
+        assertTrue("only an option this phone holds", "optionJumps.filter { jump -> jump.syncId in optionIds }" in screen)
+    }
+
     // --- The read never becomes a write, and the screen keeps its order. ---
 
     private val root = listOf(File("src/main/java/com/fenceestimator/app"), File("app/src/main/java/com/fenceestimator/app"))
@@ -149,7 +176,7 @@ class QuoteOptionsOnThePhoneTest {
         fun strings(dir: String) = Regex("""<string name="(qo_[a-z_]+)">([^<]*)</string>""")
             .findAll(File(res, "$dir/strings_quote_options.xml").readText()).associate { it.groupValues[1] to it.groupValues[2] }
         val en = strings("values")
-        assertEquals(8, en.size)
+        assertEquals(10, en.size)
         for (dir in listOf("values-es", "values-fr")) {
             val other = strings(dir)
             assertEquals(dir, en.keys, other.keys)

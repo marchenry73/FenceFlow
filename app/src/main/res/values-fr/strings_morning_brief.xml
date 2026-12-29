@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="brief_switch">Résumé du matin</string>
+    <string name="brief_switch_explain">Une notification chaque matin après 7 h : les chantiers du jour et leur responsable, les devis sans réponse et ce qui reste dû sur les chantiers terminés. Sur ce téléphone seulement.</string>
+    <string name="brief_not_allowed">Les notifications de cette application sont désactivées : rien ne s’affichera. Activez-les dans les réglages du téléphone.</string>
+    <string name="brief_title">%1$d chantiers aujourd’hui</string>
+    <string name="brief_title_one">1 chantier aujourd’hui</string>
+    <string name="brief_title_none">Aucun chantier prévu aujourd’hui</string>
+    <string name="brief_no_lead">pas de responsable</string>
+    <string name="brief_more">et %1$d de plus</string>
+    <string name="brief_waiting">%1$d devis attendent une réponse depuis %2$d jours ou plus.</string>
+    <string name="brief_waiting_one">1 devis attend une réponse depuis %1$d jours ou plus.</string>
+    <string name="brief_owed">%1$s restent dus sur des chantiers terminés.</string>
+</resources>

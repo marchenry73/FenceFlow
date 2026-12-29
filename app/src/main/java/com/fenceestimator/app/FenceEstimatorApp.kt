@@ -66,6 +66,13 @@ class FenceEstimatorApp : Application() {
         com.fenceestimator.app.notify.WeeklySummary(applicationScope, repository, session, this, { settingsStore.profile.first().language }, alertTiming)
     }
 
+    /** Each morning on a phone that asked for it: today's jobs, quotes waiting, money owed. */
+    val morningBrief: com.fenceestimator.app.notify.MorningBrief by lazy {
+        com.fenceestimator.app.notify.MorningBrief(applicationScope, repository, session, this, {
+            settingsStore.profile.first().let { (it.workdayHours - it.breakHoursPerDay).coerceAtLeast(1.0) }
+        }, { settingsStore.profile.first().language }, alertTiming)
+    }
+
     val overdueWatcher: com.fenceestimator.app.notify.OverdueWatcher by lazy {
         com.fenceestimator.app.notify.OverdueWatcher(applicationScope, repository, session, this, {
             settingsStore.profile.first().let { (it.workdayHours - it.breakHoursPerDay).coerceAtLeast(1.0) }
@@ -284,6 +291,7 @@ class FenceEstimatorApp : Application() {
         // flagged on opening the app rather than an hour later.
         overdueWatcher.start()
         weeklySummary.start()
+        morningBrief.start()
         clockReminder.start()
         quoteOutbox.start()
         // The same while the app is closed.
