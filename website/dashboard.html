@@ -17717,6 +17717,8 @@ async function saveFixTime(){
   // omitted from the patch, so a manager correcting only the times does not
   // accidentally null out a break someone already recorded. Typing "0" is a
   // real, distinct answer ("checked, no break taken") and is sent as 0.
+  // "30m" reads as blank too, and the break typed was left out and paid. a782.
+  if (typeof notANumber === 'function' && notANumber(['fixTimeBreak'], 'fixTimeMsg')) return;
   const breakVal = $('fixTimeBreak').value.trim();
   if (breakVal !== '') {
     const breakMin = Number(breakVal);
@@ -17898,6 +17900,8 @@ function closeAddTime(){ $('addTimeSheet').style.display = 'none'; }
 async function saveAddTime(){
   if (!canCorrectTime()) return;
   const btn = $('addTimeSave'), id = openAddTime.id, now = new Date();
+  // "30m" in the break box reads as no break. a782.
+  if (typeof notANumber === 'function' && notANumber(['addTimeBreak'], 'addTimeMsg')) return;
   const { row, problem } = missedShiftOf({ who: $('addTimeWho').value, job: $('addTimeJob').value,
     start: $('addTimeStart').value, end: $('addTimeEnd').value,
     brk: $('addTimeBreak').value, reason: $('addTimeReason').value }, now);
@@ -23548,6 +23552,9 @@ function tplSyncSpecFromDom(){
 
 async function saveTplDialog(){
   if(!canEdit()) return;
+  // "6ft" reads as empty: a build saved with a 0 height, width or spacing. a782.
+  if (typeof notANumber === 'function' && notANumber(['tpl_panel_h', 'tpl_panel_w', 'tpl_spacing', 'tpl_bags',
+    'tpl_gate_w'], 'tplDialogMsg')) return;
   tplSyncSpecFromDom();
   const name = $('tpl_name').value.trim();
   if(!name){ msg('tplDialogMsg', tr('tplNameRequiredMsg'), 'err'); return; }
@@ -31266,6 +31273,8 @@ function wizRenderEstimateResult(){
 let wizCatAdding = false;
 async function wizAddCatalogItem(i, role, fenceType){
   if(wizCatAdding) return;
+  // "$4.50" reads as empty: the item went into the catalog, and onto every phone, at 0. a782.
+  if (typeof notANumber === 'function' && notANumber(['wz_cat_price_'+i], 'wizEstMsg')) return;
   const name = $('wz_cat_name_'+i).value.trim();
   const unit = $('wz_cat_unit_'+i).value.trim() || 'EA';
   const price = num($('wz_cat_price_'+i).value);
@@ -31451,6 +31460,9 @@ async function wizSaveSchedule(){
     number alone is not worth a write). */
 async function wizSaveScheduleFirst(){
   if(!wiz || wiz.step !== 7 || !$('wz_deposit')) return !!wiz;
+  // Asked before "nothing typed": "$1500" reads as empty, the same as the box
+  // an unset deposit starts with, and the link went out with no deposit. a782.
+  if (typeof notANumber === 'function' && notANumber(['wz_deposit', 'wz_sched_hours'], 'wizMsg')) return false;
   const started = wiz;
   const sent = ['wz_sched_date','wz_sched_hours','wz_sched_crew','wz_deposit','wz_hoa_name','wz_hoa_email',
     'wz_hoa_status','wz_permit_number','wz_permit_status'].map(id => [$(id), $(id)?.value]);
@@ -31879,6 +31891,9 @@ function swRatesHtml(){
    merges (settings || excluded.settings), so dropping the key from this payload
    leaves the stored one alone. It was inert before and is inert now. */
 async function swSaveRates(){
+  // "15%" in Markup reads as empty, and went into the company's settings as 0. a782.
+  if (typeof notANumber === 'function' && notANumber(['sw_labor_rate', 'sw_labor_flat', 'sw_markup', 'sw_tax',
+    'sw_min', 'sw_gate_rate', 'sw_waste'], 'swMsg')) return false;
   const payload = {
     labor_rate: num($('sw_labor_rate').value), labor_flat_fee: num($('sw_labor_flat').value),
     markup: num($('sw_markup').value), tax_rate: num($('sw_tax').value),
@@ -35084,8 +35099,15 @@ async function showEmp(id){
   $('e_profile_id').previousElementSibling && ($('e_profile_id').previousElementSibling.style.display = openEmp ? '' : 'none');
   $('e_link_note').style.display = openEmp ? '' : 'none';
   if(openEmp){
-    renderLinkSelect(await loadCompanyMemberOptions());
-  }
+    // The list is read at every open (a776), and a slow answer may land after
+    // another sheet was opened, saved and closed: it then put the sheet back
+    // up over what had been typed, and a second Save added the person again.
+    // Only the newest open may draw. a782.
+    const mine = showEmp.asked = (showEmp.asked || 0) + 1;
+    const members = await loadCompanyMemberOptions();
+    if (showEmp.asked !== mine) return;
+    renderLinkSelect(members);
+  } else showEmp.asked = (showEmp.asked || 0) + 1;
   $('empOverlay').classList.add('on');
 }
 async function saveEmp(){

@@ -98,7 +98,9 @@ test("a good list behaves as before: opens on the login, a new pick is written",
 });
 
 test("the list is read again at every open, never kept from a failed read", () => {
-  assert.match(PAGE, /renderLinkSelect\(await loadCompanyMemberOptions\(\)\)/);
+  // Re-aimed 28 Dec (a782): the answer is held one line, so a late one can be
+  // dropped; it is still read inside every open and drawn from nothing else.
+  assert.match(PAGE, /const members = await loadCompanyMemberOptions\(\);[\s\S]{0,80}renderLinkSelect\(members\);/);
   assert.doesNotMatch(PAGE, /companyMemberOptions\b(?!\()/);
 });
 
