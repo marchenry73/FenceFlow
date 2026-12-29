@@ -61,7 +61,13 @@ data class AccountUiState(
      * home screen once the app-wide session agrees, unless the account still
      * has a step to finish -- see AccountScreen.
      */
-    val justSignedIn: Boolean = false
+    val justSignedIn: Boolean = false,
+    /**
+     * A sign-up the server took without signing anybody in: the email link
+     * comes first (or the address already had an account). Shown in the form,
+     * not in a snackbar that is gone before the sentence is read.
+     */
+    val signUpNotice: UiMessage? = null
 ) {
     /** Not signed in means local-only mode, which keeps full access on your own device. */
     val role: UserRole get() = profile?.userRole ?: UserRole.OWNER
@@ -137,13 +143,33 @@ class AccountViewModel(
         }
     }
 
-    fun signUp(email: String, password: String) = run(UiMessage(R.string.vm_account_created), fromSignInForm = true) {
-        SupabaseModule.signUp(email.trim(), password)
+    fun signUp(email: String, password: String) = run(
+        UiMessage(R.string.vm_account_created), fromSignInForm = true, quietUnlessSignedIn = true
+    ) {
+        // The screen's button already waits for 8; asked again here so no
+        // other caller can make a weaker one than the office allows.
+        if (password.length < SignUpRules.SIGN_UP_MIN_PASSWORD) {
+            throw UiMessageException(UiMessage(R.string.acct_password_min_sign_up))
+        }
+        try {
+            SupabaseModule.signUp(email.trim(), password)
+        } catch (e: Exception) {
+            throw if (com.fenceestimator.app.cloud.looksLikeNoNetwork(e)) {
+                UiMessageException(UiMessage(R.string.vm_no_signal_try_again))
+            } else e
+        }
+        val signedIn = runCatching { SupabaseModule.currentUserEmail() }.getOrNull() != null
+        _state.value = _state.value.copy(signUpNotice = SignUpRules.signUpNotice(signedIn, email))
     }
 
     /** Typing again means the last failure has been read. */
     fun clearSignInError() {
         if (_state.value.signInError != null) _state.value = _state.value.copy(signInError = null)
+    }
+
+    /** The form has switched to sign-in and kept the sentence on screen. */
+    fun clearSignUpNotice() {
+        if (_state.value.signUpNotice != null) _state.value = _state.value.copy(signUpNotice = null)
     }
 
     /** Clears the flag once the screen has emptied the password box. */
@@ -170,7 +196,16 @@ class AccountViewModel(
         memberName: String,
         requestedRole: com.fenceestimator.app.cloud.UserRole?
     ) = run(UiMessage(R.string.vm_joined_business)) {
-        SupabaseModule.joinCompany(companyId.trim(), memberName.trim(), requestedRole)
+        if (!SignUpRules.looksLikeTeamCode(companyId)) {
+            throw UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
+        }
+        try {
+            SupabaseModule.joinCompany(companyId.trim(), memberName.trim(), requestedRole)
+        } catch (e: Exception) {
+            throw if (SignUpRules.isMistypedTeamCode(e)) {
+                UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
+            } else e
+        }
     }
 
     /**
@@ -258,25 +293,28 @@ class AccountViewModel(
      * @param fromSignInForm the sign-in / sign-up form: a failure is shown under
      *   its password box instead of in a snackbar, and a success records the
      *   address for next time and raises [AccountUiState.justSignedIn].
+     * @param quietUnlessSignedIn no success snackbar unless somebody is signed
+     *   in afterwards (a sign-up waiting for its email link says so in the form).
      */
-    private fun run(successMessage: UiMessage, fromSignInForm: Boolean = false, block: suspend () -> Unit) {
+    private fun run(
+        successMessage: UiMessage,
+        fromSignInForm: Boolean = false,
+        quietUnlessSignedIn: Boolean = false,
+        block: suspend () -> Unit
+    ) {
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 busy = true,
                 message = null,
-                signInError = if (fromSignInForm) null else _state.value.signInError
+                signInError = if (fromSignInForm) null else _state.value.signInError,
+                signUpNotice = if (fromSignInForm) null else _state.value.signUpNotice
             )
             val result = runCatching { block() }
             val email = runCatching { SupabaseModule.currentUserEmail() }.getOrNull()
             val profileResult = if (email != null) runCatching { SupabaseModule.fetchProfile() } else null
-            val failure = result.exceptionOrNull()?.let { error ->
-                val text = error.message
-                when {
-                    error is UiMessageException -> error.ui
-                    text != null -> UiMessage(R.string.vm_failed_with, listOf(text))
-                    else -> UiMessage(R.string.vm_something_went_wrong)
-                }
-            }
+            // Never error.message: postgrest-kt writes the request, access
+            // token included, into it (see ShownError.kt).
+            val failure = result.exceptionOrNull()?.let(SignUpRules::failureMessage)
             // Set only when the form has just got somebody in.
             val signedInHere = email?.takeIf { fromSignInForm && failure == null }
             if (signedInHere != null) {
@@ -290,6 +328,7 @@ class AccountViewModel(
                 profile = profileResult?.getOrNull(),
                 profileFetchFailed = profileResult?.isFailure ?: false,
                 message = when {
+                    failure == null && quietUnlessSignedIn && email == null -> null
                     failure == null -> successMessage
                     fromSignInForm -> null
                     else -> failure

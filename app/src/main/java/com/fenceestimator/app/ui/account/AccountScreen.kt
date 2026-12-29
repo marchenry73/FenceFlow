@@ -257,7 +257,7 @@ fun AccountScreen(
                 if (state.profileFetchFailed) {
                     item { ProfileUnreachableSection(onRetry = { viewModel.refresh() }) }
                 } else if (state.needsCompany) {
-                    item { CompanySetupSection(viewModel) }
+                    item { CompanySetupSection(viewModel, busy = state.busy) }
                 }
             }
         }
@@ -292,9 +292,20 @@ private fun SignedOutSection(state: AccountUiState, viewModel: AccountViewModel)
         }
     }
 
+    // A sign-up the server took without signing in: the next step is the email
+    // link and then signing in, so the form turns to sign-in with the address
+    // kept and says why (state.signUpNotice, below the button).
+    LaunchedEffect(state.signUpNotice) {
+        if (state.signUpNotice != null) {
+            isSignUp = false
+            password = ""
+        }
+    }
+
     // Not while one is already running: a second tap used to fire a second
-    // sign-in behind the first.
-    val canSubmit = !state.busy && email.isNotBlank() && password.length >= 6
+    // sign-in behind the first. A new account needs 8 characters, as on the
+    // website; signing in keeps 6 for accounts made before.
+    val canSubmit = SignUpRules.canSubmit(state.busy, email, password, isSignUp)
     val submit = { if (isSignUp) viewModel.signUp(email, password) else viewModel.signIn(email, password) }
     val errorText = state.signInError?.resolve()
 
@@ -450,6 +461,20 @@ private fun SignedOutSection(state: AccountUiState, viewModel: AccountViewModel)
                 ),
                 modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus)
             )
+            if (SignUpRules.passwordTooShort(password, isSignUp)) {
+                Text(
+                    stringResource(R.string.acct_password_min_sign_up),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            state.signUpNotice?.let { notice ->
+                Text(
+                    notice.resolve(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (errorText != null) {
                 Text(
                     errorText,
@@ -537,6 +562,7 @@ private fun SignedOutSection(state: AccountUiState, viewModel: AccountViewModel)
                 onClick = {
                     isSignUp = !isSignUp
                     viewModel.clearSignInError()
+                    viewModel.clearSignUpNotice()
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -841,7 +867,9 @@ private fun ProfileUnreachableSection(onRetry: () -> Unit) {
 }
 
 @Composable
-private fun CompanySetupSection(viewModel: AccountViewModel) {
+private fun CompanySetupSection(viewModel: AccountViewModel, busy: Boolean) {
+    // All three buttons wait while one call is out: a second tap on "Create my
+    // business" on a slow line asked for a second company behind the first.
     var companyName by remember { mutableStateOf("") }
     var ownerName by remember { mutableStateOf("") }
     var inviteCode by remember { mutableStateOf("") }
@@ -883,7 +911,7 @@ private fun CompanySetupSection(viewModel: AccountViewModel) {
             )
             Button(
                 onClick = { viewModel.claimCompanySetup(setupCode, setupName) },
-                enabled = setupCode.isNotBlank(),
+                enabled = !busy && setupCode.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.acct_set_up_my_company)) }
 
@@ -909,7 +937,7 @@ private fun CompanySetupSection(viewModel: AccountViewModel) {
             // empty business instead of the one waiting for you.
             OutlinedButton(
                 onClick = { viewModel.createCompany(companyName, ownerName) },
-                enabled = companyName.isNotBlank(),
+                enabled = !busy && companyName.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.acct_create_my_business)) }
 
@@ -954,7 +982,7 @@ private fun CompanySetupSection(viewModel: AccountViewModel) {
 
             OutlinedButton(
                 onClick = { viewModel.joinCompany(inviteCode, memberName, requestedRole) },
-                enabled = inviteCode.isNotBlank(),
+                enabled = !busy && inviteCode.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.acct_join_the_team)) }
         }

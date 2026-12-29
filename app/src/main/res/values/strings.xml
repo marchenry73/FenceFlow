@@ -1941,6 +1941,9 @@
     <!-- Translation pass: remaining screens -->
     <string name="vm_signed_in">Signed in</string>
     <string name="vm_account_created">Account created</string>
+    <string name="vm_account_check_email">Nearly there. Open the email we just sent to %1$s and tap the link, then sign in here. If this address already had an account, sign in with its password.</string>
+    <string name="acct_password_min_sign_up">Use at least 8 characters.</string>
+    <string name="vm_team_code_not_valid">That team code is not right. It is the long code in the owner’s invite (letters, numbers and dashes). Copy it again and paste it here.</string>
     <string name="vm_business_created">Business created</string>
     <string name="vm_you_are_set_up">You are set up</string>
     <string name="vm_joined_business">Joined business -- your owner will confirm your access</string>

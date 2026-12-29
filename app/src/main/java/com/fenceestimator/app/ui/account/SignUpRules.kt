@@ -1,0 +1,85 @@
+package com.fenceestimator.app.ui.account
+
+import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.looksLikeNoNetwork
+import com.fenceestimator.app.cloud.shownError
+import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.UiMessageException
+import io.github.jan.supabase.exceptions.RestException
+
+/**
+ * The rules of the phone's sign-in form and its "set up your business" card,
+ * kept out of the composables so they can be run in a test.
+ *
+ * The phone took a 6-character password for a NEW account where the office's
+ * sign-up asks for 8, said "Account created" when the account could not be
+ * used until an email link was tapped, and printed the server's raw failure
+ * (request dump and access token included) under the setup buttons.
+ */
+internal object SignUpRules {
+    /** The office's sign-up asks for the same (dashboard.html). */
+    const val SIGN_UP_MIN_PASSWORD = 8
+
+    /**
+     * Signing IN keeps the old floor: accounts made on the phone before this
+     * may have a 6-character password, and refusing to send it would lock
+     * them out of an account that is fine.
+     */
+    const val SIGN_IN_MIN_PASSWORD = 6
+
+    fun minPassword(isSignUp: Boolean): Int =
+        if (isSignUp) SIGN_UP_MIN_PASSWORD else SIGN_IN_MIN_PASSWORD
+
+    fun canSubmit(busy: Boolean, email: String, password: String, isSignUp: Boolean): Boolean =
+        !busy && email.isNotBlank() && password.length >= minPassword(isSignUp)
+
+    /** Said under the password box while a new account's password is too short. */
+    fun passwordTooShort(password: String, isSignUp: Boolean): Boolean =
+        isSignUp && password.isNotEmpty() && password.length < SIGN_UP_MIN_PASSWORD
+
+    /**
+     * What to say after a sign-up the server accepted. Null when it signed
+     * the person straight in (the usual snackbar says so). Otherwise the
+     * project asks for the email link first -- or the address already had an
+     * account, which the server answers the same way on purpose; the sentence
+     * covers both without saying which, so it tells a stranger nothing.
+     */
+    fun signUpNotice(signedIn: Boolean, email: String): UiMessage? =
+        if (signedIn) null else UiMessage(R.string.vm_account_check_email, listOf(email.trim()))
+
+    private val TEAM_CODE = Regex(
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    )
+
+    /**
+     * A team code is a uuid (the company's id today, r18's join code later;
+     * both go to join_company's uuid argument). Anything else is refused by
+     * the database with "invalid input syntax for type uuid", which is not a
+     * sentence for a crew member, so it is asked here first.
+     */
+    fun looksLikeTeamCode(code: String): Boolean = TEAM_CODE.matches(code.trim())
+
+    /** The database's answer to a team code that is not uuid-shaped. */
+    fun isMistypedTeamCode(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.any {
+            // The server's sentence is in RestException.error; message is
+            // the client's own text and need not repeat it.
+            listOfNotNull((it as? RestException)?.error, it.message).any { said ->
+                said.contains("invalid input syntax for type uuid", ignoreCase = true)
+            }
+        }
+
+    /**
+     * What the account screen shows when a call fails. Never `error.message`:
+     * postgrest-kt puts the URL and every header (the access token among
+     * them) in it. [shownError] keeps the server's own sentence only.
+     */
+    fun failureMessage(error: Throwable): UiMessage = when {
+        error is UiMessageException -> error.ui
+        looksLikeNoNetwork(error) -> UiMessage(R.string.vm_no_signal_try_again)
+        else -> shownError(error, "").let { said ->
+            if (said.isEmpty()) UiMessage(R.string.vm_something_went_wrong)
+            else UiMessage(R.string.vm_failed_with, listOf(said))
+        }
+    }
+}

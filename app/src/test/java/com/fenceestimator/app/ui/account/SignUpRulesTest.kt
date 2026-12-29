@@ -1,0 +1,102 @@
+package com.fenceestimator.app.ui.account
+
+import com.fenceestimator.app.R
+import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.UiMessageException
+import io.github.jan.supabase.exceptions.RestException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The phone's sign-up and business-setup rules: a new account's password as
+ * long as the office asks, "check your email" instead of "Account created"
+ * when nobody was signed in, a mistyped team code in words, and never the
+ * request dump (access token included) under the setup buttons.
+ */
+class SignUpRulesTest {
+
+    @Test
+    fun `a new account needs 8 characters, signing in still takes 6`() {
+        assertFalse(SignUpRules.canSubmit(false, "a@b.co", "123456", isSignUp = true))
+        assertFalse(SignUpRules.canSubmit(false, "a@b.co", "1234567", isSignUp = true))
+        assertTrue(SignUpRules.canSubmit(false, "a@b.co", "12345678", isSignUp = true))
+        assertTrue(SignUpRules.canSubmit(false, "a@b.co", "123456", isSignUp = false))
+        assertFalse(SignUpRules.canSubmit(true, "a@b.co", "12345678", isSignUp = true))
+        assertFalse(SignUpRules.canSubmit(false, " ", "12345678", isSignUp = true))
+    }
+
+    @Test
+    fun `the short-password line shows only while signing up with something typed`() {
+        assertFalse(SignUpRules.passwordTooShort("", isSignUp = true))
+        assertTrue(SignUpRules.passwordTooShort("abc", isSignUp = true))
+        assertFalse(SignUpRules.passwordTooShort("abcdefgh", isSignUp = true))
+        assertFalse(SignUpRules.passwordTooShort("abc", isSignUp = false))
+    }
+
+    @Test
+    fun `a sign-up that did not sign in says to open the email, with the address`() {
+        assertNull(SignUpRules.signUpNotice(signedIn = true, email = "a@b.co"))
+        assertEquals(
+            UiMessage(R.string.vm_account_check_email, listOf("a@b.co")),
+            SignUpRules.signUpNotice(signedIn = false, email = "  a@b.co ")
+        )
+    }
+
+    @Test
+    fun `a team code must be uuid-shaped, spaces around it forgiven`() {
+        assertTrue(SignUpRules.looksLikeTeamCode("3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b"))
+        assertTrue(SignUpRules.looksLikeTeamCode(" 3F2B8C1E-7A4D-4E2F-9B6A-1C2D3E4F5A6B\n"))
+        assertFalse(SignUpRules.looksLikeTeamCode("NORTHWIND"))
+        assertFalse(SignUpRules.looksLikeTeamCode("3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6"))
+        assertFalse(SignUpRules.looksLikeTeamCode("3f2b8c1e7a4d4e2f9b6a1c2d3e4f5a6b"))
+    }
+
+    @Test
+    fun `the database's uuid refusal is read as a mistyped team code`() {
+        val wrapped = RuntimeException(
+            "outer",
+            RestException("invalid input syntax for type uuid: \"abc\"", null, 400, "x")
+        )
+        assertTrue(SignUpRules.isMistypedTeamCode(wrapped))
+        assertFalse(SignUpRules.isMistypedTeamCode(RuntimeException("Your plan is full")))
+    }
+
+    @Test
+    fun `a server refusal shows its own sentence and never the request or the token`() {
+        val token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl"
+        // As postgrest-kt builds it for a plpgsql `raise exception`: the
+        // sentence in `error`, no detail, the request dump in the message.
+        val error = RestException(
+            "That business code is not valid.",
+            null,
+            400,
+            "That business code is not valid.\nURL: https://example.supabase.co/rest/v1/rpc/join_company\n" +
+                "Headers: [Authorization=[Bearer $token]]"
+        )
+        // What the screen used to print.
+        assertTrue(error.message!!.contains(token))
+        val shown = SignUpRules.failureMessage(error)
+        assertEquals(R.string.vm_failed_with, shown.textRes)
+        val text = shown.args.single() as String
+        assertEquals("That business code is not valid.", text)
+        assertFalse(text.contains(token))
+        assertFalse(text.contains("URL:"))
+    }
+
+    @Test
+    fun `our own message passes through, no signal says so, nothing to say falls back`() {
+        val ours = UiMessage(R.string.vm_team_code_not_valid)
+        assertEquals(ours, SignUpRules.failureMessage(UiMessageException(ours)))
+        assertEquals(
+            UiMessage(R.string.vm_no_signal_try_again),
+            SignUpRules.failureMessage(java.net.UnknownHostException("Unable to resolve host"))
+        )
+        assertEquals(
+            UiMessage(R.string.vm_something_went_wrong),
+            SignUpRules.failureMessage(IllegalStateException())
+        )
+    }
+}

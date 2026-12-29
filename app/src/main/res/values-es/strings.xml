@@ -1884,6 +1884,9 @@
     <!-- Translation pass: remaining screens -->
     <string name="vm_signed_in">Sesión iniciada</string>
     <string name="vm_account_created">Cuenta creada</string>
+    <string name="vm_account_check_email">Ya casi. Abre el correo que acabamos de enviar a %1$s y toca el enlace, luego inicia sesión aquí. Si esta dirección ya tenía una cuenta, inicia sesión con su contraseña.</string>
+    <string name="acct_password_min_sign_up">Usa al menos 8 caracteres.</string>
+    <string name="vm_team_code_not_valid">Ese código de equipo no es correcto. Es el código largo de la invitación del dueño (letras, números y guiones). Cópialo de nuevo y pégalo aquí.</string>
     <string name="vm_business_created">Negocio creado</string>
     <string name="vm_you_are_set_up">Ya estás listo</string>
     <string name="vm_joined_business">Te uniste al negocio -- tu dueño confirmará tu acceso</string>
