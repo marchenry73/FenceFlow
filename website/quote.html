@@ -241,6 +241,8 @@
      specific promise the product can't keep. */
   #nextSteps:not(:empty){font-size:14.5px;color:var(--ok-dk);margin-top:10px;padding-top:12px;
              border-top:1px solid var(--ok-line)}
+  /* Whether her copy was emailed (copyNoteFor): one more plain line, same tone. */
+  #copyNote:not(:empty){font-size:14.5px;color:var(--ok-dk);margin-top:8px;overflow-wrap:anywhere}
   /* Where the job stands (progressSteps): five marks in one row, each a
      fifth of the strip, so at 360px a label wraps under its dot rather than
      the row scrolling. */
@@ -647,6 +649,9 @@ const L = {
     quoteChanged: 'This quote was updated after you opened it. Reload the page to see the current price, then approve.',
     paymentPageError: 'Could not open the payment page.',
     approveNewPriceFirst: 'The price changed after you approved it. Reload this page and approve the new price first.',
+    copyEmailedTo: 'A copy was emailed to %s.',
+    copyEmailed: 'A copy was emailed to you.',
+    copyNotEmailed: 'No copy could be emailed to you. Use “Download a copy” further down to keep one.',
     phoneLast4Label: 'Last 4 digits of your phone number on file',
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Enter the last 4 digits of your phone number.',
@@ -863,6 +868,9 @@ const L = {
     quoteChanged: 'Este presupuesto se actualizó después de que lo abrió. Recargue la página para ver el precio actual y luego apruébelo.',
     paymentPageError: 'No se pudo abrir la página de pago.',
     approveNewPriceFirst: 'El precio cambió después de que usted lo aprobó. Vuelva a cargar esta página y apruebe primero el nuevo precio.',
+    copyEmailedTo: 'Se envió una copia por correo a %s.',
+    copyEmailed: 'Se le envió una copia por correo.',
+    copyNotEmailed: 'No se le pudo enviar una copia por correo. Use «Descargar una copia» más abajo para guardar una.',
     phoneLast4Label: 'Últimos 4 dígitos del teléfono registrado',
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Escriba los últimos 4 dígitos de su teléfono.',
@@ -1062,6 +1070,9 @@ const L = {
     quoteChanged: 'Ce devis a été modifié après son ouverture. Rechargez la page pour voir le prix actuel, puis validez-le.',
     paymentPageError: 'Impossible d’ouvrir la page de paiement.',
     approveNewPriceFirst: 'Le prix a changé après votre approbation. Rechargez cette page et approuvez d’abord le nouveau prix.',
+    copyEmailedTo: 'Une copie a été envoyée par courriel à %s.',
+    copyEmailed: 'Une copie vous a été envoyée par courriel.',
+    copyNotEmailed: 'Aucune copie n’a pu vous être envoyée par courriel. Utilisez « Télécharger une copie » plus bas pour en garder une.',
     phoneLast4Label: '4 derniers chiffres du téléphone enregistré',
     phoneLast4Placeholder: '1234',
     phoneLast4Missing: 'Saisissez les 4 derniers chiffres de votre téléphone.',
@@ -1219,6 +1230,7 @@ function setLang(code) {
       <img id="approvedSignatureImg" style="display:none;max-width:260px;width:100%;margin-top:12px;
            background:#fff;border:1px solid var(--ok-line);border-radius:8px;padding:6px">
       <div id="nextSteps"></div>
+      <div id="copyNote"></div>
       <ol id="progressSteps" style="display:none"></ol>
       <!-- The booked day into her own calendar (renderCalendarAdd). -->
       <div id="calendarAdd" style="display:none">
@@ -1482,11 +1494,25 @@ async function load(){
   /* READER LANG */
   let office = false;
   try { office = new URLSearchParams(location.search).get('office') === '1'; } catch (e) { /* no URL API */ }
+  // Or the office opened this quote in this tab earlier: the mark is kept for
+  // the tab and taken off the address (below), so a reload is still the office.
+  const marked = office;
+  try { office = office || sessionStorage.getItem('ff_office_'+token) === '1'; } catch (e) { /* private window */ }
   const READER_LANG = office ? '' : '&lang='+LANG;
   /* END READER LANG */
   // And the office's open is not her first look either: quote-view stamps
   // "viewed" only for a GET without it. The option cards keep it too.
   OFFICE_MARK = office ? '&office=1' : '';
+  // Off the address bar once it is kept: an owner who pressed Open and then
+  // copied the address to text it to her sent the mark with it, and her own
+  // opens were then never stamped and her language never remembered.
+  try{
+    if(marked){
+      sessionStorage.setItem('ff_office_'+token, '1');
+      const u=new URL(location.href); u.searchParams.delete('office');
+      history.replaceState(history.state, '', u);
+    }
+  }catch(e){ /* nowhere to keep it: the mark stays on the address */ }
   try{ r=await fetch(API+'/quote-view?t='+encodeURIComponent(token)+READER_LANG+OFFICE_MARK); }
   catch(e){ fail(tr('noServer')); return; }
   const j=await r.json().catch(()=>({}));
@@ -2710,6 +2736,24 @@ function renderApprovedSignature(){
   else { img.removeAttribute('src'); img.style.display='none'; }
 }
 
+/* COPY NOTE */
+/* What quote-view said about her copy by email, as [key, arg] or null. The
+   approve box promises "a copy of everything", and the answer to the approval
+   that just landed says what became of it (contractEmail). "sent" says so, to
+   the masked address when one came back. No address on the job, or not sent,
+   points at the copy she can keep herself, and only when that button is
+   there. "pending" and anything unknown say nothing: neither sent nor failed. */
+function copyNoteFor(mail, canDownload){
+  const state=(mail && typeof mail==='object') ? mail.state : '';
+  if(state==='sent'){
+    const to=(typeof mail.to==='string') ? mail.to.trim() : '';
+    return (to && to.length<=120) ? ['copyEmailedTo', to] : ['copyEmailed'];
+  }
+  if((state==='no_address' || state==='not_sent') && canDownload) return ['copyNotEmailed'];
+  return null;
+}
+/* END COPY NOTE */
+
 function markApproved(name){
   quote.approvedAt=new Date().toISOString(); quote.approvedBy=name;
   $('approveBox').style.display='none';
@@ -3082,8 +3126,19 @@ async function openPaymentPage(){
   if(j.code==='nothing_to_pay'||j.code==='paid_in_full') throw new Error(tr('nothingLeftToPay')+'.');
   if(j.code==='reapproval_pending') throw new Error(tr('approveNewPriceFirst'));
   if(!r.ok||!j.url) throw new Error(j.error||tr('paymentPageError'));
+  leftForCardPage=true;
   location.href=j.url;
 }
+
+/* BACK FROM THE CARD PAGE */
+/* She pressed Pay, the card page opened, and she came Back. A phone puts this
+   page back exactly as it was left (its back/forward cache runs nothing
+   again): the pay button still held, or after "Approve and pay" no button at
+   all, and a deposit paid in between still asked for. Only then, and only
+   when this page sent her there, the quote is read again. */
+let leftForCardPage=false;
+window.addEventListener('pageshow', e=>{ if(e && e.persisted && leftForCardPage) location.reload(); });
+/* END BACK FROM THE CARD PAGE */
 
 /* Approving and paying are one decision, taken in that order.
    The order matters and so does the failure: if the approval lands and the
@@ -3165,6 +3220,11 @@ async function doApprove(thenPay){
     // in principle, have changed between the request and this line.
     if(signatureDataUrl) lastDrawnSignatureDataUrl=signatureDataUrl;
     markApproved(j.approvedBy||name);
+    // Her approval has landed: nothing about the email line may read as an error.
+    try{
+      const copyNote=copyNoteFor(j.contractEmail, $('downloadBtn').style.display!=='none');
+      $('copyNote').textContent=copyNote ? tr.apply(null, copyNote) : '';
+    }catch(e){ /* no line */ }
   }catch(e){
     err.textContent=friendly(e); err.style.display='block';
     $('approveBtn').disabled=false; $('approveOnlyBtn').disabled=false;

@@ -1511,6 +1511,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     authErrPasswordLength:'La contraseña necesita al menos 8 caracteres.',
     authCreatingAccount:'Creando tu cuenta…',
     authInfoAlmostThere:'Ya casi — confirma el correo que te acabamos de enviar y luego inicia sesión aquí.',
+    authInfoAlreadyHasAccount:'Este correo ya tiene una cuenta, así que no se envió ningún correo de confirmación. Inicia sesión con su contraseña, o usa el enlace “¿Olvidaste tu contraseña?” abajo.',
     authFindingBusiness:'Buscando tu empresa…',
     authErrBadSetupCode:'Ese código de configuración no es correcto, o ya fue usado. Revísalo e intenta otra vez, o déjalo en blanco y nombra tu empresa.',
     authSettingUp:'Configurando…',

@@ -73,7 +73,8 @@ test("sign out goes to the office's sign-in, also when the sign-out itself fails
 });
 
 test("welcome.html calls it on a refused claim, and has the buttons and the ids (both .btn, the page's 44px+ button)", () => {
-  assert.match(WELCOME, /if \(claimError\) \{\s*(\/\/[^\n]*\n\s*)*claimRefused\(claimError\);\s*return;\s*\}/);
+  // (a788: it also passes whether the token carried the invitation at all.)
+  assert.match(WELCOME, /if \(claimError\) \{\s*(\/\/[^\n]*\n\s*)*claimRefused\(claimError, [^\n]*\);\s*return;\s*\}/);
   assert.match(WELCOME, /<a class="btn ghost" id="havePassword" href="dashboard.html" data-t="alreadyHavePassword">/);
   assert.match(WELCOME, /<div id="claimWayOut" style="display:none[^"]*">/);
   assert.match(WELCOME, /<a class="btn" id="ownBusinessBtn" href="dashboard.html\?own=1" data-t="startOwnBusiness">/);

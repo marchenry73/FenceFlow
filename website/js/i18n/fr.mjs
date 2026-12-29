@@ -1511,6 +1511,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     authErrPasswordLength:'Le mot de passe doit contenir au moins 8 caractères.',
     authCreatingAccount:'Création de votre compte…',
     authInfoAlmostThere:'Presque fini — confirmez le courriel que nous venons de vous envoyer, puis connectez-vous ici.',
+    authInfoAlreadyHasAccount:'Ce courriel a déjà un compte : aucun courriel de confirmation n’a été envoyé. Connectez-vous avec son mot de passe, ou utilisez le lien « Mot de passe oublié ? » ci-dessous.',
     authFindingBusiness:'Recherche de votre entreprise…',
     authErrBadSetupCode:'Ce code de configuration est incorrect ou a déjà été utilisé. Vérifiez-le et réessayez, ou laissez-le vide et nommez votre entreprise.',
     authSettingUp:'Configuration en cours…',

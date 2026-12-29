@@ -158,6 +158,7 @@
          back here. So the way out is signing out, or a business of their own. -->
     <div id="claimWayOut" style="display:none;margin-top:14px;gap:8px;flex-wrap:wrap">
       <a class="btn" id="ownBusinessBtn" href="dashboard.html?own=1" data-t="startOwnBusiness">Start my own business instead</a>
+      <button class="btn" id="claimRetry" type="button" data-t="retryConfirm">Try again</button>
       <button class="btn ghost" id="claimSignOut" type="button" data-t="signOutUseAnother">Sign out and use another account</button>
     </div>
     <div class="msg" id="againMsg"></div>
@@ -704,10 +705,12 @@ function showNeedLink(reason) {
    "I already have a password" was a loop. A business of their own is offered
    only for a refusal the server wrote (P0001, its raise exception), never for
    a dropped connection, which would make a second business beside the one
-   waiting for them. */
-function claimRefused(err) {
-  const refused = !!err && err.code === 'P0001';
-  const said = (err && err.message) ? err.message : '';
+   waiting for them. Nor when the claim went with a token that named no
+   invitation (unjudged: the refresh before it failed), where the server's
+   "not invited" is no verdict on the invitation. Those two can be tried again. */
+function claimRefused(err, unjudged) {
+  const refused = !unjudged && !!err && err.code === 'P0001';
+  const said = unjudged ? tr('couldNotConfirmSub') : (err && err.message) ? err.message : '';
   $('loading').style.display = 'none';
   $('needLink').style.display = 'block';
   // A dropped connection is not "this invitation cannot be used".
@@ -715,6 +718,17 @@ function claimRefused(err) {
   $('needWhy').textContent = refused ? (said ? said + ' ' : '') + tr('claimRefusedWhy') : said;
   $('havePassword').style.display = 'none';
   $('ownBusinessBtn').style.display = refused ? '' : 'none';
+  $('claimRetry').style.display = refused ? 'none' : '';
+  $('claimRetry').onclick = () => {
+    // boot() shows whichever screen it ends on, this one again if need be.
+    $('needLink').style.display = 'none';
+    $('needTitle').textContent = tr('needTitleDefault');
+    $('needWhy').textContent = tr('needWhyDefault');
+    $('claimWayOut').style.display = 'none';
+    $('havePassword').style.display = '';
+    $('loading').style.display = '';
+    boot();
+  };
   $('claimWayOut').style.display = 'flex';
   $('claimSignOut').onclick = async () => {
     try { await db.auth.signOut(); } catch (e) { /* signed out or not, the sign-in page is next */ }
@@ -791,7 +805,9 @@ async function boot() {
     });
     if (claimError) {
       // Showing a form that cannot possibly succeed is worse than saying so.
-      claimRefused(claimError);
+      // A token that still names no invitation (the refresh above failed) was
+      // never judged: "not invited" from it is not a refusal.
+      claimRefused(claimError, !tokenCarriesCompany(await currentAccessToken(), invitedCompany));
       return;
     }
   }

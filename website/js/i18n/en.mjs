@@ -1525,6 +1525,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     authErrPasswordLength:'Password needs at least 8 characters.',
     authCreatingAccount:'Creating your account…',
     authInfoAlmostThere:'Almost there — confirm the email we just sent you, then sign in here.',
+    authInfoAlreadyHasAccount:'This email address already has an account, so no confirmation email was sent. Sign in with its password, or use the “Forgot your password?” link below.',
     authFindingBusiness:'Finding your business…',
     authErrBadSetupCode:'That setup code is not right, or it has already been used. Check it and try again, or leave it blank and name your business instead.',
     authSettingUp:'Setting up…',

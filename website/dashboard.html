@@ -9337,7 +9337,12 @@ async function signUp(){
   localStorage.setItem('ff_pending_company', JSON.stringify({name, company, email}));
   if(!data.session){
     setAuthMode('signin');
-    return msg('authMsg',tr('authInfoAlmostThere'),'info');
+    // An address that already has an account: the sign-in service answers as
+    // for a new one and sends nothing, and "confirm the email we just sent"
+    // left the person waiting for a letter that never came. That answer is
+    // marked: a user with no identities.
+    const taken = !!(data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
+    return msg('authMsg',tr(taken ? 'authInfoAlreadyHasAccount' : 'authInfoAlmostThere'),'info');
   }
   await boot();
 }
@@ -9451,12 +9456,26 @@ function ownBusinessChosen(user){
   let asked = false;
   try { asked = new URLSearchParams(location.search).get('own') === '1'; } catch (e) { /* no URL API */ }
   try {
-    if (asked) sessionStorage.setItem('ff_own_business', id);
+    if (asked) {
+      sessionStorage.setItem('ff_own_business', id);
+      // Off the address once it is kept: left there, the next login in this
+      // tab (an invited owner on a shared PC) inherited the choice.
+      const u = new URL(location.href); u.searchParams.delete('own');
+      history.replaceState(history.state, '', u);
+    }
     else asked = sessionStorage.getItem('ff_own_business') === id;
   } catch (e) { /* private window: the address alone decides */ }
   return asked;
 }
 /* END OWN BUSINESS */
+
+/* SAME ADDRESS */
+/* Two email addresses as one person typed and the sign-in service stored. */
+function sameAddress(a, b){
+  const plain = v => String(v == null ? '' : v).trim().toLowerCase();
+  return plain(a) !== '' && plain(a) === plain(b);
+}
+/* END SAME ADDRESS */
 
 async function boot(){
   // The recovery panel owns the screen until a new password is set. Without
@@ -9603,8 +9622,10 @@ async function boot(){
     // No company yet. If they told us its name at sign-up, create it now;
     // otherwise ask for it -- never bounce them to the phone app.
     let pending = JSON.parse(localStorage.getItem('ff_pending_company')||'null');
-    // Only the person who typed it may use it.
-    if (pending && pending.email && pending.email !== user.email) {
+    // Only the person who typed it may use it. Compared as the sign-in service
+    // keeps addresses (lower case): a phone's capital first letter made the
+    // person who typed it a stranger, and the business name was thrown away.
+    if (pending && pending.email && !sameAddress(pending.email, user.email)) {
       localStorage.removeItem('ff_pending_company');
       pending = null;
     }
