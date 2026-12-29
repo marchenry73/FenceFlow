@@ -2558,6 +2558,7 @@ hoaMaybeSentMsg:'No llegó una respuesta clara, así que la carta a %s puede hab
     impSkippedNoNameOne:'1 omitido por no tener nombre', impSkippedNoNameMany:'%s omitidos por no tener nombre',
     impSkipInCatalog:'ya está en el catálogo', impSkipAlreadyHere:'ya está aquí',
     impStoppedAfter:'Guardados: %s de %s; luego se detuvo: %s Pulse «Importar estos» otra vez para agregar el resto. Nada se agrega dos veces.',
+    impSettingsReadFailed:'No se pudo leer la configuración de su empresa, por lo que no se agregó nada: el impuesto, el recargo y la tarifa de mano de obra de estos trabajos habrían sido conjeturas. Pulse «Importar estos» otra vez. %s',
     impDonePricelistOne:'Se agregó 1 artículo a su catálogo. Queda marcado para revisar, porque su tipo de cerca y qué pieza es se dedujeron del nombre. Abra la pestaña Catálogo y corríjalo si quedó en el lugar equivocado antes de cotizar con él.',
     impDonePricelistMany:'Se agregaron %s artículos a su catálogo. Cada uno queda marcado para revisar, porque su tipo de cerca y qué pieza es se dedujeron del nombre. Abra la pestaña Catálogo y corrija los que hayan quedado en el lugar equivocado antes de cotizar con ellos.',
     impJobsLedgerFailed:'Trabajos importados: %s. No se pudo registrar el dinero ya cobrado (%s), así que por ahora esos trabajos aparecen sin pagos. Pulse «Importar estos» otra vez para registrarlo. Nada se agrega dos veces.',

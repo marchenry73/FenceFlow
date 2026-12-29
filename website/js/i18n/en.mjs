@@ -2633,6 +2633,7 @@ hoaMaybeSentMsg:'No clear answer came back, so the letter to %s may have gone. C
     impSkippedNoNameOne:'1 skipped with no name', impSkippedNoNameMany:'%s skipped with no name',
     impSkipInCatalog:'already in the catalog', impSkipAlreadyHere:'already here',
     impStoppedAfter:'Saved %s of %s, then it stopped: %s Press "Import these" again to add the rest. Nothing is added twice.',
+    impSettingsReadFailed:'Could not read your company settings, so nothing was added: the tax, markup and labor rates on these jobs would have been guesses. Press "Import these" again. %s',
     impDonePricelistOne:'1 item added to your catalog. It is marked for checking, because its fence type and which part it is were worked out from the name. Open the Catalog tab and correct it if it landed in the wrong place before quoting from it.',
     impDonePricelistMany:'%s items added to your catalog. Every one is marked for checking, because which fence type and which part it is were worked out from the name. Open the Catalog tab and correct any that landed in the wrong place before quoting from them.',
     impJobsLedgerFailed:'Jobs imported: %s. The money already collected could not be recorded (%s), so those jobs read as nothing paid for now. Press "Import these" again to record it. Nothing is added twice.',

@@ -33,7 +33,7 @@ function office(kind, rows, faults = []) {
   const tr = (k, ...a) => { let i = 0; return en[k].replace(/%s/g, () => a[i++]); };
   const run = new Function("$", "db", "tr", "msg", "rows", `
     let impReady = rows, impParsed = {}; const profile = { company_id: "c" }, canEdit = () => true, loadAll = async () => {};
-    const numOr = (x, d) => d, money = String, impStatus = () => "ACCEPTED", REFERRAL_IMPORTED = "x", maybeRefreshSetupSupplierStep = () => {};
+    const numOr = (x, d) => d, settingOr = (s, k, d) => d, companySettingsRow = async () => ({ ok: true, error: null, settings: {} }), money = String, impStatus = () => "ACCEPTED", REFERRAL_IMPORTED = "x", maybeRefreshSetupSupplierStep = () => {};
     const plainError = (t) => /failed to fetch/i.test(t) ? tr("errNetwork") : t;
     ${RUN}
     return { press: runImport, left: () => impReady.length };`)($, db, tr, (id, text, tone) => said.push([tone, text]), rows);

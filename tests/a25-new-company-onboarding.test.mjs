@@ -667,6 +667,14 @@ const WIZ_SRC = grabFn(DASH, "wizSaveWho");
  */
 const WIZ_OLD = WIZ_SRC.replace(/numOr\((.+?),\s*(-?[0-9.]+)\)/g, "num($1)||$2");
 const chose = (o) => ({ s_tax: "", s_markup: "", s_labor: "", s_min: "", s_min_labor: "", ...o });
+/* RE-AIMED 29 Dec 2026 (a783). The five rates are read from the company's
+   STORED settings row now, as the gate rate and waste already were, not from
+   the Settings tab's boxes: boxes that never filled priced a new job at the
+   built-in rates, and an unsaved typed markup went onto the next job. So the
+   checks below hand the same figures in as stored settings (the row's own key
+   names, SET in dashboard.html), with the boxes left blank. Every check and
+   every canary is the one it was. */
+const BLANK = chose({});
 
 test("harness: the pre-fix copy of the wizard really does lose a company's zero (so the checks below can tell)", async () => {
   assert.notEqual(WIZ_OLD, WIZ_SRC, "the pre-fix copy is identical -- numOr is not being used, or not in this shape");
@@ -686,7 +694,7 @@ test("harness: the pre-fix copy of the wizard really does lose a company's zero 
     "a num(x)||default is back in the wizard: a typed zero is being read as blank again");
   assert.match(WIZ_SRC, /num\(x\)\|\|dflt/,
     "canary: the comment that would fool the probe above is gone, so the strip is no longer under test -- re-check it");
-  const r = await runWizSaveWho(WIZ_OLD, chose({ s_tax: "0", s_markup: "0", s_labor: "9", s_min: "250" }));
+  const r = await runWizSaveWho(WIZ_OLD, BLANK, { tax_rate: 0, markup: 0, labor_rate: 9, min_job_charge: 250 });
   assert.equal(r.row.tax_rate_percent, 7, "canary: the old copy should have given 7 for a typed 0");
   assert.equal(r.row.markup_percent, 15, "canary: the old copy should have given 15 for a typed 0");
   assert.equal(r.row.labor_rate_per_ft, 9, "canary: a real number passed through even then");
@@ -698,15 +706,15 @@ test("FIXED: the office wizard keeps a company's zero tax and zero markup, and a
   // num(x)||dflt reads a typed "0" exactly as it reads an empty field. Both
   // halves are asserted: the zero survives, AND an empty field still takes the
   // default, which is the half a careless fix breaks.
-  const zero = await runWizSaveWho(WIZ_SRC, chose({ s_tax: "0", s_markup: "0", s_labor: "9", s_min: "250" }));
+  const zero = await runWizSaveWho(WIZ_SRC, BLANK, { tax_rate: 0, markup: 0, labor_rate: 9, min_job_charge: 250 });
   assert.equal(zero.row.tax_rate_percent, 0, "a company that decided on no tax is quoted at no tax");
   assert.equal(zero.row.markup_percent, 0, "and one that decided on no markup gets no markup");
   assert.equal(zero.row.labor_rate_per_ft, 9, "control: a real number passes straight through");
   assert.equal(zero.row.minimum_job_charge, 250, "control: so does the minimum charge");
-  const zeroFloor = await runWizSaveWho(WIZ_SRC, chose({ s_tax: "6", s_markup: "10", s_labor: "0", s_min: "0" }));
+  const zeroFloor = await runWizSaveWho(WIZ_SRC, BLANK, { tax_rate: 6, markup: 10, labor_rate: 0, min_job_charge: 0 });
   assert.deepEqual([zeroFloor.row.labor_rate_per_ft, zeroFloor.row.minimum_job_charge], [0, 0],
     "a zero labour rate and a zero minimum charge are answers too");
-  const real = await runWizSaveWho(WIZ_SRC, chose({ s_tax: "6.5", s_markup: "22", s_labor: "9", s_min: "250" }));
+  const real = await runWizSaveWho(WIZ_SRC, BLANK, { tax_rate: 6.5, markup: 22, labor_rate: 9, min_job_charge: 250 });
   assert.deepEqual([real.row.tax_rate_percent, real.row.markup_percent], [6.5, 22], "control: 6.5 and 22 survive");
   const blank = await runWizSaveWho(WIZ_SRC, chose({}));
   // THE LABOUR FLOOR IS IN THIS LIST NOW, and that is the point of the change.
@@ -721,7 +729,7 @@ test("FIXED: the office wizard keeps a company's zero tax and zero markup, and a
     [7, 15, 8, 200, 200, 20],
     "a company with nothing set is quoted at 7 / 15 / 8 / $200 job floor / $200 labour floor / 20");
   // Text in a number field is not a zero either: it takes the default, as it did before.
-  const junk = await runWizSaveWho(WIZ_SRC, chose({ s_tax: "about six", s_markup: "" }));
+  const junk = await runWizSaveWho(WIZ_SRC, BLANK, { tax_rate: "about six", markup: "" });
   assert.deepEqual([junk.row.tax_rate_percent, junk.row.markup_percent], [7, 15],
     "unreadable text in a rate field must take the default, not become 0");
   t.diagnostic("blank company -> tax 7, markup 15, labour $8/ft, BOTH floors $200, gate $20/ft; a typed 0 stays 0");
@@ -755,10 +763,12 @@ test("FIXED: the customer/job import keeps a zero, and still applies the default
   assert.ok(iBase > iPrice);
   const open = DASH.indexOf("{", iBase);
   const literal = DASH.slice(open, matchClose(DASH, open) + 1);
+  // RE-AIMED 29 Dec 2026 (a783): the row's rates come from the stored settings
+  // the import now reads first (`stored`), not from the Settings tab's boxes.
   const at = (vals, src = literal) =>
-    new Function("$", "num", "numOr", "profile", "REFERRAL_IMPORTED", "return (" + src + ");")(
-      (id) => ({ value: vals[id] ?? "" }), num, numOr, { company_id: "c" }, "Imported");
-  const zero = at({ s_tax: "0", s_markup: "0", s_labor: "9", s_min: "250" });
+    new Function("stored", "settingOr", "num", "numOr", "profile", "REFERRAL_IMPORTED", "return (" + src + ");")(
+      { ok: true, error: null, settings: vals }, settingOrReal, num, numOr, { company_id: "c" }, "Imported");
+  const zero = at({ tax_rate: 0, markup: 0, labor_rate: 9, min_job_charge: 250 });
   assert.equal(zero.tax_rate_percent, 0, "an imported job is given 7% tax by a company that set none");
   assert.equal(zero.markup_percent, 0, "and 15% markup by a company that set none");
   assert.equal(zero.labor_rate_per_ft, 9, "control: real numbers pass");
@@ -781,7 +791,7 @@ test("FIXED: the customer/job import keeps a zero, and still applies the default
   // CANARY: the same row with the old fallbacks must lose the zero.
   const oldLiteral = literal.replace(/numOr\((.+?),\s*(-?[0-9.]+)\)/g, "num($1)||$2");
   assert.notEqual(oldLiteral, literal, "canary: the pre-fix rewrite changed nothing");
-  const wasZero = at({ s_tax: "0", s_markup: "0", s_labor: "9", s_min: "250" }, oldLiteral);
+  const wasZero = at({ tax_rate: 0, markup: 0, labor_rate: 9, min_job_charge: 250 }, oldLiteral);
   assert.deepEqual([wasZero.tax_rate_percent, wasZero.markup_percent], [7, 15],
     "canary: the old import row should have replaced both zeros");
 });
@@ -845,8 +855,12 @@ test("GAP (pinned): the phone's defaults are literals -- 7% tax, 0 markup, $8/ft
   //
   // Read out of the page's own source rather than from a list repeated here, so
   // the two cannot be brought back into agreement by editing this test.
+  // RE-AIMED 29 Dec 2026 (a783): the blank default now sits behind the stored
+  // key (min_job_charge / min_labor_charge), each column behind its own.
+  const floorShape = (key) => new RegExp(key + ":\\s*numOr\\(settingOr\\(stored, '"
+    + key.replace("minimum_", "min_") + "', ''\\),\\s*(-?[0-9.]+)\\)");
   const officeFloor = (key) => {
-    const m = DASH.match(new RegExp(key + ":\\s*numOr\\(\\$\\('s_min(?:_labor)?'\\)\\.value,\\s*(-?[0-9.]+)\\)"));
+    const m = DASH.match(floorShape(key));
     assert.ok(m, `the office has no blank default for ${key}`);
     return Number(m[1]);
   };
@@ -861,10 +875,10 @@ test("GAP (pinned): the phone's defaults are literals -- 7% tax, 0 markup, $8/ft
     // swapping them is a no-op and this canary would have passed while
     // checking nothing.
     const inverted = DASH
-      .replace("minimum_job_charge: numOr($('s_min').value, 200)", "minimum_job_charge: numOr($('s_min').value, 0)")
-      .replace("minimum_labor_charge: numOr($('s_min_labor').value, 200)", "minimum_labor_charge: numOr($('s_min_labor').value, 999)");
-    const bad = (key) => Number(inverted.match(
-      new RegExp(key + ":\\s*numOr\\(\\$\\('s_min(?:_labor)?'\\)\\.value,\\s*(-?[0-9.]+)\\)"))[1]);
+      .replace("minimum_job_charge: numOr(settingOr(stored, 'min_job_charge', ''), 200)", "minimum_job_charge: numOr(settingOr(stored, 'min_job_charge', ''), 0)")
+      .replace("minimum_labor_charge: numOr(settingOr(stored, 'min_labor_charge', ''), 200)", "minimum_labor_charge: numOr(settingOr(stored, 'min_labor_charge', ''), 999)");
+    assert.notEqual(inverted, DASH, "canary: the plant changed nothing, so the office's two floors moved");
+    const bad = (key) => Number(inverted.match(floorShape(key))[1]);
     assert.notEqual(bad("minimum_job_charge"), dflt("defaultMinimumJobCharge"),
       "canary: the inverted office row was NOT caught, so the comparison above proves nothing");
     assert.notEqual(bad("minimum_labor_charge"), dflt("defaultMinimumLaborCharge"),

@@ -48,9 +48,13 @@ const stripComments = (s) =>
 const SAVE = region("async function wizSaveWho(){", "calibration_pixels_per_foot: 20,");
 const IMPORT = region("const base={", "referral_source:REFERRAL_IMPORTED");
 
+// RE-AIMED 29 Dec 2026 (a783): both paths take the floor from the company's
+// STORED settings (min_job_charge / min_labor_charge) and no longer from the
+// Settings tab's boxes; the default behind a blank is what this file is about,
+// and it is read from the same place in the same shape.
 const floorIn = (where, field) => {
   const m = stripComments(where).match(
-    new RegExp(`${field}\\s*:\\s*numOr\\(\\$\\('s_min(?:_labor)?'\\)\\.value,\\s*([0-9.]+)\\)`));
+    new RegExp(`${field}\\s*:\\s*numOr\\(settingOr\\(stored, '${field.replace("minimum_", "min_")}', ''\\),\\s*([0-9.]+)\\)`));
   return m ? Number(m[1]) : null;
 };
 

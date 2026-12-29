@@ -30260,8 +30260,12 @@ async function wizSaveWho(){
     Object.assign(patch, {
       company_id: profile.company_id, sync_id: wiz.newJobId, status: 'DRAFT', wizard_step: 2,
       // numOr, not num(x)||dflt: a typed 0 is an answer, not a blank. See numOr.
-      tax_rate_percent: numOr($('s_tax').value, 7), markup_percent: numOr($('s_markup').value, 15),
-      labor_rate_per_ft: numOr($('s_labor').value, 8),
+      // From the STORED row, as the gate rate and waste are, not from the
+      // Settings tab's boxes: boxes that never filled (Settings failed to
+      // load) priced the job at 7 / 15 / 8 for a company that stores other
+      // rates, and a markup typed there and not saved went onto this job.
+      tax_rate_percent: numOr(settingOr(stored, 'tax_rate', ''), 7), markup_percent: numOr(settingOr(stored, 'markup', ''), 15),
+      labor_rate_per_ft: numOr(settingOr(stored, 'labor_rate', ''), 8),
       // BOTH FLOORS ARE $200 -- r66, 6 Nov 2026, March: "do both for the
       // $200" (supabase_r66_both_minimum_floors.sql). A $200 floor under the
       // LABOUR and a $200 floor under the JOB TOTAL, which is what the
@@ -30272,8 +30276,8 @@ async function wizSaveWho(){
       // that reason in its comment long after the figures here were right.
       // The import path below copies the same two fields onto every imported
       // job and must stay equal to these.
-      minimum_job_charge: numOr($('s_min').value, 200),
-      minimum_labor_charge: numOr($('s_min_labor').value, 200),
+      minimum_job_charge: numOr(settingOr(stored, 'min_job_charge', ''), 200),
+      minimum_labor_charge: numOr(settingOr(stored, 'min_labor_charge', ''), 200),
       gate_rate_per_ft: numOr(gateRate, 20), waste_percent: numOr(waste, 0),
       calibration_pixels_per_foot: 20,
     });
@@ -34418,12 +34422,22 @@ async function runImport(){
     return;
   }
 
+  // The rates every imported job is given come from the company's STORED
+  // settings, as the New client wizard's do (wizSaveWho), not from the
+  // Settings tab's boxes. A row that cannot be read is no answer: nothing is
+  // added on invented rates, and the list stays for a second press.
+  const stored = await companySettingsRow();
+  if(!stored.ok){
+    msg('impMsg', tr('impSettingsReadFailed', stored.error?.message || ''), 'err');
+    $('impGo').disabled=false;
+    return;
+  }
   const base={
     company_id:profile.company_id,
     // numOr, not num(x)||dflt: see numOr. This row is copied onto EVERY
     // imported job, so a zero misread here is misread on all of them at once.
-    tax_rate_percent:numOr($('s_tax').value, 7), markup_percent:numOr($('s_markup').value, 15),
-    labor_rate_per_ft:numOr($('s_labor').value, 8),
+    tax_rate_percent:numOr(settingOr(stored, 'tax_rate', ''), 7), markup_percent:numOr(settingOr(stored, 'markup', ''), 15),
+    labor_rate_per_ft:numOr(settingOr(stored, 'labor_rate', ''), 8),
     // BOTH FLOORS ARE $200. r66, 6 Nov 2026 -- March: "do both for the $200"
     // (supabase_r66_both_minimum_floors.sql). The phone declares the pair at
     // 200.0/200.0 (SettingsStore.kt defaultMinimumJobCharge and
@@ -34439,8 +34453,8 @@ async function runImport(){
     // less than $200 is now quoted at $200. No job already in the database
     // moves -- the engine prices from the job's own stored copy, and this
     // default only ever fills a blank at insert time.
-    minimum_job_charge:numOr($('s_min').value, 200),
-    minimum_labor_charge:numOr($('s_min_labor').value, 200),
+    minimum_job_charge:numOr(settingOr(stored, 'min_job_charge', ''), 200),
+    minimum_labor_charge:numOr(settingOr(stored, 'min_labor_charge', ''), 200),
     referral_source:REFERRAL_IMPORTED
   };
   // The job's id is ours rather than the database's, so the opening balance

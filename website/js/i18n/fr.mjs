@@ -2558,6 +2558,7 @@ hoaMaybeSentMsg:'Aucune réponse claire n\'est revenue : la lettre à %s est peu
     impSkippedNoNameOne:'1 ignoré car sans nom', impSkippedNoNameMany:'%s ignorés car sans nom',
     impSkipInCatalog:'déjà au catalogue', impSkipAlreadyHere:'déjà ici',
     impStoppedAfter:'Enregistrés : %s sur %s, puis l’import s’est arrêté : %s Appuyez de nouveau sur « Importer » pour ajouter le reste. Rien n’est ajouté deux fois.',
+    impSettingsReadFailed:'Impossible de lire les paramètres de votre entreprise : rien n’a été ajouté, car la taxe, la majoration et le taux de main-d’œuvre de ces chantiers auraient été devinés. Appuyez de nouveau sur « Importer ». %s',
     impDonePricelistOne:'1 article ajouté à votre catalogue. Il est marqué à vérifier, car son type de clôture et la pièce qu’il représente ont été déduits de son nom. Ouvrez l’onglet Catalogue et corrigez-le s’il a été mal classé avant de l’utiliser dans une soumission.',
     impDonePricelistMany:'%s articles ajoutés à votre catalogue. Chacun est marqué à vérifier, car son type de clôture et la pièce qu’il représente ont été déduits de son nom. Ouvrez l’onglet Catalogue et corrigez ceux qui ont été mal classés avant de les utiliser dans une soumission.',
     impJobsLedgerFailed:'Chantiers importés : %s. L’argent déjà encaissé n’a pas pu être enregistré (%s) ; ces chantiers paraissent donc non payés pour l’instant. Appuyez de nouveau sur « Importer » pour l’enregistrer. Rien n’est ajouté deux fois.',
