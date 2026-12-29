@@ -98,6 +98,7 @@ private class PdfLabels(private val language: AppLanguage) {
         "Votre acompte réserve votre place dans le planning et paie les matériaux. Le reste couvre la main-d'œuvre."
     )
     val amountPaid = pick("Amount Paid", "Monto Pagado", "Montant Payé")
+    val keptAfterCancel = pick("Job cancelled: amount kept", "Trabajo cancelado: importe retenido", "Chantier annulé : montant conservé")
     val balanceDue = pick("Balance Due", "Saldo Pendiente", "Solde Dû")
     val totalLinearFeet = pick(
         "Total linear feet of fence",
@@ -618,10 +619,14 @@ object PdfExporter {
             if (depositAsked > 0.0) totalRow(labels.deposit, currency.format(depositAsked))
             // Net of refunds, and from the same place every other screen reads,
             // so the bill cannot disagree with the app.
+            // A cancelled job owes only what was kept, and the paper says so:
+            // it used to ask for the whole fence.
+            val owedAgainst = JobMoney.owedAgainst(job, billable)
+            if (job.cancelledAt != null) totalRow(labels.keptAfterCancel, currency.format(owedAgainst))
             totalRow(labels.amountPaid, currency.format(JobMoney.netPaid(job)))
             totalRow(
                 labels.balanceDue,
-                currency.format(JobMoney.stillOwed(job, billable)),
+                currency.format(JobMoney.stillOwed(job, owedAgainst)),
                 bold = true
             )
             // WHAT the deposit is for -- see PdfLabels.depositPurpose.
@@ -740,12 +745,12 @@ object PdfExporter {
         if (signaturePath != null) {
             val sigBitmap = runCatching { BitmapFactory.decodeFile(signaturePath) }.getOrNull()
             if (sigBitmap != null) {
-                newPageIfNeeded(90f)
-                val sigWidth = 200f
-                val sigHeight = sigWidth * sigBitmap.height / sigBitmap.width.coerceAtLeast(1)
+                val (sigWidth, sigHeight) = signatureSize(sigBitmap.width, sigBitmap.height)
+                // The drawing, its line and the date under it stay on one page.
+                newPageIfNeeded(sigHeight + 40f)
                 canvas.drawBitmap(sigBitmap, null, android.graphics.RectF(MARGIN, y, MARGIN + sigWidth, y + sigHeight), null)
                 y += sigHeight + 4f
-                canvas.drawLine(MARGIN, y, MARGIN + sigWidth, y, linePaint)
+                canvas.drawLine(MARGIN, y, MARGIN + SIGNATURE_MAX_W, y, linePaint)
                 y += 12f
                 val signedText = job.signedAt?.let { "${labels.signedOn} ${dateFormat.format(Date(it))}" } ?: labels.signedOn
                 canvas.drawText(signedText, MARGIN, y, labelPaint)
@@ -783,6 +788,21 @@ object PdfExporter {
         return outFile
     }
 
+    private const val SIGNATURE_MAX_W = 200f
+    private const val SIGNATURE_MAX_H = 110f
+
+    /**
+     * How big a signature is printed: 200 wide, less when that would make it
+     * taller than the box. One signed on a tall pad used to run off the
+     * bottom of the contract, the date with it.
+     */
+    internal fun signatureSize(width: Int, height: Int): Pair<Float, Float> {
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        val scale = minOf(SIGNATURE_MAX_W / w, SIGNATURE_MAX_H / h)
+        return w * scale to h * scale
+    }
+
     /**
      * How much height the plan may take on a document that has other things
      * on it. The two differ, and they are the figures the contract has always
@@ -817,7 +837,7 @@ object PdfExporter {
      *   exactly where it broke before this was pulled apart.
      */
     private class PlannedPlan(
-        val photo: android.graphics.Bitmap?,
+        val photo: SurveyPicture?,
         val runs: List<FenceRun>,
         val gates: List<Pair<com.fenceestimator.app.geometry.GateMarker, com.fenceestimator.app.geometry.GateSpan>>,
         val fit: PlanExtent.Fit?,
@@ -841,9 +861,7 @@ object PdfExporter {
         photoMaxH: Float,
         planMaxH: Float,
     ): PlannedPlan? {
-        val photo = job.surveyImagePath?.let { p ->
-            runCatching { BitmapFactory.decodeFile(p) }.getOrNull()
-        }
+        val photo = job.surveyImagePath?.let { SurveyPicture.read(it) }
         val drawableRuns = runs.filter { PlanExtent.hasSomethingToDraw(it) }
         // A gate standing on its own, at the width it was sold at -- laid
         // level where it was placed, the way the drawing screen lays it.
@@ -900,7 +918,7 @@ object PdfExporter {
         val photo = planned.photo
         if (photo != null) {
             canvas.drawBitmap(
-                photo, null,
+                photo.bitmap, null,
                 android.graphics.RectF(left, top, left + planned.drawnW, top + planned.drawnH),
                 null
             )

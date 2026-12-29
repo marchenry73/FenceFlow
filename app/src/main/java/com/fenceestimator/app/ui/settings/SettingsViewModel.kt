@@ -2,6 +2,9 @@ package com.fenceestimator.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fenceestimator.app.R
+import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Manufacturer
@@ -66,8 +69,8 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** Why a clock-in switch could not be saved, when it could not. */
-    private val _crewSaveFailed = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val crewSaveFailed: SharedFlow<String> = _crewSaveFailed
+    private val _crewSaveFailed = MutableSharedFlow<UiMessage>(extraBufferCapacity = 1)
+    val crewSaveFailed: SharedFlow<UiMessage> = _crewSaveFailed
 
     /**
      * Who may clock in. Saved at the tap, not with the Save button: it is the
@@ -84,7 +87,7 @@ class SettingsViewModel(
                 if (now != null && now.canClockIn != allowed) {
                     repository.saveEmployee(now.copy(canClockIn = allowed))
                 }
-            }.onFailure { _crewSaveFailed.tryEmit(it.message.orEmpty()) }
+            }.onFailure { _crewSaveFailed.tryEmit(failedWith(R.string.vm_couldnt_save_employee, it)) }
         }
     }
 

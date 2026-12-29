@@ -1901,6 +1901,7 @@
     <string name="vm_sync_failed_with">Falló la sincronización: %1$s</string>
     <string name="vm_failed_with">%1$s</string>
     <string name="vm_something_went_wrong">Algo salió mal</string>
+    <string name="vm_reason_no_signal">no hay señal, inténtalo de nuevo cuando tengas cobertura</string>
     <string name="vm_sign_in_deleted_items">Inicia sesión en tu negocio para ver los elementos eliminados.</string>
     <string name="vm_couldnt_load_deleted">No se pudieron cargar los elementos eliminados: %1$s</string>
     <string name="vm_permanently_deleted">Eliminado permanentemente.</string>

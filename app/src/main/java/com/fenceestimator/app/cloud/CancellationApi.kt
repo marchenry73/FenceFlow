@@ -103,7 +103,7 @@ object CancellationApi {
                 // and it must not be read as a Terms() full of zeroes.
                 rows.firstOrNull()?.let { TermsResult.Ok(it) } ?: TermsResult.NotVisible
             },
-            onFailure = { TermsResult.Failed(it.message) },
+            onFailure = { TermsResult.Failed(shownError(it, "")) },
         )
     }
 
@@ -197,7 +197,7 @@ object CancellationApi {
                 // change" or "never heard of it". The customer was about to be
                 // written to on the strength of it.
                 onSuccess = { if (it.isEmpty()) CancelResult.Failed(null) else CancelResult.Ok },
-                onFailure = { CancelResult.Failed(it.message) },
+                onFailure = { CancelResult.Failed(shownError(it, "")) },
             )
         }
 
@@ -214,7 +214,7 @@ object CancellationApi {
                 .rpc("uncancel_job", buildJsonObject { put("jsync", jobSyncId) })
         }.fold(
             onSuccess = { CancelResult.Ok },
-            onFailure = { CancelResult.Failed(it.message) },
+            onFailure = { CancelResult.Failed(shownError(it, "")) },
         )
     }
 }

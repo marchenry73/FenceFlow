@@ -8,6 +8,7 @@ import com.fenceestimator.app.data.InventoryChecklistItem
 import com.fenceestimator.app.data.InventoryKind
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -105,7 +106,7 @@ class InventoryViewModel(
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
             runCatching { repository.updateInventoryItem(item.copy(checked = !item.checked)) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_update_item, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_update_item, it) }
         }
     }
 
@@ -122,7 +123,7 @@ class InventoryViewModel(
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
             runCatching { repository.deleteInventoryItem(item) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_delete_item, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_delete_item, it) }
         }
     }
 
@@ -130,7 +131,7 @@ class InventoryViewModel(
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
             runCatching { repository.updateInventoryItem(item.copy(photoPath = path)) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_attach_photo, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_attach_photo, it) }
         }
     }
 }

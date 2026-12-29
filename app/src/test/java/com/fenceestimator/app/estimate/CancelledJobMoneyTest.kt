@@ -92,7 +92,10 @@ class CancelledJobMoneyTest {
     @Test
     fun `the screens ask for the right figure, and the kept amount is wiped with the money`() {
         fun src(path: String) = File("src/main/java/com/fenceestimator/app/$path").readText()
-        listOf("ui/reports/ReportsViewModel.kt", "ui/jobs/JobsViewModel.kt", "ui/jobs/JobDetailMoneySections.kt").forEach {
+        listOf(
+            "ui/reports/ReportsViewModel.kt", "ui/jobs/JobsViewModel.kt", "ui/jobs/JobDetailMoneySections.kt",
+            "estimate/PdfExporter.kt" // the invoice asked for the whole fence
+        ).forEach {
             assertTrue(it, "JobMoney.owedAgainst(" in src(it))
         }
         assertEquals(2, Regex("it\\.cancelledAfterOrdering \\}").findAll(src("ui/reports/ReportsViewModel.kt")).count())

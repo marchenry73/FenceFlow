@@ -31,6 +31,8 @@ import com.fenceestimator.app.data.SettingsStore
 import com.fenceestimator.app.estimate.PayrollFile
 import com.fenceestimator.app.ui.components.Money
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.failedWith
+import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Space
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -85,7 +87,7 @@ internal fun PayrollDialog(onMessage: (String) -> Unit, onDismiss: () -> Unit) {
             onMessage(
                 result.fold(
                     { context.getString(R.string.payroll_saved) },
-                    { context.getString(R.string.set_export_failed, it.message.orEmpty()) },
+                    { failedWith(R.string.set_export_failed, it).resolve(context) },
                 )
             )
             if (result.isSuccess) onDismiss()
@@ -118,7 +120,7 @@ internal fun PayrollDialog(onMessage: (String) -> Unit, onDismiss: () -> Unit) {
                 val failed = answer?.exceptionOrNull()
                 when {
                     failed != null -> Text(
-                        stringResource(R.string.payroll_not_read, failed.message.orEmpty()),
+                        failedWith(R.string.payroll_not_read, failed).resolve(),
                         color = MaterialTheme.colorScheme.error,
                     )
                     sheet == null -> Text(stringResource(R.string.payroll_adding_up))

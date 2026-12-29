@@ -15,7 +15,6 @@ import com.fenceestimator.app.ui.components.EmptyState
 import com.fenceestimator.app.geometry.GateGeometry
 import androidx.compose.material3.FilterChip
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -308,7 +307,7 @@ fun SurveyDrawScreen(
 
     LaunchedEffect(runs) { viewModel.ensureSelection() }
 
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var bitmap by remember { mutableStateOf<com.fenceestimator.app.estimate.SurveyPicture?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Satellite: an alternative background to the no-photo grid, for jobs
@@ -492,7 +491,7 @@ fun SurveyDrawScreen(
         // Grid) leaves the file and the job untouched.
         val path = if (surveyShown) job?.surveyImagePath else null
         bitmap = if (path != null) {
-            withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path) }
+            withContext(Dispatchers.IO) { com.fenceestimator.app.estimate.SurveyPicture.read(path) }
         } else null
     }
 
@@ -1405,7 +1404,7 @@ fun SurveyDrawScreen(
                         .weight(1f)
                         .padding(Space.sm)
                 ) {
-                    val bmp = bitmap
+                    val bmp = bitmap?.bitmap
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
@@ -6198,7 +6197,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSurveyBackgroun
         drawImage(
             image = bmp.asImageBitmap(),
             dstOffset = androidx.compose.ui.unit.IntOffset(transform.offsetX.toInt(), transform.offsetY.toInt()),
-            dstSize = IntSize((bmp.width * transform.scale).toInt(), (bmp.height * transform.scale).toInt())
+            // The file's size, not the bitmap's: a very large photo is decoded smaller.
+            dstSize = IntSize((contentW * transform.scale).toInt(), (contentH * transform.scale).toInt())
         )
         return
     }

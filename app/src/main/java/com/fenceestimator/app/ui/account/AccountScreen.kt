@@ -536,7 +536,8 @@ private fun SignedOutSection(state: AccountUiState, viewModel: AccountViewModel)
                                     // stranger at the sign-in screen cannot.
                                     android.util.Log.w(
                                         "AccountScreen",
-                                        "password reset request failed: " + error.message
+                                        "password reset request failed: " +
+                                            com.fenceestimator.app.cloud.shownError(error, "no reason given")
                                     )
                                     resetIsError = true
                                     resetMessage = UiMessage(R.string.acct_forgot_password_failed)

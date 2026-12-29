@@ -397,7 +397,12 @@ private fun SyncBlockedShiftCard(
             }
             Text(dayFormat.format(Date(entry.startedAt)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
             Text(
-                entry.syncBlockedDetail ?: stringResource(R.string.time_generic_sync_blocked_detail),
+                // Through shownError again: a mark stored by an older build may
+                // hold the whole request.
+                com.fenceestimator.app.cloud.shownError(
+                    entry.syncBlockedDetail?.let { Exception(it) },
+                    stringResource(R.string.time_generic_sync_blocked_detail)
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer
             )

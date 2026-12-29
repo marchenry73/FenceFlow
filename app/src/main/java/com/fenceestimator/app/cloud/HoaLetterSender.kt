@@ -50,7 +50,7 @@ class HoaLetterSender(
                 _state.value = State()
                 throw e
             } catch (e: Exception) {
-                HoaLetterApi.Result.Failed(e.message ?: e.toString())
+                HoaLetterApi.Result.Failed(shownError(e, "The letter could not be sent."))
             }
             if (result is HoaLetterApi.Result.Sent) onSent(result)
             _state.value = State(done = Done(recipient, shown, result))

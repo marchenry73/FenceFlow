@@ -14,6 +14,7 @@ import com.fenceestimator.app.cloud.UserRole
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
 import com.fenceestimator.app.ui.components.UiMessageException
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -278,7 +279,7 @@ class AccountViewModel(
                         // A policy refusal is written for whoever wrote the
                         // policy, not for the person holding the phone.
                         if (isNotOursToSync(it)) UiMessage(R.string.sync_plain_unknown, emptyList())
-                        else UiMessage(R.string.vm_sync_failed_with, listOf(it.message.orEmpty()))
+                        else failedWith(R.string.vm_sync_failed_with, it)
                     }
                 )
             )

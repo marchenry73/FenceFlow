@@ -720,7 +720,7 @@ private fun serverText(error: Throwable): String? =
 
 internal fun serverSentence(error: Throwable): String? =
     generateSequence(error) { it.cause }.firstNotNullOfOrNull { (it as? RestException)?.error }
-        ?: error.message
+        ?: shownError(error, "").ifEmpty { null }
 
 /** The same test AutoSync uses for "no signal", on the exception chain alone. */
 private fun looksLikeNoConnection(chain: List<Throwable>): Boolean {

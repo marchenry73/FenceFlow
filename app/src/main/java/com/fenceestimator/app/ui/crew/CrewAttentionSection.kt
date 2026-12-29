@@ -40,6 +40,7 @@ import com.fenceestimator.app.R
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.resolve
 import io.github.jan.supabase.postgrest.postgrest
@@ -347,7 +348,7 @@ private fun ShiftReplyControls(
                     errorMessage = UiMessage(R.string.crew_attn_reply_not_recorded)
                 }
             }.onFailure { e ->
-                errorMessage = UiMessage(R.string.crew_attn_reply_failed, listOf(e.message.orEmpty()))
+                errorMessage = failedWith(R.string.crew_attn_reply_failed, e)
             }
         }
     }
@@ -382,7 +383,7 @@ private fun ShiftReplyControls(
                     // shift answerable, not close on a guess that it worked.
                 }
             }.onFailure { e ->
-                errorMessage = UiMessage(R.string.crew_attn_reply_failed, listOf(e.message.orEmpty()))
+                errorMessage = failedWith(R.string.crew_attn_reply_failed, e)
                 // Same as above: stays open on a thrown exception too.
             }
         }

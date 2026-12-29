@@ -129,8 +129,7 @@ object TimeApproval {
         val rest = generateSequence(error) { it.cause }
             .filterIsInstance<RestException>()
             .firstOrNull() ?: return Outcome.Unreachable
-        val sentence = rest.error.ifBlank { rest.message.orEmpty() }
-        return Outcome.Refused(sentence.ifBlank { "The server refused the sign-off." })
+        return Outcome.Refused(rest.error.ifBlank { shownError(rest, "The server refused the sign-off.") })
     }
 
     /** Named Outcome, not Result, so it cannot be confused with kotlin.Result. */

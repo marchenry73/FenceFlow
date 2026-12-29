@@ -64,7 +64,10 @@ import com.fenceestimator.app.cloud.AssignmentKind
 import com.fenceestimator.app.cloud.JobAccess
 import com.fenceestimator.app.cloud.JobAssignment
 import com.fenceestimator.app.data.JobStatus
+import com.fenceestimator.app.ui.components.UiMessage
 import com.fenceestimator.app.ui.components.currentApp
+import com.fenceestimator.app.ui.components.failureReason
+import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Space
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -109,7 +112,7 @@ class LeavingViewModel(
 
     var working by mutableStateOf(false); private set
     var problem by mutableStateOf<Problem?>(null); private set
-    var why by mutableStateOf(""); private set
+    var why by mutableStateOf<UiMessage?>(null); private set
     private var endedProfile: String? = null
     private var offCrew = !employee.isActive
 
@@ -149,11 +152,11 @@ class LeavingViewModel(
 
     fun finish(mayEndLogin: Boolean, onDone: () -> Unit) {
         if (working) return
-        working = true; problem = null; why = ""
+        working = true; problem = null; why = null
         viewModelScope.launch {
             var failed: Problem? = null
             suspend fun step(p: Problem, block: suspend () -> Unit) {
-                if (failed == null) runCatching { block() }.onFailure { failed = p; why = it.message.orEmpty().lineSequence().first() }
+                if (failed == null) runCatching { block() }.onFailure { failed = p; why = failureReason(it) }
             }
             chosen?.takeIf { mayEndLogin }?.let { who ->
                 step(Problem.LOGIN_NOT_ENDED) {
@@ -334,7 +337,7 @@ fun LeavingScreen(employee: Employee, crew: List<Employee>, onClose: () -> Unit,
                                 LeavingViewModel.Problem.STILL_ON_A_JOB -> R.string.leave_failed_extra
                                 LeavingViewModel.Problem.RECORD_NOT_SAVED -> R.string.leave_failed_record
                             }
-                        ) + if (vm.why.isBlank()) "" else " (${vm.why})",
+                        ) + (vm.why?.let { " (${it.resolve()})" } ?: ""),
                         color = MaterialTheme.colorScheme.error
                     )
                 }

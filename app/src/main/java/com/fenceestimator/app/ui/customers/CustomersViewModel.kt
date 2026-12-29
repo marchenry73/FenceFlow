@@ -7,6 +7,7 @@ import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import com.fenceestimator.app.ui.jobs.newPricedJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -54,7 +55,7 @@ class CustomersViewModel(
                 )
             }
                 .onSuccess { onCreated(it) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_create_job, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_create_job, it) }
             creating = false
         }
     }

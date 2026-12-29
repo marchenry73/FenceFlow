@@ -1857,12 +1857,8 @@ class Repository(private val db: AppDatabase) {
         place: com.fenceestimator.app.ui.crew.ClockLocation.Punch? = null
     ) = guardWrite("clockOut") {
         val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite
-        val clock = System.currentTimeMillis()
-        // The tap, not the moment the fix came back; never before the start
-        // or the break.
-        val now = place?.at
-            ?.let { it.coerceAtMost(clock).coerceAtLeast(maxOf(running.startedAt, running.breakStartedAt ?: 0L)) }
-            ?: clock
+        // The tap, not the moment the fix came back.
+        val now = running.punchAt(System.currentTimeMillis(), tap = place?.at)
         val withBreakClosed = if (running.isOnBreak) {
             val minutes = ((now - running.breakStartedAt!!) / 60_000L).coerceAtLeast(0L)
             running.copy(breakEndedAt = now, breakMinutes = minutes.toInt())
@@ -1889,7 +1885,7 @@ class Repository(private val db: AppDatabase) {
     suspend fun startBreak(entryId: Long): TimeEntry? = guardWrite("startBreak") {
         val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite null
         if (running.isOnBreak) return@guardWrite running
-        val updated = running.copy(breakStartedAt = System.currentTimeMillis())
+        val updated = running.copy(breakStartedAt = running.punchAt(System.currentTimeMillis()))
         timeEntryDao.update(updated)
         updated
     }
@@ -1912,7 +1908,7 @@ class Repository(private val db: AppDatabase) {
         val running = timeEntryDao.getRunning(entryId) ?: return@guardWrite BreakResult.NoRunningShift
         val start = running.breakStartedAt ?: return@guardWrite BreakResult.NoBreakRunning
         if (running.breakEndedAt != null) return@guardWrite BreakResult.Ended(running)
-        val now = System.currentTimeMillis()
+        val now = running.punchAt(System.currentTimeMillis())
         val minutes = ((now - start) / 60_000L).coerceAtLeast(0L)
         val shiftMinutesSoFar = ((now - running.startedAt) / 60_000L).coerceAtLeast(0L)
         if (minutes > shiftMinutesSoFar) return@guardWrite BreakResult.TooLong

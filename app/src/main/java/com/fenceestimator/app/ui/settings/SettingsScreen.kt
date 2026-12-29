@@ -93,7 +93,9 @@ import com.fenceestimator.app.ui.components.DraftTextField
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.explains
+import com.fenceestimator.app.ui.components.failedWith
 import com.fenceestimator.app.ui.components.label
+import com.fenceestimator.app.ui.components.resolve
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
@@ -148,7 +150,7 @@ fun SettingsScreen(
     val crewFailContext = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.crewSaveFailed.collect { why ->
-            snackbarHostState.showSnackbar(crewFailContext.getString(R.string.vm_couldnt_save_employee, why))
+            snackbarHostState.showSnackbar(why.resolve(crewFailContext))
         }
     }
     val pricingTiers by viewModel.pricingTiers.collectAsState()
@@ -177,7 +179,7 @@ fun SettingsScreen(
                 val result = BackupManager.backup(context, app.repository, uri)
                 snackbarHostState.showSnackbar(
                     if (result.isSuccess) context.getString(R.string.set_backup_saved)
-                    else context.getString(R.string.set_backup_failed, result.exceptionOrNull()?.message)
+                    else failedWith(R.string.set_backup_failed, result.exceptionOrNull()).resolve(context)
                 )
             }
         }
@@ -193,7 +195,7 @@ fun SettingsScreen(
                 val result = CsvExporter.exportExpenses(context, expenses, jobs, uri)
                 snackbarHostState.showSnackbar(
                     if (result.isSuccess) context.getString(R.string.set_expenses_exported)
-                    else context.getString(R.string.set_export_failed, result.exceptionOrNull()?.message)
+                    else failedWith(R.string.set_export_failed, result.exceptionOrNull()).resolve(context)
                 )
             }
         }
@@ -217,7 +219,7 @@ fun SettingsScreen(
                 exporting = false
                 snackbarHostState.showSnackbar(
                     if (result.isSuccess) context.getString(R.string.set_data_exported)
-                    else context.getString(R.string.set_export_failed, result.exceptionOrNull()?.message)
+                    else failedWith(R.string.set_export_failed, result.exceptionOrNull()).resolve(context)
                 )
             }
         }
@@ -1317,7 +1319,7 @@ fun SettingsScreen(
                     coroutineScope.launch {
                         val result = BackupManager.restore(context, uri)
                         if (result.isSuccess) showRestoreComplete = true
-                        else snackbarHostState.showSnackbar(context.getString(R.string.set_restore_failed, result.exceptionOrNull()?.message))
+                        else snackbarHostState.showSnackbar(failedWith(R.string.set_restore_failed, result.exceptionOrNull()).resolve(context))
                     }
                 }) { Text(stringResource(R.string.set_restore_button)) }
             },

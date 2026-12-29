@@ -7,6 +7,7 @@ import com.fenceestimator.app.cloud.Departures
 import com.fenceestimator.app.data.Employee
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +31,7 @@ class EmployeesViewModel(private val repository: Repository) : ViewModel() {
     fun save(employee: Employee, opened: Employee) {
         viewModelScope.launch {
             runCatching { repository.saveEmployee(employee, opened) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_save_employee, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_save_employee, it) }
         }
     }
 
@@ -55,7 +56,7 @@ class EmployeesViewModel(private val repository: Repository) : ViewModel() {
     fun addCrewMember(employee: Employee, online: Boolean, onOutcome: (InviteCrewApi.Result?) -> Unit) {
         viewModelScope.launch {
             runCatching { repository.saveEmployee(employee) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_save_employee, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_save_employee, it) }
                 .onSuccess {
                     val email = employee.email.trim()
                     if (email.isNotBlank() && online) {
@@ -70,7 +71,7 @@ class EmployeesViewModel(private val repository: Repository) : ViewModel() {
     fun delete(employee: Employee) {
         viewModelScope.launch {
             runCatching { repository.deleteEmployee(employee) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_delete_employee, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_delete_employee, it) }
         }
     }
 
@@ -82,7 +83,7 @@ class EmployeesViewModel(private val repository: Repository) : ViewModel() {
         viewModelScope.launch {
             runCatching { repository.reactivateEmployee(employee) }
                 .onFailure {
-                    _message.value = UiMessage(R.string.vm_couldnt_reactivate_employee, listOf(it.message.orEmpty()))
+                    _message.value = failedWith(R.string.vm_couldnt_reactivate_employee, it)
                     return@launch
                 }
             if (session.companyId == null) return@launch

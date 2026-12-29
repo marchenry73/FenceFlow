@@ -150,10 +150,13 @@ import com.fenceestimator.app.ui.components.PhotoFiles
 import com.fenceestimator.app.ui.components.PlanGate
 import com.fenceestimator.app.ui.components.ProjectStatus
 import com.fenceestimator.app.ui.components.TemplateFiller
+import com.fenceestimator.app.ui.components.UiMessage
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.describes
+import com.fenceestimator.app.ui.components.failureReason
 import com.fenceestimator.app.ui.components.label
 import com.fenceestimator.app.ui.components.labelRes
+import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.runs.FenceRunListViewModel
 import com.fenceestimator.app.ui.theme.Space
 import kotlinx.coroutines.launch
@@ -506,7 +509,7 @@ fun JobDetailScreen(
     // "Copy this job" (JobCopy): the question, the wait, and a failure's reason.
     var copyAsk by remember(currentJob.syncId) { mutableStateOf(false) }
     var copyBusy by remember(currentJob.syncId) { mutableStateOf(false) }
-    var copyFailed by remember(currentJob.syncId) { mutableStateOf<String?>(null) }
+    var copyFailed by remember(currentJob.syncId) { mutableStateOf<UiMessage?>(null) }
     val mayCopy = session.canEditJobs && !session.isGuestDemo
 
     var drawingHistory by remember(currentJob.syncId) {
@@ -550,7 +553,7 @@ fun JobDetailScreen(
                     }
                     if (preview.oldFence) Text(stringResource(R.string.jc_old_fence), color = MaterialTheme.colorScheme.error)
                     if (copyBusy) Text(stringResource(R.string.jc_copying))
-                    copyFailed?.let { Text(stringResource(R.string.jc_failed, it), color = MaterialTheme.colorScheme.error) }
+                    copyFailed?.let { Text(it.resolve(), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
@@ -2421,7 +2424,7 @@ private suspend fun quoteLinkFor(
     if (!signedIn) return QuoteLink.SignedOut
 
     val first = fetchQuoteToken(context, syncId)
-    if (first.isFailure) return QuoteLink.Failed(first.exceptionOrNull()?.message.orEmpty())
+    if (first.isFailure) return QuoteLink.Failed(failureReason(first.exceptionOrNull()).resolve(context))
     first.getOrNull()?.takeIf { it.isNotBlank() }?.let {
         return QuoteLink.Ready("https://fenceflowapp.com/quote.html?t=" + it)
     }
@@ -2433,7 +2436,7 @@ private suspend fun quoteLinkFor(
     repeat(10) {
         kotlinx.coroutines.delay(1_000)
         val again = fetchQuoteToken(context, syncId)
-        if (again.isFailure) return QuoteLink.Failed(again.exceptionOrNull()?.message.orEmpty())
+        if (again.isFailure) return QuoteLink.Failed(failureReason(again.exceptionOrNull()).resolve(context))
         again.getOrNull()?.takeIf { it.isNotBlank() }?.let {
             return QuoteLink.Ready("https://fenceflowapp.com/quote.html?t=" + it)
         }

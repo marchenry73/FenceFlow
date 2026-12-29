@@ -54,7 +54,10 @@ fun shownError(error: Throwable?, fallback: String): String {
         ?.joinToString(" -- ")
         .orEmpty()
 
-    val raw = if (fromServer.isNotEmpty()) fromServer else (error.message ?: "")
+    // "HTTP request to https://... (POST) failed with message: X" is how the
+    // client words a call that got no answer; only X says anything.
+    val raw = if (fromServer.isNotEmpty()) fromServer
+              else error.message.orEmpty().substringAfter("failed with message:")
     val cut = REQUEST_DUMP.split(raw).first().trim().trimEnd(',', ';')
     val safe = CrashReporter.redact(cut).take(MAX_SHOWN).trim()
     return if (safe.isEmpty()) fallback else safe

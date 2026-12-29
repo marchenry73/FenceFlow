@@ -218,15 +218,15 @@ private val NEVER_ABOUT_THE_ROW = setOf(401, 403, 404, 408, 425, 429)
  * the phone -- never re-derived or guessed at, so "This shift is not linked
  * to a crew member..." reaches the screen exactly as the trigger wrote it
  * rather than a generic "couldn't sync" that sends someone hunting for an
- * hour. Falls back to the exception's message when the structured field is
- * blank, and to null when there is truly nothing usable.
+ * hour. Falls back to [shownError] (never the raw message, which carries the
+ * request and its token) when the structured field is blank, and to null when
+ * there is truly nothing usable.
  */
 fun permanentRejectionDetail(error: Throwable): String? {
     val rest = generateSequence(error) { it.cause }
         .filterIsInstance<RestException>()
         .firstOrNull { isPermanentRejection(it) } ?: return null
-    val text = rest.error.ifBlank { rest.message.orEmpty() }
-    return text.takeUnless { it.isBlank() }
+    return rest.error.ifBlank { shownError(rest, "") }.takeUnless { it.isBlank() }
 }
 
 /**
@@ -249,7 +249,7 @@ sealed class RowRejection {
 }
 
 fun classifyRowRejection(cause: Throwable): RowRejection =
-    if (isPermanentRejection(cause)) RowRejection.Permanent(permanentRejectionDetail(cause) ?: cause.message)
+    if (isPermanentRejection(cause)) RowRejection.Permanent(permanentRejectionDetail(cause))
     else RowRejection.Retry(cause)
 
 /**
@@ -333,8 +333,8 @@ fun classifyWorkerChangeRejection(cause: Throwable): RowRejection {
         .filterIsInstance<RestException>()
         .firstOrNull()
     if (rest != null && rest.statusCode == 403) {
-        val sentence = rest.error.ifBlank { rest.message.orEmpty() }
-        return RowRejection.Permanent(sentence.takeUnless { it.isBlank() } ?: cause.message)
+        val sentence = rest.error.ifBlank { shownError(rest, "") }
+        return RowRejection.Permanent(sentence.takeUnless { it.isBlank() })
     }
     return classifyRowRejection(cause)
 }

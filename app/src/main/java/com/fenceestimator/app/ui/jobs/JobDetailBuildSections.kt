@@ -1110,8 +1110,10 @@ internal fun PunchListSection(items: List<PunchListItem>, canDelete: Boolean, ed
 @Composable
 internal fun PhotosSection(photos: List<JobPhoto>, canDelete: Boolean, editable: Boolean, viewModel: JobDetailViewModel) {
     val context = LocalContext.current
-    var pendingKind by remember { mutableStateOf(PhotoKind.BEFORE) }
-    var pendingTarget by remember { mutableStateOf<NewPhotoTarget?>(null) }
+    // Saveable: turning the phone in the camera rebuilds this screen, and the
+    // photo came back to nowhere.
+    var pendingKind by rememberSaveable { mutableStateOf(PhotoKind.BEFORE) }
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
     // Which photo is open full screen, or null. Held as the PHOTO and not an
     // index: an index into the grouped strips is not an index into the viewer's
     // own order, and PhotoViewerOrder.indexOf is what reconciles the two.
@@ -1143,11 +1145,14 @@ internal fun PhotosSection(photos: List<JobPhoto>, canDelete: Boolean, editable:
     var deletingPhoto by remember { mutableStateOf<JobPhoto?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) pendingTarget?.let { viewModel.addPhoto(pendingKind, it.absolutePath) }
-        pendingTarget = null
+        if (success) pendingPath?.let { viewModel.addPhoto(pendingKind, it) }
+        pendingPath = null
     }
+    val unreadable = stringResource(R.string.survey_import_failed)
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) viewModel.addPhoto(pendingKind, PhotoFiles.copyFrom(context, uri, "photos"))
+        if (uri != null) viewModel.addPhotoFrom(context.applicationContext, pendingKind, uri) {
+            android.widget.Toast.makeText(context, unreadable, android.widget.Toast.LENGTH_LONG).show()
+        }
     }
 
     PhotoKind.values().forEach { kind ->
@@ -1164,7 +1169,7 @@ internal fun PhotosSection(photos: List<JobPhoto>, canDelete: Boolean, editable:
                 OutlinedButton(onClick = {
                     pendingKind = kind
                     val target = PhotoFiles.newTarget(context, "photos")
-                    pendingTarget = target
+                    pendingPath = target.absolutePath
                     cameraLauncher.launch(target.uri)
                 }) {
                     Icon(Icons.Filled.CameraAlt, contentDescription = null)

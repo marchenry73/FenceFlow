@@ -37,6 +37,24 @@ class ReportFrontTest {
     }
 
     @Test
+    fun `the average job is what a won job is worth, not the cash that came in`() {
+        // Two jobs won at 4000 and 6000, only a 500 deposit in so far, and 300 kept of a cancelled one.
+        val t = totals.copy(jobsWon = 2, collected = 500.0, wonValue = 10_000.0, contractValue = 10_300.0)
+        assertEquals(5000.0, t.averageJob, 0.001)
+        assertEquals(0.0, ReportTotals().averageJob, 0.0)
+    }
+
+    @Test
+    fun `a shift waiting for approval does not lower the crew's hourly rate`() {
+        val hour = 3_600_000L
+        val shift = TimeEntry(jobId = 1L, startedAt = 0L, endedAt = 8 * hour, hourlyRate = 25.0)
+        val row = crewRows(emptyList(), listOf(shift.copy(approvedAt = 1L), shift), emptyList()).single()
+        assertEquals(16.0, row.hours, 0.001)
+        assertEquals(25.0, row.perHour!!, 0.001)
+        assertEquals("nothing approved, no rate", null, crewRows(emptyList(), listOf(shift), emptyList()).single().perHour)
+    }
+
+    @Test
     fun `no contracts means no margin rather than a division by zero`() {
         assertEquals(0.0, ReportTotals(materialCost = 10.0).marginPercent, 0.0)
     }

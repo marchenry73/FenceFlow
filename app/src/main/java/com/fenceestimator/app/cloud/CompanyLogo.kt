@@ -79,7 +79,7 @@ object CompanyLogo {
     fun cachedFile(context: Context): File? {
         val dir = File(context.filesDir, SUBDIR)
         if (!dir.isDirectory) return null
-        return dir.listFiles()?.firstOrNull { it.isFile && it.length() > 0L }
+        return dir.listFiles()?.firstOrNull { it.isFile && it.length() > 0L && it.extension != "part" }
     }
 
     /**
@@ -145,7 +145,7 @@ object CompanyLogo {
 
         runCatching {
             dir.mkdirs()
-            local.writeBytes(bytes)
+            check(FileSync.writeWhole(local, bytes))
         }.onFailure { return@withContext }
 
         // Only once the new one is written: a prune that ran first would leave

@@ -10,6 +10,7 @@ import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.cloud.UserRole
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -41,7 +42,7 @@ class AccessViewModel(private val session: SessionManager) : ViewModel() {
                     )
                 }
                 .onFailure {
-                    val failure = UiMessage(R.string.vm_couldnt_load_team, listOf(it.message.orEmpty()))
+                    val failure = failedWith(R.string.vm_couldnt_load_team, it)
                     _message.value = failure
                     _loadFailed.value = failure
                 }
@@ -73,9 +74,8 @@ class AccessViewModel(private val session: SessionManager) : ViewModel() {
                     session.refresh()
                 }
                 .onFailure { error ->
-                    val reason = error.message
-                    _message.value = if (reason != null) UiMessage(R.string.vm_couldnt_save_with, listOf(reason))
-                        else UiMessage(R.string.vm_couldnt_save_refused)
+                    _message.value = if (error is SupabaseModule.AccessRefused) UiMessage(R.string.vm_couldnt_save_refused)
+                        else failedWith(R.string.vm_couldnt_save_with, error)
                 }
         }
     }

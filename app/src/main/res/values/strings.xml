@@ -1958,6 +1958,7 @@
     <string name="vm_sync_failed_with">Sync failed: %1$s</string>
     <string name="vm_failed_with">%1$s</string>
     <string name="vm_something_went_wrong">Something went wrong</string>
+    <string name="vm_reason_no_signal">no signal, try again when you have service</string>
     <string name="vm_sign_in_deleted_items">Sign in to your company to see deleted items.</string>
     <string name="vm_couldnt_load_deleted">Couldn\'t load deleted items: %1$s</string>
     <string name="vm_permanently_deleted">Permanently deleted.</string>

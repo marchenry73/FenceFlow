@@ -26,6 +26,9 @@ import com.fenceestimator.app.data.signedFor
 import com.fenceestimator.app.data.signedWith
 import com.fenceestimator.app.data.withCustomerToldAboutHold
 import com.fenceestimator.app.data.withTerms
+import com.fenceestimator.app.R
+import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -473,6 +476,19 @@ class JobDetailViewModel(
         }
     }
 
+    /** A photo picked from the gallery; [onUnreadable] when it could not be copied, and nothing is added. */
+    fun addPhotoFrom(
+        context: android.content.Context, kind: PhotoKind, source: android.net.Uri, onUnreadable: () -> Unit
+    ) {
+        if (session.state.value.isGuestDemo) return
+        viewModelScope.launch {
+            val path = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.fenceestimator.app.ui.components.PhotoFiles.copyFrom(context, source, "photos")
+            }
+            if (path != null) addPhoto(kind, path) else onUnreadable()
+        }
+    }
+
     fun deletePhoto(photo: JobPhoto) {
         viewModelScope.launch { repository.deletePhoto(photo) }
     }
@@ -892,7 +908,7 @@ class JobDetailViewModel(
      * priced from today's catalog, as a side just drawn is. [onCopied] gets
      * the new job's id; [onFailed] the reason, and nothing is left behind.
      */
-    fun copyJob(sameCustomer: Boolean, onCopied: (Long) -> Unit, onFailed: (String) -> Unit) {
+    fun copyJob(sameCustomer: Boolean, onCopied: (Long) -> Unit, onFailed: (UiMessage) -> Unit) {
         val source = job.value ?: return
         val s = session.state.value
         if (s.isGuestDemo || !s.canEditJobs || copying) return
@@ -924,7 +940,7 @@ class JobDetailViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onFailed(e.message.orEmpty())
+                onFailed(failedWith(R.string.jc_failed, e))
             } finally {
                 copying = false
             }

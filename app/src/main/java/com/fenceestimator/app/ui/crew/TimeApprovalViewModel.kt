@@ -14,6 +14,7 @@ import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.TimeEntry
 import com.fenceestimator.app.estimate.ShiftReview
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -179,7 +180,7 @@ class TimeApprovalViewModel(
         viewModelScope.launch {
             runCatching { repository.assignEmployeeAndRetry(entry, employeeId) }
                 .onSuccess { _message.value = UiMessage(R.string.vm_time_fixed_will_retry) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_fix_time, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_fix_time, it) }
         }
     }
 
@@ -192,7 +193,7 @@ class TimeApprovalViewModel(
         viewModelScope.launch {
             runCatching { repository.deleteTimeEntry(entry) }
                 .onSuccess { _message.value = UiMessage(R.string.vm_time_discarded) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_discard_time, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_discard_time, it) }
         }
     }
 
@@ -274,7 +275,7 @@ class TimeApprovalViewModel(
             try {
                 val list = clean.value.filter { it in shown }
                 var done = 0
-                var refusal: String? = null
+                var refusal: Any? = null // the reason: a sentence, or a UiMessage
                 var offline = false
                 for (entry in list) {
                     val answer = decideAndStore(
@@ -285,7 +286,7 @@ class TimeApprovalViewModel(
                     if (answer.landed) done++
                     // Every later one would wait for the same dead connection.
                     if (answer.offline) { offline = true; break }
-                    if (!answer.landed && refusal == null) refusal = answer.message.args.joinToString(" ")
+                    if (!answer.landed && refusal == null) refusal = answer.message.args.firstOrNull()
                 }
                 _message.value = when {
                     offline -> UiMessage(R.string.vm_time_all_offline, listOf(done, shown.size))
@@ -516,7 +517,7 @@ class TimeApprovalViewModel(
         suspend fun store(row: TimeEntry, success: Int): Answer =
             runCatching { repository.updateTimeEntry(row) }.fold(
                 { Answer(UiMessage(success), landed = true) },
-                { Answer(UiMessage(failureMessage, listOf(it.message.orEmpty())), landed = false) }
+                { Answer(failedWith(failureMessage, it), landed = false) }
             )
 
         return when (val sent = TimeApproval.decide(entry.syncId, approve, note)) {

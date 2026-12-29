@@ -1,6 +1,7 @@
 package com.fenceestimator.app.cloud
 
 import android.content.Context
+import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -75,13 +76,28 @@ object FileSync {
      */
     internal val WRITE_ONCE_KINDS = setOf("signature", "final-sign-off", "change-order")
 
-    private fun looksLikeAlreadyThere(e: Throwable): Boolean {
-        val text = generateSequence(e) { it.cause }
-            .mapNotNull { it.message }
-            .joinToString(" ")
-            .lowercase()
-        return "duplicate" in text || "already exists" in text || "resource_already_exists" in text ||
-            "409" in text
+    /**
+     * Read from the answer only. The client's message also carries the URL,
+     * and a file's name is digits and a uuid: a refused signature whose name
+     * held "409" was marked uploaded, and never tried again.
+     */
+    internal fun looksLikeAlreadyThere(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.any {
+            val rest = it as? RestException
+            val said = (listOfNotNull(rest?.error, rest?.description) + it.message.orEmpty().substringBefore("URL:"))
+                .joinToString(" ").replace(Regex("""https?://\S+"""), " ").lowercase()
+            rest?.statusCode == 409 || "duplicate" in said || "already exists" in said || "already_exists" in said
+        }
+
+    /** Half a file must not pass for the file: written beside it, then given its name. */
+    internal fun writeWhole(place: File, bytes: ByteArray): Boolean {
+        val part = File(place.path + ".part")
+        try {
+            part.writeBytes(bytes)
+            return part.renameTo(place)
+        } finally {
+            part.delete()
+        }
     }
 
     /**
@@ -104,8 +120,7 @@ object FileSync {
 
         runCatching {
             val bytes = SupabaseModule.client.storage.from(BUCKET).downloadAuthenticated(remotePath)
-            local.writeBytes(bytes)
-            local.absolutePath
+            if (writeWhole(local, bytes)) local.absolutePath else null
         }.getOrNull()
     }
 

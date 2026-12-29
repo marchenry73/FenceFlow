@@ -196,9 +196,14 @@ test("neither client re-implements purge_job's rules", () => {
 });
 
 test("the server's refusal is shown in the server's own words", () => {
-  // The phone hands the throwable to shownError with the raw message as the
-  // fallback, so nothing of ours replaces the sentence.
-  assert.match(codeOnly(vm), /shownError\(/, "the phone does not use shownError for the refusal");
+  // The phone hands the throwable to failedWith, whose reason is shownError's:
+  // nothing of ours replaces the sentence, and the raw message (the request,
+  // token included) is never the fallback.
+  assert.match(codeOnly(vm), /failedWith\(R\.string\.vm_couldnt_purge, it\)/, "the phone does not hand the refusal over whole");
+  assert.doesNotMatch(codeOnly(vm), /it\.message/, "the phone prints the raw message");
+  const ui = codeOnly(readRaw("app/src/main/java/com/fenceestimator/app/ui/components/UiMessage.kt"));
+  assert.match(ui, /fun failedWith\([^)]*\): UiMessage =\s*UiMessage\(textRes, listOf\(failureReason\(error\)\)\)/);
+  assert.match(ui, /else -> shownError\(error, ""\)/, "the phone does not use shownError for the refusal");
   // The office shows error.message, not a sentence of its own keyed off a code.
   assert.match(dash, /msg\('trashMsg', error\.message \|\| tr\('trashPurgeFailed'\), 'err'\)/,
     "the office replaces the server's refusal with wording of its own");

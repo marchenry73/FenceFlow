@@ -15,6 +15,7 @@ import com.fenceestimator.app.data.JobStep
 import com.fenceestimator.app.data.PhotoKind
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -460,7 +461,7 @@ class CrewJobViewModel(
                 // can take someone off between two syncs.
                 _message.tryEmit(
                     if (isNotYourJobRefusal(e)) UiMessage(R.string.crew_stage_not_yours)
-                    else UiMessage(R.string.crew_stage_move_failed, listOf(e.message.orEmpty()))
+                    else failedWith(R.string.crew_stage_move_failed, e)
                 )
             }
         }

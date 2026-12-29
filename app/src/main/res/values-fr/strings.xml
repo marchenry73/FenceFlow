@@ -1901,6 +1901,7 @@
     <string name="vm_sync_failed_with">Échec de la synchronisation : %1$s</string>
     <string name="vm_failed_with">%1$s</string>
     <string name="vm_something_went_wrong">Un problème est survenu</string>
+    <string name="vm_reason_no_signal">pas de réseau, réessayez quand vous en aurez</string>
     <string name="vm_sign_in_deleted_items">Connectez-vous à votre entreprise pour voir les éléments supprimés.</string>
     <string name="vm_couldnt_load_deleted">Impossible de charger les éléments supprimés : %1$s</string>
     <string name="vm_permanently_deleted">Supprimé définitivement.</string>

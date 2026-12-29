@@ -8,6 +8,7 @@ import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.TrashBin
 import com.fenceestimator.app.cloud.TrashedRecord
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -39,7 +40,7 @@ class TrashViewModel(
             _busy.value = true
             TrashBin.list(companyId)
                 .onSuccess { _items.value = it.records; _unread.value = it.unreadKinds }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_load_deleted, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_load_deleted, it) }
             _busy.value = false
         }
     }
@@ -90,14 +91,7 @@ class TrashViewModel(
                 .onFailure {
                     // The server's sentence, as it is. The money refusal is the
                     // one that matters and it already says exactly why.
-                    _message.value = UiMessage(
-                        R.string.vm_couldnt_purge,
-                        listOf(
-                            com.fenceestimator.app.cloud.shownError(
-                                it, it.message.orEmpty()
-                            )
-                        )
-                    )
+                    _message.value = failedWith(R.string.vm_couldnt_purge, it)
                     _busy.value = false
                 }
             _busy.value = false
@@ -114,7 +108,7 @@ class TrashViewModel(
                     autoSync.requestSync()
                     load()
                 }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_restore, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_restore, it) }
             _busy.value = false
         }
     }

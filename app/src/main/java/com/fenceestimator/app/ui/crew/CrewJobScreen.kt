@@ -45,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
@@ -68,13 +69,13 @@ import com.fenceestimator.app.geometry.FenceGeometryEngine
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.IntentHelpers
 import com.fenceestimator.app.ui.components.Money
-import com.fenceestimator.app.ui.components.NewPhotoTarget
 import com.fenceestimator.app.data.crewSeesNotes
 import com.fenceestimator.app.data.crewSeesPhone
 import com.fenceestimator.app.data.crewSeesWalkthrough
 import com.fenceestimator.app.ui.components.PhotoFiles
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
+import com.fenceestimator.app.ui.components.resolve
 import com.fenceestimator.app.ui.theme.Radius
 import com.fenceestimator.app.ui.theme.Space
 import kotlinx.coroutines.flow.first
@@ -168,7 +169,7 @@ fun CrewJobScreen(
     }
     LaunchedEffect(Unit) {
         viewModel.message.collect {
-            snackbarHostState.showSnackbar(context.getString(it.textRes, *it.args.toTypedArray()))
+            snackbarHostState.showSnackbar(it.resolve(context))
         }
     }
     /* Superseded 6 Nov 2026 -- see the block below, which now reads the
@@ -259,11 +260,13 @@ fun CrewJobScreen(
     // "Other jobs -- request access" row (scopedHome).
     val mayAskForAccess = (scope as? com.fenceestimator.app.cloud.JobScope.Scoped)?.linked == true
 
-    var pendingKind by remember { mutableStateOf(PhotoKind.BEFORE) }
-    var pendingTarget by remember { mutableStateOf<NewPhotoTarget?>(null) }
+    // Saveable: turning the phone in the camera rebuilds this screen, and the
+    // photo came back to nowhere.
+    var pendingKind by rememberSaveable { mutableStateOf(PhotoKind.BEFORE) }
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) pendingTarget?.let { viewModel.addPhoto(pendingKind, it.absolutePath) }
-        pendingTarget = null
+        if (success) pendingPath?.let { viewModel.addPhoto(pendingKind, it) }
+        pendingPath = null
     }
 
     // The real steps flow stays empty for the whole demo -- init skips the
@@ -901,7 +904,7 @@ fun CrewJobScreen(
                                         OutlinedButton(onClick = {
                                             pendingKind = kind
                                             val target = PhotoFiles.newTarget(context, "photos")
-                                            pendingTarget = target
+                                            pendingPath = target.absolutePath
                                             cameraLauncher.launch(target.uri)
                                         }) {
                                             Icon(Icons.Filled.CameraAlt, contentDescription = null)

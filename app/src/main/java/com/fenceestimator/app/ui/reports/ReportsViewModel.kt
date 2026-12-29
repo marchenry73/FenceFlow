@@ -87,7 +87,9 @@ data class ReportTotals(
     val hoursApproved: Double = 0.0,
     val tipsToInstallers: Double = 0.0,
     /** What the customers of this period's won jobs agreed to pay, paid yet or not. */
-    val contractValue: Double = 0.0
+    val contractValue: Double = 0.0,
+    /** [contractValue] of the won jobs alone, without what was kept of cancelled ones. */
+    val wonValue: Double = 0.0
 ) {
     val totalCost: Double get() = materialCost + laborCost + otherExpenses
 
@@ -99,7 +101,8 @@ data class ReportTotals(
     val profit: Double get() = contractValue - totalCost
     val marginPercent: Double get() = if (contractValue > 0) profit / contractValue * 100 else 0.0
     val closeRatePercent: Double get() = if (quotesSent > 0) jobsWon.toDouble() / quotesSent * 100 else 0.0
-    val averageJob: Double get() = if (jobsWon > 0) collected / jobsWon else 0.0
+    /** What a won job is worth, the office's figure. It was the cash that came in, so a month of deposits halved it. */
+    val averageJob: Double get() = if (jobsWon > 0) wonValue / jobsWon else 0.0
 }
 
 data class ReportData(
@@ -183,8 +186,13 @@ data class ExpenseRow(
 data class StageJobRow(val stage: String, val jobName: String, val address: String)
 
 /** [key] is whose line it is. The name cannot be: two people may share one. */
-data class CrewRow(val name: String, val jobs: Int, val hours: Double, val cost: Double, val key: String = "") {
-    val perHour: Double get() = if (hours > 0) cost / hours else 0.0
+data class CrewRow(
+    val name: String, val jobs: Int, val hours: Double, val cost: Double, val key: String = "",
+    /** The hours [cost] was worked out from: approved, breaks off. */
+    val paidHours: Double = hours
+) {
+    /** Null until something is approved. Over the clocked hours, a shift still waiting read as a lower wage. */
+    val perHour: Double? get() = if (paidHours > 0) cost / paidHours else null
 }
 
 /**
@@ -444,6 +452,7 @@ class ReportsViewModel(
                     // The same jobs whose materials are counted: won, or
                     // cancelled after ordering for the part that was kept.
                     contractValue = jobs.filter { j -> j.isWon || j.cancelledAfterOrdering }.sumOf { contractOf(it) },
+                    wonValue = jobs.filter { j -> j.isWon }.sumOf { contractOf(it) },
                     quotesSent = quotesSentOf(quoteJobs)
                 ),
                 declinedAwayUnread = unreadAway,

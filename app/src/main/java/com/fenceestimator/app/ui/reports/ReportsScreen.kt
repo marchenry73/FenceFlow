@@ -559,10 +559,10 @@ fun ReportsScreen(onBack: () -> Unit) {
                                             amount = currency.format(it.cost)
                                         )
                                     },
-                                    who?.let {
+                                    who?.perHour?.let {
                                         DetailLine(
                                             label = context.getString(R.string.rep_average_rate_line),
-                                            amount = currency.format(it.perHour)
+                                            amount = currency.format(it)
                                         )
                                     }
                                 )
@@ -654,11 +654,13 @@ fun ReportsScreen(onBack: () -> Unit) {
                                         ),
                                         currency.format(c.cost)
                                     )
-                                    Text(
-                                        stringResource(R.string.rep_works_out_per_hr, currency.format(c.perHour)),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    c.perHour?.let { rate ->
+                                        Text(
+                                            stringResource(R.string.rep_works_out_per_hr, currency.format(rate)),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             }
                         }

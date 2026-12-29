@@ -12,6 +12,7 @@ import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.estimate.ImportMatch
 import com.fenceestimator.app.estimate.InvoiceParser
 import com.fenceestimator.app.ui.components.UiMessage
+import com.fenceestimator.app.ui.components.failedWith
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,14 +51,14 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
         viewModelScope.launch {
             runCatching {
                 if (item.id == 0L) repository.saveMaterialItem(item) else repository.updateMaterialItem(item, opened)
-            }.onFailure { _message.value = UiMessage(R.string.vm_couldnt_save_catalog_item, listOf(it.message.orEmpty())) }
+            }.onFailure { _message.value = failedWith(R.string.vm_couldnt_save_catalog_item, it) }
         }
     }
 
     fun deleteItem(item: MaterialItem) {
         viewModelScope.launch {
             runCatching { repository.deleteMaterialItem(item) }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_delete_catalog_item, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_delete_catalog_item, it) }
         }
     }
 
@@ -69,14 +70,14 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
     fun changePrices(changes: List<PriceChange>) {
         viewModelScope.launch {
             runCatching { priceChanger.change(changes) }
-                .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.price_change_failed, it) }
         }
     }
 
     fun undoPriceChange() {
         viewModelScope.launch {
             runCatching { priceChanger.undo() }
-                .onFailure { _message.value = UiMessage(R.string.price_change_failed, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.price_change_failed, it) }
         }
     }
 
@@ -95,7 +96,7 @@ class CatalogViewModel(private val repository: Repository) : ViewModel() {
         viewModelScope.launch {
             _isCopyingStartingList.value = true
             runCatching { repository.copyFenceFlowStartingCatalog() }
-                .onFailure { _message.value = UiMessage(R.string.vm_couldnt_save_catalog_item, listOf(it.message.orEmpty())) }
+                .onFailure { _message.value = failedWith(R.string.vm_couldnt_save_catalog_item, it) }
             _isCopyingStartingList.value = false
         }
     }

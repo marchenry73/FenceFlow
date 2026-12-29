@@ -216,7 +216,8 @@ fun crewRows(jobs: List<Job>, times: List<TimeEntry>, employees: List<Employee>)
                 jobs = entries.map { it.jobId }.distinct().size,
                 hours = entries.sumOf { it.hours },
                 cost = entries.sumOf { it.laborCost },
-                key = id?.toString().orEmpty()
+                key = id?.toString().orEmpty(),
+                paidHours = approvedHours(entries)
             )
         }.sortedByDescending { it.hours }
 }

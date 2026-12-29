@@ -44,6 +44,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
@@ -185,7 +186,7 @@ fun InventoryScreen(jobId: Long, onBack: () -> Unit) {
 @Composable
 private fun ChecklistRow(item: InventoryChecklistItem, editable: Boolean, viewModel: InventoryViewModel) {
     val context = LocalContext.current
-    var pendingPath by remember { mutableStateOf<String?>(null) }
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) } // the phone may be turned in the camera
     // Asked first, because this button sits directly beside the camera button
     // and a thumb in a work glove does not distinguish them. The checklist is
     // local to this device and can be re-synced from the estimate, so nothing
