@@ -9440,6 +9440,24 @@ async function finishRecovery(){
   await boot();
 }
 
+/* OWN BUSINESS */
+/* welcome.html's "Start my own business instead" (?own=1), offered once the
+   server refused this login's invitation. Kept for the tab, against the login
+   that chose it, because boot() runs again after the business is made and
+   after a sign-in as somebody else. */
+function ownBusinessChosen(user){
+  const id = String((user && user.id) || '');
+  if (!id) return false;
+  let asked = false;
+  try { asked = new URLSearchParams(location.search).get('own') === '1'; } catch (e) { /* no URL API */ }
+  try {
+    if (asked) sessionStorage.setItem('ff_own_business', id);
+    else asked = sessionStorage.getItem('ff_own_business') === id;
+  } catch (e) { /* private window: the address alone decides */ }
+  return asked;
+}
+/* END OWN BUSINESS */
+
 async function boot(){
   // The recovery panel owns the screen until a new password is set. Without
   // this, the reset link opened the office with the forgotten password still
@@ -9566,7 +9584,9 @@ async function boot(){
     // and no way for anybody to reach it. The forwarding to welcome.html sits
     // further down this function, after this branch returns, so it could never
     // fire for an invited person.
-    if (user.user_metadata?.company_id) {
+    // Unless this login chose a business of its own on welcome.html, after its
+    // invitation there was refused (claimRefused): else the two pages loop.
+    if (user.user_metadata?.company_id && !ownBusinessChosen(user)) {
       location.replace('welcome.html');
       return;
     }

@@ -151,7 +151,14 @@
     <input id="againEmail" type="email" autocomplete="email" placeholder="you@yourcompany.com">
     <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn" id="againBtn" data-t="emailNewLink">Email me a new link</button>
-      <a class="btn ghost" href="dashboard.html" data-t="alreadyHavePassword">I already have a password</a>
+      <a class="btn ghost" id="havePassword" href="dashboard.html" data-t="alreadyHavePassword">I already have a password</a>
+    </div>
+    <!-- An invitation this account cannot claim (claimRefused): "I already have
+         a password" goes to the office, which forwards an invited login straight
+         back here. So the way out is signing out, or a business of their own. -->
+    <div id="claimWayOut" style="display:none;margin-top:14px;gap:8px;flex-wrap:wrap">
+      <a class="btn" id="ownBusinessBtn" href="dashboard.html?own=1" data-t="startOwnBusiness">Start my own business instead</a>
+      <button class="btn ghost" id="claimSignOut" type="button" data-t="signOutUseAnother">Sign out and use another account</button>
     </div>
     <div class="msg" id="againMsg"></div>
   </div>
@@ -360,6 +367,10 @@ const L = {
     sendAnotherHint: ' Send yourself another and it will land in the same inbox.',
     nothingToSetUp: 'Nothing to set up here yet',
     noBusinessYet: 'There is no business on this account yet, and this page is only for finishing one we set up for you.',
+    claimRefusedTitle: 'This invitation cannot be used on this account',
+    claimRefusedWhy: 'If you were invited at another address, sign out and open the link from that email. Or start a business of your own.',
+    startOwnBusiness: 'Start my own business instead',
+    signOutUseAnother: 'Sign out and use another account',
   },
   es: {
     oneMoment: 'Un momento…', checkingInvite: 'Comprobando su invitación.',
@@ -431,6 +442,10 @@ const L = {
     sendAnotherHint: ' Envíese otro y llegará a la misma bandeja de entrada.',
     nothingToSetUp: 'Nada que configurar aquí todavía',
     noBusinessYet: 'Todavía no hay ninguna empresa en esta cuenta, y esta página es solo para terminar de configurar una que ya preparamos para usted.',
+    claimRefusedTitle: 'Esta invitación no se puede usar con esta cuenta',
+    claimRefusedWhy: 'Si le invitaron con otra dirección, cierre la sesión y abra el enlace de ese correo. O cree su propia empresa.',
+    startOwnBusiness: 'Crear mi propia empresa',
+    signOutUseAnother: 'Cerrar sesión y usar otra cuenta',
   },
   fr: {
     oneMoment: 'Un instant…', checkingInvite: 'Vérification de votre invitation.',
@@ -502,6 +517,10 @@ const L = {
     sendAnotherHint: ' Envoyez-vous-en un autre et il arrivera dans la même boîte de réception.',
     nothingToSetUp: 'Rien à configurer ici pour l’instant',
     noBusinessYet: 'Il n’y a pas encore d’entreprise sur ce compte, et cette page ne sert qu’à finaliser celle que nous avons préparée pour vous.',
+    claimRefusedTitle: 'Cette invitation ne peut pas servir sur ce compte',
+    claimRefusedWhy: 'Si vous avez été invité à une autre adresse, déconnectez-vous et ouvrez le lien de ce courriel. Ou créez votre propre entreprise.',
+    startOwnBusiness: 'Créer plutôt ma propre entreprise',
+    signOutUseAnother: 'Me déconnecter et utiliser un autre compte',
   },
 };
 
@@ -678,6 +697,32 @@ function showNeedLink(reason) {
   }
 }
 
+/* CLAIM REFUSED */
+/* The invitation on this account cannot be claimed: re-sent to another
+   address, or the business already has its owner. The reason, and a way out:
+   the office forwards an invited login with no business back here, so its
+   "I already have a password" was a loop. A business of their own is offered
+   only for a refusal the server wrote (P0001, its raise exception), never for
+   a dropped connection, which would make a second business beside the one
+   waiting for them. */
+function claimRefused(err) {
+  const refused = !!err && err.code === 'P0001';
+  const said = (err && err.message) ? err.message : '';
+  $('loading').style.display = 'none';
+  $('needLink').style.display = 'block';
+  // A dropped connection is not "this invitation cannot be used".
+  $('needTitle').textContent = tr(refused ? 'claimRefusedTitle' : 'couldNotConfirmHead');
+  $('needWhy').textContent = refused ? (said ? said + ' ' : '') + tr('claimRefusedWhy') : said;
+  $('havePassword').style.display = 'none';
+  $('ownBusinessBtn').style.display = refused ? '' : 'none';
+  $('claimWayOut').style.display = 'flex';
+  $('claimSignOut').onclick = async () => {
+    try { await db.auth.signOut(); } catch (e) { /* signed out or not, the sign-in page is next */ }
+    location.replace('dashboard.html');
+  };
+}
+/* END CLAIM REFUSED */
+
 let startAgain = false;   // the page stopped before it knew who this is
 async function boot() {
   const problem = linkProblem();
@@ -746,7 +791,7 @@ async function boot() {
     });
     if (claimError) {
       // Showing a form that cannot possibly succeed is worse than saying so.
-      showNeedLink(claimError.message);
+      claimRefused(claimError);
       return;
     }
   }
