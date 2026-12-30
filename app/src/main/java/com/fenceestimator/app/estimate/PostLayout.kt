@@ -43,7 +43,20 @@ object PostLayout {
         val marks: List<Mark>,
         /** The sections shorter than a full one, in order: the panels or rails to cut. */
         val shortSections: List<Float>,
+        /** The same pieces spaced evenly, with the same posts: only for fence cut to length on site ([spacesEvenly]). */
+        val even: List<EvenPiece> = emptyList(),
     )
+
+    /** A piece of fence between two fixed posts (an end, a corner, a gate), every section [eachFt] long. */
+    data class EvenPiece(val fromFt: Float, val toFt: Float, val sections: Int, val eachFt: Float)
+
+    /**
+     * Wood and chain link are cut to length on site, so a crew may space a
+     * piece's posts evenly rather than leave one short section at the end;
+     * the number of posts is the same. Panels (vinyl, aluminium, iron,
+     * composite) and split rail come in fixed lengths, so they are not offered it.
+     */
+    fun spacesEvenly(type: FenceType): Boolean = type == FenceType.WOOD || type == FenceType.CHAIN_LINK
 
     data class RunLayout(
         val sides: List<Side>,
@@ -158,6 +171,7 @@ object PostLayout {
 
         val marks = mutableListOf(Mark(0f, atGate = false))
         val shorts = mutableListOf<Float>()
+        val even = mutableListOf<EvenPiece>()
         fun mark(feet: Float, atGate: Boolean) {
             // Two on the same spot are one post: a gate against a corner, or two gates side by side.
             if (abs(feet - marks.last().feet) < SAME_MARK_FT) {
@@ -168,7 +182,11 @@ object PostLayout {
             val bays = baysIn(to - from, run.postSpacingFt)
             for (k in 1 until bays) mark(from + k * run.postSpacingFt, atGate = false)
             val last = to - from - (bays - 1) * run.postSpacingFt
-            if (last > SAME_MARK_FT && run.postSpacingFt - last > SAME_MARK_FT) shorts += last
+            if (last > SAME_MARK_FT && run.postSpacingFt - last > SAME_MARK_FT) {
+                shorts += last
+                // One section on its own has nothing to share its shortness with.
+                if (bays > 1 && spacesEvenly(run.fenceType)) even += EvenPiece(from, to, bays, (to - from) / bays)
+            }
         }
 
         var cursor = 0f
@@ -184,7 +202,7 @@ object PostLayout {
 
         return Side(
             from = letterAt(points[stretch.fromPoint]), to = letterAt(points[stretch.toPoint]),
-            feet = stretch.feet, marks = marks, shortSections = shorts
+            feet = stretch.feet, marks = marks, shortSections = shorts, even = even
         )
     }
 

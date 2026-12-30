@@ -287,6 +287,13 @@ private fun PostsOnTheTape(runId: Long, posts: PostLayout.RunLayout) {
                 stringResource(R.string.posts_go_short_sections, side.shortSections.joinToString(", ") { tape(it) }),
                 style = MaterialTheme.typography.bodyMedium
             )
+            side.even.forEach { piece ->
+                Text(
+                    stringResource(R.string.posts_go_even, tape(piece.fromFt), tape(piece.toFt), piece.sections, tape(piece.eachFt)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
     if (posts.gateOnWall) Text(

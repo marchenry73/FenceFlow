@@ -51,6 +51,46 @@ class PostLayoutTest {
     }
 
     @Test
+    fun `wood cut to length is offered the same posts spaced evenly`() {
+        val l = layout(run(listOf(0 to 0, 42 to 0), type = FenceType.WOOD))
+        val side = l.sides.single()
+        // The full-then-short marks are still the plan; the even line sits beside them.
+        assertEquals(listOf(0f, 8f, 16f, 24f, 32f, 40f, 42f), side.at())
+        val piece = side.even.single()
+        assertEquals(0f, piece.fromFt, 0.01f)
+        assertEquals(42f, piece.toFt, 0.01f)
+        assertEquals("one section for every gap between the same posts", side.marks.size - 1, piece.sections)
+        assertEquals(7f, piece.eachFt, 0.01f)
+    }
+
+    @Test
+    fun `chain link is spaced evenly piece by piece, each side of a gate`() {
+        // 30 ft at 10, a 4 ft gate from 12 to 16: 12 then 14 of fence.
+        val side = layout(run(listOf(0 to 0, 30 to 0), listOf(gate(14f, 0f, 4f)), spacing = 10f,
+            type = FenceType.CHAIN_LINK)).sides.single()
+        assertEquals(listOf(0f, 10f, 12f, 16f, 26f, 30f), side.at())
+        assertEquals(listOf(2, 2), side.even.map { it.sections })
+        assertEquals(listOf(6f, 7f), side.even.map { PostLayout.toHalfInch(it.eachFt) })
+        assertEquals(listOf(0f to 12f, 16f to 30f),
+            side.even.map { PostLayout.toHalfInch(it.fromFt) to PostLayout.toHalfInch(it.toFt) })
+    }
+
+    @Test
+    fun `panels, a piece that is one short section, and a whole division get no even line`() {
+        assertTrue("vinyl comes in fixed panels",
+            layout(run(listOf(0 to 0, 42 to 0))).sides.single().even.isEmpty())
+        assertTrue("split rail comes in fixed rails",
+            layout(run(listOf(0 to 0, 42 to 0), type = FenceType.SPLIT_RAIL)).sides.single().even.isEmpty())
+        assertTrue("nothing is short",
+            layout(run(listOf(0 to 0, 40 to 0), type = FenceType.WOOD)).sides.single().even.isEmpty())
+        // 20 ft, gate 6 to 10: the 6 ft piece is one short section on its own.
+        val side = layout(run(listOf(0 to 0, 20 to 0), listOf(gate(8f, 0f, 4f)), type = FenceType.WOOD)).sides.single()
+        assertEquals(listOf(6f, 2f), side.shortSections.map { PostLayout.toHalfInch(it) })
+        assertEquals("only the 10 ft piece (8 + 2) is offered, as 2 of 5", listOf(2 to 5f),
+            side.even.map { it.sections to PostLayout.toHalfInch(it.eachFt) })
+    }
+
+    @Test
     fun `a side that divides evenly has nothing to cut`() {
         val side = layout(run(listOf(0 to 0, 40 to 0))).sides.single()
         assertEquals(listOf(0f, 8f, 16f, 24f, 32f, 40f), side.at())
@@ -209,7 +249,9 @@ class PostLayoutTest {
             .findAll(file("res/$dir/strings_post_layout.xml"))
             .associate { it.groupValues[1] to Regex("%\\d\\$[sd]").findAll(it.groupValues[2]).map { g -> g.value }.sorted().toList() }
         val en = words("values")
-        assertEquals(8, en.size)
+        // 9 since 30 Dec: posts_go_even, the evenly spaced line.
+        assertEquals(9, en.size)
+        assertTrue("PostLayout.of is shown its even line", "R.string.posts_go_even" in screen)
         assertEquals(en, words("values-es"))
         assertEquals(en, words("values-fr"))
     }

@@ -4,11 +4,11 @@
 
 - **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a811 (office), a850 (phone), SQL r145, phone database 65.**
 - Nothing on this branch is live. LIVE is still origin/main f688e2ec (website, functions, SQL to r124; app 1.1656 for the owner's company, 1.1573 for the rest). r125 to r144 are NOT APPLIED and wait for the owner.
-- **Next item for a fresh cycle:** the next open box of "Ideas 2026-12-30" below. (The two carried 28 Dec items named here before were already built on 29 Dec by the office half: a793 `firstTelling`, a794 `mayStillUseMail`; checked in the code 30 Dec, boxes ticked.) Nothing in priorities 1-3 is open without the owner except the small "Left" notes.
+- **Next item for a fresh cycle:** the next open box of "Ideas 2026-12-30" below (ideas 1 and 2 done 30 Dec ~04:40, commits after 10f30ed3). (The two carried 28 Dec items named here before were already built on 29 Dec by the office half: a793 `firstTelling`, a794 `mayStillUseMail`; checked in the code 30 Dec, boxes ticked.) Nothing in priorities 1-3 is open without the owner except the small "Left" notes.
 
 ## Ideas 2026-12-30 (no web search made; the 22-29 Dec competitor notes stand)
 - [x] **No web address on the phone's error lines** (anyone; S; the 29 Dec reader's "Left"): a timeout showed the whole request address, query and all (a customer's name in a search). `shownError` cuts Ktor's `[url=` and replaces any bare address with "the server" (ShownErrorTest +1). Needs an app build.
-- [ ] **Even spacing on the crew's post layout** (crew building wood or chain link; S): beside "Short sections", the same piece spaced evenly with the same posts ("6 sections of 7' 0""), for fence that is cut to length on site; panel fences keep full panels then the cut one.
+- [x] **Even spacing on the crew's post layout** (crew building wood or chain link; S): DONE 30 Dec (`PostLayout.EvenPiece`, `spacesEvenly`; PostLayoutTest +3, its string count re-aimed 8 to 9): under "Short sections", "Or evenly, same posts: from 0' to 42', 6 sections of 7'", per piece between fixed posts, only for wood and chain link and only where a piece has 2+ sections and one is short. The marks themselves are unchanged. en/es/fr. Needs an app build; not seen on a phone.
 - [ ] **Where the posts go on the office's crew sheet** (office printing a crew packet; M): the phone's tape marks have no office twin.
 - [ ] **An option that reaches the phone later shows its button** (owner; S; 29 Dec reader's "Left"): today only after the job is reopened.
 - [ ] **The phone's payroll file warns like the office's** (owner; S-M): `payrollDatedEarlier` / `payrollDatedByEdit` exist only on the website.

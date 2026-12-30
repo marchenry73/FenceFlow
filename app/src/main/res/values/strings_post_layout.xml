@@ -7,6 +7,7 @@
     <string name="posts_go_side">%1$s to %2$s: %3$s</string>
     <string name="posts_go_gate_mark">%1$s (gate)</string>
     <string name="posts_go_short_sections">Short sections: %1$s</string>
+    <string name="posts_go_even">Or evenly, same posts: from %1$s to %2$s, %3$d sections of %4$s</string>
     <string name="posts_go_more_than_ordered">Set this way it takes %1$d posts. The estimate worked out %2$d. Check what is on the truck before you leave.</string>
     <string name="posts_go_wall">A gate here fastens to a wall: one of its two marks may be the wall, not a post in the ground.</string>
 </resources>
