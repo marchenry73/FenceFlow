@@ -5509,4 +5509,10 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **What:** r143 (NOT APPLIED, edited in place): `morning_email_due` = hour window AND `last_day is null or last_day < today` AND the profile is still OWNER/MANAGER of that company. `_shared/morning-email.ts`: the three price columns moved from the base list to `MORNING_MONEY_COLUMNS`.
 - **Why:** the three reader items of the 30 Dec inventory; one is a second letter, one an outside call every ten minutes for nothing, one a read of prices the reader may not see.
 - **Strongest argument against:** `<` instead of "distinct" means a `last_day` written wrongly into the future (a clock fault) silences that person until the date passes; nothing writes one but `greatest()` of real days. The role check is a join on every row at each 10-minute tick (one row per person who switched it on: tiny).
-- **Tests:** a809 4, a802 17 green; red before by reading only. Whole website suite: see the commit. Not run: Postgres, Deno, Android (no Kotlin changed).
+- **Tests:** a809 4, a802 17 green; red before by reading only. Whole website suite 6494 / 6362 pass / 0 fail. Not run: Postgres, Deno, Android (no Kotlin changed).
+
+## 2026-12-30 ~02:15-02:45: running costs by calendar month (a810)
+- **What:** `runningCostShare` (js/lib/running-costs.mjs): the same whole-day count, each day charged at monthly / days in its own month (local calendar). No average month left.
+- **Why:** the last owner-free box of the 30 Dec section 1; "6,000 a month" read 6,110.88 for January.
+- **Strongest argument against:** a 7-day week now costs a little more in February than in March; owners who think of rent "per day" may find that odd. A calendar month is what the rent cheque is, so it was chosen. The loop is one step a day (All time over 20 years: 7,300 steps, negligible).
+- **Tests:** a810 4 (January's 6,110.88 on the old rule by arithmetic), a806 12 with two figures re-aimed (3043.75 to 3100, reason in the test). Whole website suite 6498 / 6366 pass / 0 fail / 130 skipped / 2 todo. Not run: a browser.

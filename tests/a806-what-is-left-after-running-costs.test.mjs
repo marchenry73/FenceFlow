@@ -16,7 +16,8 @@ test("a year is twelve months of it, and a report's dates take their share", () 
   const now = at("2026-12-31T00:00:00Z");
   const year = runningCostShare({ monthly: 1000, from: now - 365.25 * DAY, to: now, now });
   assert.ok(Math.abs(year.cost - 12000) < 40, String(year.cost));
-  const week = runningCostShare({ monthly: 3043.75, from: now - 7 * DAY, to: now, now });
+  // December's days are each a 31st of the month (a810; 3043.75 was an average month's 100 a day).
+  const week = runningCostShare({ monthly: 3100, from: now - 7 * DAY, to: now, now });
   assert.deepEqual(week, { days: 7, cost: 700 });
 });
 
@@ -31,7 +32,7 @@ test("no rent for days that have not come, or before the first job", () => {
 
 test("only jobs installed in the dates pay for them, and a loss is a loss", () => {
   const now = at("2026-12-31T12:00:00Z");
-  const base = { from: now - 30 * DAY, to: now, now, monthly: 3043.75, installed: [{ sync_id: "a" }],
+  const base = { from: now - 30 * DAY, to: now, now, monthly: 3100, installed: [{ sync_id: "a" }],
     rows: [{ job_sync_id: "a", projected_profit: "2000.50" }, { job_sync_id: "won-only", projected_profit: 9000 }] };
   assert.deepEqual(leftAfterRunningCosts(base), { days: 30, cost: 3000, made: 2000.5, left: -999.5, jobs: 1 });
   assert.equal(leftAfterRunningCosts({ ...base, installed: [] }).left, -3000, "nothing built still pays the rent");
