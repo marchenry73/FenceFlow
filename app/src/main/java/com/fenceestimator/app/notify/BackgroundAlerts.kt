@@ -17,6 +17,8 @@ import com.fenceestimator.app.cloud.lostSignIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.time.ZoneId
@@ -47,11 +49,12 @@ class AlertCheckService : JobService() {
                     if (params.jobId == CLOCK_JOB_ID) {
                         runCatching { app.clockReminder.checkOnce() }
                     } else {
+                        // A quote email left waiting for signal, with the app closed.
+                        // First: a customer is waiting, and the summaries can use up the time.
+                        runCatching { app.quoteOutbox.checkOnce() }
                         runCatching { app.overdueWatcher.checkOnce() }
                         runCatching { app.weeklySummary.checkOnce() }
                         runCatching { app.morningBrief.checkOnce() }
-                        // A quote email left waiting for signal, with the app closed.
-                        runCatching { app.quoteOutbox.checkOnce() }
                     }
                 }
             } finally {
@@ -116,15 +119,37 @@ class AlertTiming(
         if (lostSignIn(who)) return false
         // Working alone: what is on this phone is all there is.
         if (!who.signedIn) return true
-        val asked = System.currentTimeMillis()
-        val sync = autoSync()
-        sync.requestSync()
-        val done = withTimeoutOrNull(FRESH_WAIT_MS) { sync.state.first { (it.lastSyncedAt ?: 0L) >= asked } }
-        return done != null && broughtJobsDown(done)
+        return fresh.ask(who.email to who.companyId) {
+            val asked = System.currentTimeMillis()
+            val sync = autoSync()
+            sync.requestSync()
+            val done = withTimeoutOrNull(FRESH_WAIT_MS) { sync.state.first { (it.lastSyncedAt ?: 0L) >= asked } }
+            done != null && broughtJobsDown(done)
+        }
     }
+
+    private val fresh = SharedAnswer(FRESH_FOR_MS)
 
     private companion object {
         const val FRESH_WAIT_MS = 90_000L
+        const val FRESH_FOR_MS = 3 * 60_000L
+    }
+}
+
+/**
+ * One answer for everybody who asks within [goodForMs], yes or no. On a Monday
+ * three alerts each waited 90 seconds for a fetch of their own, inside a job
+ * Android gives four minutes. Kept for one [ask] key: another login asks again.
+ */
+internal class SharedAnswer(private val goodForMs: Long, private val now: () -> Long = System::currentTimeMillis) {
+    private class Kept(val key: Any?, val at: Long, val answer: Boolean)
+
+    private val turns = Mutex()
+    private var kept: Kept? = null
+
+    suspend fun ask(key: Any?, work: suspend () -> Boolean): Boolean = turns.withLock {
+        kept?.takeIf { it.key == key && now() - it.at in 0 until goodForMs }?.let { return@withLock it.answer }
+        work().also { kept = Kept(key, now(), it) }
     }
 }
 

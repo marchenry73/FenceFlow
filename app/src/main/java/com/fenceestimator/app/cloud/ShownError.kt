@@ -54,6 +54,10 @@ fun shownError(error: Throwable?, fallback: String): String {
         ?.joinToString(" -- ")
         .orEmpty()
 
+    // No signal: the client's words are the server's name and a socket
+    // ("Unable to resolve host ..."), never a reason. The caller's say more.
+    if (rest == null && SyncFailure.neverReachedServer(error)) return fallback
+
     // "HTTP request to https://... (POST) failed with message: X" is how the
     // client words a call that got no answer; only X says anything.
     val raw = if (fromServer.isNotEmpty()) fromServer

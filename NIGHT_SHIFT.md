@@ -6,6 +6,17 @@
 - Nothing on this branch is live. LIVE is still origin/main f688e2ec (website, functions, SQL to r124; app 1.1656 for the owner's company, 1.1573 for the rest). r125 to r144 are NOT APPLIED and wait for the owner.
 - **Next item for a fresh cycle:** the next open box of "Ideas 2026-12-30" below (ideas 1, 2 and "option button later" done 30 Dec; next: the phone's payroll file warnings, or the office crew sheet's post marks). (The two carried 28 Dec items named here before were already built on 29 Dec by the office half: a793 `firstTelling`, a794 `mayStillUseMail`; checked in the code 30 Dec, boxes ticked.) Nothing in priorities 1-3 is open without the owner except the small "Left" notes.
 
+## Phone worker 30 Dec day: independent review of last night's phone commits (a fresh reader, reading only)
+
+Even spacing, option buttons, shared tile downloads, alert switches and the sign-out wipe: read and found sound. Five faults, all confirmed by me in the code, all fixed (needs an app build; none seen on a phone):
+- [x] **A quick second tap on the grid size could change every measured length, and the price** (found by me while fixing the next one; LIVE by main's code): `setGridExtent` took the scale from the screen's late copy, so the points were scaled twice for one change of scale. Now read inside the drawing lock, and run to the end when the screen closes.
+- [x] **Satellite looked an address up and lost it again** (LIVE): the 400 ft pinning wrote back the job from before the lookup. All drawing-scale writes go through `editJob` now (QuickEditsAllStickTest widened).
+- [x] **A corrected address kept the old house on the map** (LIVE; the picture to trace and the clock-in distances): `Job.withAddress`, `SitePlaceTest`. Another address becomes 0/0 (the office's "not found" mark, which travels; a null does not) and is looked up again two seconds after the typing stops. 0/0 is no longer opened as a place at sea.
+- [x] **Rotating the phone with Satellite on put the grid back to 400 ft and emptied Undo** (LIVE): `satelliteSettled`.
+- [x] The drawing screen kept every tile until it closed (`satelliteTilesToDrop`); a dead spot could print the server's name (`shownError` answers with the caller's sentence).
+- [x] Three older "Left" notes: a tile that failed is asked twice more (5 s, 20 s); the morning summary's switch is per login; alerts due together share one fetch (`SharedAnswer`) and a waiting quote email goes first.
+- **Office has the same address fault** (dashboard never clears `site_lat`/`site_lon` when the address is edited): written under "For the office worker" in MORNING_REPORT.md.
+
 ## Independent review 30 Dec ~03:30-04:45 of tonight's six commits (72397ab0 to ea7b6458)
 
 Read by me (the whole diff) and by two fresh readers (reading only). None of it is live. What is ticked I confirmed in the code and fixed with a test.
@@ -22,7 +33,7 @@ Read by me (the whole diff) and by two fresh readers (reading only). None of it 
 - [x] **Even spacing on the crew's post layout** (crew building wood or chain link; S): DONE 30 Dec (`PostLayout.EvenPiece`, `spacesEvenly`; PostLayoutTest +3, its string count re-aimed 8 to 9): under "Short sections", "Or evenly, same posts: from 0' to 42', 6 sections of 7'", per piece between fixed posts, only for wood and chain link and only where a piece has 2+ sections and one is short. The marks themselves are unchanged. en/es/fr. Needs an app build; not seen on a phone.
 - [ ] **Where the posts go on the office's crew sheet** (office printing a crew packet; M): the phone's tape marks have no office twin.
 - [x] **An option that reaches the phone later shows its button** (owner; S; 29 Dec reader's "Left"): DONE 30 Dec ~05:20 (`QuoteOptions.onThisPhone`, derived in the screen from the `allJobs` list it already collects; the one-off `idsOnThisPhone` removed; QuoteOptionsOnThePhoneTest +2, 19). Needs an app build; not seen on a phone. Left: the server's group read itself still re-runs only on this job's `updatedAt` (a new option made in the office while the screen is open may not be named on the card until then; not checked whether the office's option making touches this job's row).
-- [ ] **The phone's payroll file warns like the office's** (owner; S-M): `payrollDatedEarlier` / `payrollDatedByEdit` exist only on the website.
+- [x] **The phone's payroll file warns like the office's** (owner; S-M): DONE 30 Dec day (`PayrollFile.FootNote`, PayrollFileTest +4): all three office notes, same rules and same words (a test compares them), in the window before saving. One old difference stays: the phone's file still holds a credit dated only by the last edit in a week nobody else was paid (the office leaves that week out); it is now named.
 - **a756 and other date tests:** a test that counts days back from "now" can go red between 19:00 and midnight New York, when the UTC day has turned. Check the hour before blaming the code.
 - A checkpoint commit made by the runner is NOT a tested commit: the first act of a shift is both suites.
 

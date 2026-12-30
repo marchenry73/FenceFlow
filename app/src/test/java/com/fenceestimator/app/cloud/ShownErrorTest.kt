@@ -112,6 +112,20 @@ class ShownErrorTest {
     }
 
     @Test
+    fun `a dead spot shows the caller's sentence, not the server's name`() {
+        listOf(
+            java.net.UnknownHostException(
+                "Unable to resolve host \"abc.supabase.co\": No address associated with hostname"),
+            java.net.ConnectException("Failed to connect to abc.supabase.co/1.2.3.4:443"),
+            RuntimeException("wrapped", java.io.IOException("Failed to connect to abc.supabase.co/1.2.3.4:443")),
+        ).forEach { assertEquals("Could not reach the invite service.", shownError(it, "Could not reach the invite service.")) }
+        // An answer from the server is still its own, whatever it says.
+        RealRestErrors().use { errors ->
+            assertTrue(shownError(errors.of(502, "connection refused upstream"), "fallback").contains("connection refused upstream"))
+        }
+    }
+
+    @Test
     fun `CANARY the redaction is the report path's, not a second copy`() {
         // Called, not copied: if CrashReporter.redact ever stops redacting,
         // this fails here too rather than the two drifting apart silently.

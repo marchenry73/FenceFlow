@@ -54,12 +54,21 @@ object PayrollFile {
         val nobody: Int,
         /** Paid shifts of these weeks that overlap another paid shift of the same person. */
         val overlapping: Int = 0,
+        /** In no row: paid by the job's first finish, an earlier week, though they worked on it again in these. */
+        val datedEarlier: List<FootNote> = emptyList(),
+        /** In a row, but only by the day the job was last edited, which can move. */
+        val datedByEdit: List<FootNote> = emptyList(),
+        /** In no row: an edit in these weeks used to date it here, the finish now dates it outside them. */
+        val datedByCompletion: List<FootNote> = emptyList(),
     ) {
         val hours: Double get() = rows.sumOf { it.hours }
         val pay: Double get() = rows.sumOf { it.pay }
         val people: Int get() = rows.map { it.employeeId }.distinct().size
         val someoneHasNoRate: Boolean get() = rows.any { it.rate <= 0.0 }
     }
+
+    /** A per-foot credit to check by hand: nothing records which files were paid. */
+    data class FootNote(val who: String, val customer: String, val pay: Double, val weekOf: LocalDate)
 
     private class Bucket {
         var shifts = 0
@@ -100,9 +109,16 @@ object PayrollFile {
                 b.ratedPay += t.paidHours * t.hourlyRate
             }
         }
-        for (credit in footCredits(shifts, people, jobs, runsByJob)) {
-            val week = CrewOvertime.weekStart(credit.earnedAt)
-            if (week in wanted) bucket(credit.employeeId, week).footPay += credit.pay
+        val credits = footCredits(shifts, people, jobs, runsByJob)
+        for (credit in credits) {
+            if (credit.week in wanted) bucket(credit.employeeId, credit.week).footPay += credit.pay
+        }
+        // The office export's three notes, by the same rules (exportPayroll in dashboard.html).
+        fun notes(which: (FootCredit) -> Boolean) = credits.filter { it.pay > 0.0 && which(it) }
+            .map { FootNote(people.getValue(it.employeeId).name, it.customer, it.pay, it.week) }
+        fun leftFor(credit: FootCredit, at: Long): Boolean {
+            val week = CrewOvertime.weekStart(at)
+            return week in wanted && credit.week !in wanted && credit.week < week
         }
 
         val afterHours = CrewOvertime.afterHoursOf(overtimeAfterHours)
@@ -128,10 +144,32 @@ object PayrollFile {
         return Sheet(
             rows, waiting = inWeeks.count { it.isAwaitingApproval }, nobody = nobody.size,
             overlapping = named.count { it.syncId in twice },
+            datedEarlier = notes { c -> c.lastShiftEnd != null && leftFor(c, c.lastShiftEnd) },
+            datedByEdit = notes { it.week in wanted && it.datedByEdit },
+            datedByCompletion = notes { c -> c.wasDatedAt != null && leftFor(c, c.wasDatedAt) },
         )
     }
 
-    private class FootCredit(val employeeId: Long, val earnedAt: Long, val pay: Double)
+    private class FootCredit(
+        val employeeId: Long, val customer: String, val earnedAt: Long, val pay: Double,
+        val lastShiftEnd: Long?, completedAt: Long?, updatedAt: Long,
+    ) {
+        val week: LocalDate = CrewOvertime.weekStart(earnedAt)
+        val datedByEdit = lastShiftEnd == null && completedAt == null
+
+        /**
+         * The edit that dated this credit before the completion did, for four
+         * weeks after the finish: a file made by the old rule may have left it
+         * for that later week, where it no longer is.
+         */
+        val wasDatedAt: Long? = updatedAt.takeIf {
+            lastShiftEnd == null && completedAt != null && completedAt < PAY_BY_COMPLETION_SINCE &&
+                it - completedAt in 1..EDIT_NAMED_FOR_MS
+        }
+    }
+
+    /** The office's 28 days. */
+    private const val EDIT_NAMED_FOR_MS = 28 * 86_400_000L
 
     /**
      * From this moment a per-foot credit is paid in the week the job was
@@ -182,14 +220,13 @@ object PayrollFile {
                 job.calibrationPixelsPerFoot ?: DrawingScale.PIXELS_PER_FOOT_GRID,
             )
             crew.map { person ->
+                val lastShiftEnd = worked.filter { it.employeeId == person.id }.maxOfOrNull { it.endedAt!! }
                 FootCredit(
                     employeeId = person.id,
-                    earnedAt = footEarnedAt(
-                        job.completedAt,
-                        worked.filter { it.employeeId == person.id }.maxOfOrNull { it.endedAt!! },
-                        job.updatedAt,
-                    ),
+                    customer = job.customerName,
+                    earnedAt = footEarnedAt(job.completedAt, lastShiftEnd, job.updatedAt),
                     pay = CrewPay.perFootPay(feet, crew.size, person.perFootRate, jobCompleted = true),
+                    lastShiftEnd = lastShiftEnd, completedAt = job.completedAt, updatedAt = job.updatedAt,
                 )
             }
         }

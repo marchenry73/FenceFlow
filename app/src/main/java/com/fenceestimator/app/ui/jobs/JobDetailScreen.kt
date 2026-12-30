@@ -211,7 +211,7 @@ fun JobDetailScreen(
     val context = LocalContext.current
     val viewModel: JobDetailViewModel = viewModel(
         key = "job_detail_$jobId",
-        factory = GenericViewModelFactory { JobDetailViewModel(app.repository, jobId, app.session, app.settingsStore.profile) }
+        factory = GenericViewModelFactory { JobDetailViewModel(app.repository, jobId, app.session, app.settingsStore.profile, app.applicationScope) }
     )
     val runsViewModel: FenceRunListViewModel = viewModel(
         key = "job_runs_$jobId",

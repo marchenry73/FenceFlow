@@ -108,7 +108,9 @@ class MorningBriefTest {
     @Test
     fun `off until asked for, money only for who may see it, fresh figures, and with the app closed too`() {
         val src = file("java/com/fenceestimator/app/notify/MorningBrief.kt")
-        assertTrue("prefs.getBoolean(KEY_ON, false)" in src)
+        // Per login since 30 Dec: still off until that person asks.
+        assertTrue("!prefs.getBoolean(keyFor(KEY_ON, who.email), false)" in src)
+        assertFalse("(KEY_ON, false)" in src)
         assertTrue("if (who.canSeeMoney) owedOnFinished(jobs) else 0.0" in src)
         assertTrue("who.isGuestDemo || !overrunAlertsFor(who)" in src)
         // Fresh even with the app open: said once, it must not be said from last night's copy.
@@ -121,6 +123,15 @@ class MorningBriefTest {
         assertTrue("morningBrief.start()" in file("java/com/fenceestimator/app/FenceEstimatorApp.kt"))
         for (screen in listOf("SettingsScreen", "PersonalSettingsScreen"))
             assertTrue(screen, "MorningBriefSwitch(session)" in file("java/com/fenceestimator/app/ui/settings/$screen.kt"))
+    }
+
+    @Test
+    fun `the switch is the login's, not the phone's`() {
+        val owner = MorningBrief.keyFor("on", "Pat@Fence.example ")
+        assertEquals(owner, MorningBrief.keyFor("on", "pat@fence.example"))
+        assertEquals(4, setOf(owner, MorningBrief.keyFor("on", "foreman@fence.example"),
+            MorningBrief.keyFor("on", null), MorningBrief.keyFor("told_on", "pat@fence.example")).size)
+        assertEquals(MorningBrief.keyFor("on", null), MorningBrief.keyFor("on", ""))
     }
 
     @Test

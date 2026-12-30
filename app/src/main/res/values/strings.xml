@@ -1078,6 +1078,9 @@
     <string name="payroll_save">Save file</string>
     <string name="payroll_saved">Payroll file saved</string>
     <string name="payroll_overlapping">%1$d approved shift(s) overlap another shift of the same person, so those hours are counted twice in this file.</string>
+    <string name="payroll_dated_by_edit">In this file, check it was not paid before: %1$s. Nobody clocked in on the job and it has no finish day, so its per-foot pay goes by the week the job was last changed, and a later change moves it.</string>
+    <string name="payroll_dated_by_completion">Not in this file, check it was paid: %1$s. Nobody clocked in on the job, so its per-foot pay now counts in the week the job was finished, not the week the job was last changed.</string>
+    <string name="payroll_dated_earlier">Not in this file, check it was paid: %1$s. The date is the week the job was first marked finished. Per-foot pay counts in that week, but the crew member worked on the job again later.</string>
     <string name="time_overlaps_other">Overlaps another shift of theirs: %1$s. Approving both counts those hours twice.</string>
     <string name="time_approve_all">Approve %1$d with nothing flagged</string>
     <string name="time_approving_all">Approving…</string>

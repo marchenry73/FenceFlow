@@ -56,15 +56,17 @@ class MorningBrief(
 
     suspend fun checkOnce() = checking.withLock {
         val prefs = prefs(context)
-        if (!prefs.getBoolean(KEY_ON, false) || !Notifications.hasPermission(context)) return@withLock
+        if (!Notifications.hasPermission(context)) return@withLock
         val now = System.currentTimeMillis()
         val today = localDay(now)
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        if (!isDue(hour, today, prefs.getLong(KEY_TOLD, Long.MIN_VALUE))) return@withLock
+        if (!isDue(hour, today, Long.MIN_VALUE)) return@withLock
         // A company switched off gets no summaries; one never told a plan does.
         if (ServiceGate.remembered(context)?.allowed == false) return@withLock
         val who = settledSession(session) ?: return@withLock
         if (who.isGuestDemo || !overrunAlertsFor(who)) return@withLock
+        val told = keyFor(KEY_TOLD, who.email)
+        if (!prefs.getBoolean(keyFor(KEY_ON, who.email), false) || !isDue(hour, today, prefs.getLong(told, Long.MIN_VALUE))) return@withLock
         // Fresh figures even with the app open: it says its piece once, and opening
         // the app at ten past seven would say it from last night's copy.
         if (!timing.mayRing(freshEvenOnScreen = true)) return@withLock
@@ -106,7 +108,7 @@ class MorningBrief(
             if (!shown) return@withLock
         }
         // A morning with nothing to say is done too, not asked again all morning.
-        prefs.edit().putLong(KEY_TOLD, today).apply()
+        prefs.edit().putLong(told, today).apply()
     }
 
     /** The balance on work that is built, by the rule the job screen and the payment link bill by. */
@@ -145,9 +147,18 @@ class MorningBrief(
         /** This phone's own, never the company's: one person wants it and another does not. */
         private fun prefs(context: Context) = context.getSharedPreferences("morning_brief", Context.MODE_PRIVATE)
 
-        fun isOn(context: Context): Boolean = prefs(context).getBoolean(KEY_ON, false)
+        /**
+         * Kept per login on this phone: a foreman signing in on the owner's
+         * phone got the owner's summary without asking for one. No email is
+         * somebody working alone, before any account.
+         */
+        internal fun keyFor(key: String, email: String?): String =
+            email?.trim()?.lowercase().let { if (it.isNullOrEmpty()) key else "$key:$it" }
 
-        fun setOn(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_ON, on).apply()
+        fun isOn(context: Context, email: String?): Boolean = prefs(context).getBoolean(keyFor(KEY_ON, email), false)
+
+        fun setOn(context: Context, email: String?, on: Boolean) =
+            prefs(context).edit().putBoolean(keyFor(KEY_ON, email), on).apply()
 
         /** Once a day, from seven until noon: a summary of the morning is no use at four. */
         internal fun isDue(hour: Int, today: Long, toldOn: Long): Boolean = hour in 7..11 && toldOn < today

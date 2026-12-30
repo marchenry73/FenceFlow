@@ -280,7 +280,7 @@ internal fun CustomerFields(job: Job, editable: Boolean, showContact: Boolean, s
     AddressAutocompleteField(
         stableKey = job.id, initialValue = job.address, label = stringResource(R.string.field_address),
         modifier = Modifier.fillMaxWidth()
-    ) { viewModel.update { j -> j.copy(address = it) } }
+    ) { viewModel.updateAddress(it) }
     DraftTextField(
         stableKey = job.id, initialValue = job.phone, label = stringResource(R.string.field_phone),
         keyboardType = KeyboardType.Phone, modifier = Modifier.fillMaxWidth()

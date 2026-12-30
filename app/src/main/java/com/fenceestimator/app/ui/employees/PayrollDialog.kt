@@ -2,6 +2,7 @@ package com.fenceestimator.app.ui.employees
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -136,6 +137,9 @@ internal fun PayrollDialog(onMessage: (String) -> Unit, onDismiss: () -> Unit) {
                     if (sheet.waiting > 0) Warning(stringResource(R.string.payroll_waiting, sheet.waiting))
                     if (sheet.nobody > 0) Warning(stringResource(R.string.payroll_nobody, sheet.nobody))
                     if (sheet.someoneHasNoRate) Warning(stringResource(R.string.payroll_no_rate))
+                    FootWarning(R.string.payroll_dated_earlier, sheet.datedEarlier, dates)
+                    FootWarning(R.string.payroll_dated_by_edit, sheet.datedByEdit, dates)
+                    FootWarning(R.string.payroll_dated_by_completion, sheet.datedByCompletion, dates)
                     if (period == PayrollFile.Period.THIS_WEEK) Warning(stringResource(R.string.payroll_week_not_over))
                 }
                 Text(
@@ -158,6 +162,18 @@ internal fun PayrollDialog(onMessage: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun Warning(text: String) =
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+
+/** "Fay, Smith, $800.00 (Nov 8, 2026)", one per credit, as the office's export names them. */
+@Composable
+private fun FootWarning(@StringRes text: Int, credits: List<PayrollFile.FootNote>, dates: DateTimeFormatter) {
+    if (credits.isEmpty()) return
+    Warning(
+        stringResource(text, credits.joinToString("; ") { c ->
+            listOf(c.who, c.customer, Money.format(c.pay)).filter { it.isNotBlank() }.joinToString(", ") +
+                " (${c.weekOf.format(dates)})"
+        })
+    )
+}
 
 private val PayrollFile.Period.label: Int
     get() = when (this) {

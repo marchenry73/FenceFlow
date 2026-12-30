@@ -15,6 +15,7 @@ import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.data.SiteMarker
 import com.fenceestimator.app.data.SiteMarkerKind
+import com.fenceestimator.app.data.placedAddress
 import com.fenceestimator.app.geometry.CurvedRun
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
@@ -2556,7 +2557,7 @@ class SurveyViewModel(
 
     fun applyCalibration(p1: FencePoint, p2: FencePoint, knownFeet: Float) {
         if (viewerIsGuestDemo()) return
-        val current = job.value ?: return
+        if (job.value == null) return
         // The guard here used to be `knownFeet <= 0f`, which NaN walks
         // straight through: `NaN <= 0f` is false. So a NaN distance stored a
         // NaN calibration, and an Infinity one stored exactly 0.0
@@ -2591,7 +2592,7 @@ class SurveyViewModel(
             return
         }
         viewModelScope.launch {
-            repository.updateJob(current.copy(calibrationPixelsPerFoot = pxPerFt, calibrationKnownFeet = knownFeet))
+            repository.editJob(jobId) { it.copy(calibrationPixelsPerFoot = pxPerFt, calibrationKnownFeet = knownFeet) }
             // A new scale is a new drawing as far as Undo and Redo are concerned.
             clearDrawingHistory()
             repriceAfterScaleChange()
@@ -3405,12 +3406,14 @@ class SurveyViewModel(
         // user set by hand -- so calibrating on the grid never stuck.
         if (current.calibrationPixelsPerFoot == null) {
             viewModelScope.launch {
-                repository.updateJob(
-                    current.copy(
-                        calibrationPixelsPerFoot = unitsPerFoot(current.gridExtentFt),
+                repository.editJob(jobId) { now ->
+                    // Asked again of the row as it is: a photo or a scale may have landed since.
+                    if (now.calibrationPixelsPerFoot != null || DrawingScale.isPhotoJob(now)) null
+                    else now.copy(
+                        calibrationPixelsPerFoot = unitsPerFoot(now.gridExtentFt),
                         calibrationKnownFeet = null
                     )
-                )
+                }
             }
         }
     }
@@ -3432,27 +3435,36 @@ class SurveyViewModel(
      * other side, or clamped to the end of one -- on the plan the crew builds
      * from. (Turning satellite on rescales to 400 ft, so any job drawn on
      * another grid size hit this.)
+     *
+     * The job is read inside the lock, never from [job], which lags: a second
+     * tap taken before it caught up scaled the points twice for one change of
+     * scale, and every length on the drawing changed with it. The scale goes
+     * onto the row as it is ([Repository.editJob]), or it brought back the
+     * job from before the address was looked up and satellite had no place.
      */
     fun setGridExtent(extentFt: Float) {
         if (viewerIsGuestDemo()) return
-        val current = job.value ?: return
-        // A photo job by either field -- see ensureGridCalibration. Resizing a
-        // grid rewrites the scale, and a photo's scale is not the grid's to rewrite.
-        if (DrawingScale.isPhotoJob(current)) return
         if (extentFt <= 0f) return
-
-        // The same scale the drawing is shown at ([drawingScale]); never
-        // null here, since a job with a photo returned above.
-        val before = drawingScale(current) ?: return
-        val after = unitsPerFoot(extentFt)
-        if (before <= 0f || kotlin.math.abs(before - after) < 0.0001f) {
-            viewModelScope.launch { repository.updateJob(current.copy(gridExtentFt = extentFt)) }
-            return
-        }
-        val ratio = after / before
-
         viewModelScope.launch {
+         // To the end even if the screen closes: half of it is a drawing out
+         // of step with its scale.
+         withContext(NonCancellable) {
           drawingWrites.withLock {
+            val current = repository.getJob(jobId) ?: return@withLock
+            // A photo job by either field -- see ensureGridCalibration. Resizing a
+            // grid rewrites the scale, and a photo's scale is not the grid's to rewrite.
+            if (DrawingScale.isPhotoJob(current)) return@withLock
+            // The same scale the drawing is shown at ([drawingScale]); never
+            // null here, since a job with a photo returned above.
+            val before = drawingScale(current) ?: return@withLock
+            val after = unitsPerFoot(extentFt)
+            if (before <= 0f || kotlin.math.abs(before - after) < 0.0001f) {
+                repository.editJob(jobId) { now ->
+                    if (now.gridExtentFt == extentFt) null else now.copy(gridExtentFt = extentFt)
+                }
+                return@withLock
+            }
+            val ratio = after / before
             // Every run is about to be rewritten; nothing on any of them can
             // be undone or redone onto the rescaled drawing.
             clearDrawingHistory()
@@ -3475,14 +3487,15 @@ class SurveyViewModel(
             repository.getSiteMarkers(current.id).forEach { marker ->
                 repository.updateSiteMarker(marker.copy(x = marker.x * ratio, y = marker.y * ratio))
             }
-            repository.updateJob(
-                current.copy(
+            repository.editJob(jobId) { now ->
+                now.copy(
                     gridExtentFt = extentFt,
                     calibrationPixelsPerFoot = after,
                     gridFeetPerSquare = gridFeetPerSquareFor(extentFt)
                 )
-            )
+            }
           }
+         }
         }
     }
 
@@ -3504,11 +3517,11 @@ class SurveyViewModel(
      * property that hasn't moved.
      */
     suspend fun ensureSiteLocation(): SiteLocationResult {
-        val current = job.value ?: repository.getJob(jobId)
+        val current = repository.getJob(jobId)
             ?: return SiteLocationResult.Failed(com.fenceestimator.app.R.string.sat_place_not_ready)
-        val lat = current.siteLat
-        val lon = current.siteLon
-        if (lat != null && lon != null) return SiteLocationResult.Ready(lat, lon)
+        // Not the 0/0 of an address nobody could place, or of one typed over
+        // since: that opened satellite on the sea.
+        current.placedAddress()?.let { return SiteLocationResult.Ready(it.lat, it.lon) }
         if (current.address.isBlank()) {
             return SiteLocationResult.Failed(com.fenceestimator.app.R.string.sat_place_no_address)
         }
@@ -3632,9 +3645,8 @@ class SurveyViewModel(
     /** Purely a display setting (how far apart gridlines are drawn) -- never affects calibration or existing points. */
     fun setGridLineSpacingFt(feet: Float) {
         if (viewerIsGuestDemo()) return
-        val current = job.value ?: return
         viewModelScope.launch {
-            repository.updateJob(current.copy(gridFeetPerSquare = feet.coerceAtLeast(0.5f)))
+            repository.editJob(jobId) { it.copy(gridFeetPerSquare = feet.coerceAtLeast(0.5f)) }
         }
     }
 

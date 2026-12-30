@@ -97,6 +97,30 @@ class BackgroundAlertsTest {
     }
 
     @Test
+    fun `alerts due together share one fetch, and a quote waiting to go is sent first`() = kotlinx.coroutines.runBlocking {
+        var clock = 1_000_000L
+        var fetches = 0
+        val shared = SharedAnswer(goodForMs = 180_000L, now = { clock })
+        suspend fun ask(who: String, answer: Boolean) = shared.ask(who) { fetches++; clock += 90_000L; answer }
+        // No signal: the first waits its 90 seconds, the other two do not wait again.
+        repeat(3) { assertFalse(ask("pat", false)) }
+        assertEquals(1, fetches)
+        // Another login is another question, and so is the next hour.
+        assertTrue(ask("sam", true))
+        assertTrue(ask("sam", false))
+        clock += 180_000L
+        assertFalse(ask("sam", false))
+        assertEquals(3, fetches)
+        // One that was cut off leaves no answer behind.
+        clock += 180_000L
+        runCatching { shared.ask("sam") { error("stopped") } }
+        assertTrue(ask("sam", true))
+
+        val service = file("java/com/fenceestimator/app/notify/BackgroundAlerts.kt")
+        assertTrue(service.indexOf("app.quoteOutbox.checkOnce()") in 0 until service.indexOf("app.overdueWatcher.checkOnce()"))
+    }
+
+    @Test
     fun `the check is declared, scheduled, and never touches the database before the app has started`() {
         val manifest = file("AndroidManifest.xml")
         assertTrue(manifest.contains("android.permission.RECEIVE_BOOT_COMPLETED"))

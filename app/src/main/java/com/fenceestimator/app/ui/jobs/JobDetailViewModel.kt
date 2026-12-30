@@ -18,18 +18,25 @@ import com.fenceestimator.app.data.Repository
 import com.fenceestimator.app.estimate.EstimateEngine
 import com.fenceestimator.app.estimate.JobMoney
 import com.fenceestimator.app.geometry.DrawingSnapshot
+import com.fenceestimator.app.cloud.Satellite
 import com.fenceestimator.app.cloud.SessionManager
 import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FieldChange
+import com.fenceestimator.app.data.PlacedAddress
+import com.fenceestimator.app.data.hasPlace
+import com.fenceestimator.app.data.placedAddress
 import com.fenceestimator.app.data.signedFor
 import com.fenceestimator.app.data.signedWith
+import com.fenceestimator.app.data.withAddress
 import com.fenceestimator.app.data.withCustomerToldAboutHold
 import com.fenceestimator.app.data.withTerms
 import com.fenceestimator.app.R
 import com.fenceestimator.app.ui.components.UiMessage
 import com.fenceestimator.app.ui.components.failedWith
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.sync.withLock
@@ -58,7 +65,9 @@ class JobDetailViewModel(
      * ([followComputedDuration]). Empty by default, which simply means the
      * hours are never followed -- never guessed from default rates.
      */
-    private val profileFlow: Flow<BusinessProfile> = emptyFlow()
+    private val profileFlow: Flow<BusinessProfile> = emptyFlow(),
+    /** Outlives the screen, so an address typed on the way out is still looked up ([updateAddress]). */
+    private val placeScope: CoroutineScope? = null
 ) : ViewModel() {
     val job: StateFlow<Job?> = repository.observeJob(jobId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -360,6 +369,37 @@ class JobDetailViewModel(
         if (session.state.value.isGuestDemo) return
         // Onto the stored row, never onto job.value, which lags: see editJob.
         viewModelScope.launch { repository.editJob(jobId, transform) }
+    }
+
+    /** The last place this screen saw on the job, to give back when the address is typed back. */
+    @Volatile private var lastPlace: PlacedAddress? = null
+    private var placing: kotlinx.coroutines.Job? = null
+
+    /**
+     * The address box. Another address takes the job off the map
+     * ([withAddress]); once the typing stops the new one is looked up, so the
+     * office's map and the clock-in distances do not wait for somebody to open
+     * satellite. Only for a job that had been looked up before: the others are
+     * placed when first needed, as ever.
+     */
+    fun updateAddress(text: String) {
+        if (session.state.value.isGuestDemo) return
+        placing?.cancel()
+        viewModelScope.launch {
+            repository.editJob(jobId) { now ->
+                now.placedAddress()?.let { lastPlace = it }
+                now.withAddress(text, lastPlace)
+            }
+        }
+        placing = (placeScope ?: viewModelScope).launch {
+            delay(ADDRESS_SETTLED_MS)
+            fun waits(now: Job) = now.address == text && now.siteLat != null && !now.hasPlace
+            if (repository.getJob(jobId)?.let(::waits) != true) return@launch
+            val found = Satellite.geocode(text) as? Satellite.GeocodeResult.Ok ?: return@launch
+            repository.editJob(jobId) { now ->
+                if (waits(now)) now.copy(siteLat = found.lat, siteLon = found.lon) else null
+            }
+        }
     }
 
     /**
@@ -1219,6 +1259,8 @@ class JobDetailViewModel(
     }
 
     private companion object {
+        /** Every letter saves the address; the map is asked once the typing stops. */
+        const val ADDRESS_SETTLED_MS = 2_000L
         val EMPTY_TOTALS = EstimateEngine.Totals(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     }
 }

@@ -188,6 +188,93 @@ class PayrollFileTest {
         assertEquals(at(edited, 9), PayrollFile.footEarnedAt(null, null, at(edited, 9)))
     }
 
+    private val hundredFeet = mapOf(1L to listOf(run(1, 100f)))
+    private fun notes(sheet: PayrollFile.Sheet) = listOf(sheet.datedEarlier, sheet.datedByEdit, sheet.datedByCompletion)
+
+    @Test
+    fun `a credit the finish moved out of the edit's week is named there, for four weeks`() {
+        val done = LocalDate.of(2026, 12, 18)
+        val doneWeek = CrewOvertime.weekStart(at(done, 9))
+        fun sheet(edited: LocalDate, vararg weeks: LocalDate) = build(
+            emptyList(), runs = hundredFeet, weeks = weeks.toList(),
+            jobs = listOf(
+                Job(
+                    id = 1, status = JobStatus.COMPLETED, assignedEmployeeId = 2, customerName = "Smith",
+                    completedAt = at(done, 9), updatedAt = at(edited, 9),
+                )
+            ),
+        )
+        val monday = LocalDate.of(2026, 12, 21)
+        val named = sheet(monday, doneWeek.plusWeeks(1))
+        assertTrue("nothing to pay in the edit's week", named.rows.isEmpty())
+        assertEquals(
+            listOf(emptyList(), emptyList(), listOf(PayrollFile.FootNote("Fay", "Smith", 800.0, doneWeek))), notes(named)
+        )
+        // Paid in a week of this file, or nothing to do with these weeks: not named.
+        assertTrue(notes(sheet(monday, doneWeek, doneWeek.plusWeeks(1))).all { it.isEmpty() })
+        assertTrue(notes(sheet(monday, doneWeek)).all { it.isEmpty() })
+        // Four weeks and no longer.
+        assertEquals(1, sheet(done.plusDays(28), doneWeek.plusWeeks(4)).datedByCompletion.size)
+        val late = done.plusDays(29)
+        assertTrue(sheet(late, CrewOvertime.weekStart(at(late, 9))).datedByCompletion.isEmpty())
+    }
+
+    @Test
+    fun `a credit with no finish day is in the file and named`() {
+        val job = Job(
+            id = 1, status = JobStatus.COMPLETED, assignedEmployeeId = 2, customerName = "Smith",
+            updatedAt = at(sunday.plusDays(3), 9),
+        )
+        val sheet = build(emptyList(), jobs = listOf(job), runs = hundredFeet)
+        assertEquals(800.0, sheet.pay, 1e-9)
+        assertEquals(listOf(emptyList(), listOf(PayrollFile.FootNote("Fay", "Smith", 800.0, sunday)), emptyList()), notes(sheet))
+        // Nothing to pay (no footage), or another week: nothing to check.
+        assertTrue(notes(build(emptyList(), jobs = listOf(job))).all { it.isEmpty() })
+        assertTrue(
+            notes(build(emptyList(), jobs = listOf(job), runs = hundredFeet, weeks = listOf(sunday.plusWeeks(1)))).all { it.isEmpty() }
+        )
+    }
+
+    @Test
+    fun `work after the first finish is named in the week it was done`() {
+        val back = janSunday.plusWeeks(2)
+        val job = Job(
+            id = 1, status = JobStatus.COMPLETED, customerName = "Smith",
+            completedAt = at(janSunday.plusDays(2), 18), updatedAt = at(back.plusDays(2), 9),
+        )
+        val shifts = listOf(shift(2, janSunday.plusDays(1), rate = 0.0), shift(2, back.plusDays(1), rate = 0.0))
+        fun sheet(vararg weeks: LocalDate) = build(shifts, jobs = listOf(job), runs = hundredFeet, weeks = weeks.toList())
+        assertEquals(
+            listOf(listOf(PayrollFile.FootNote("Fay", "Smith", 800.0, janSunday)), emptyList(), emptyList()), notes(sheet(back))
+        )
+        assertTrue(notes(sheet(janSunday)).all { it.isEmpty() })
+        assertTrue(notes(sheet(janSunday, back)).all { it.isEmpty() })
+        // Finished the week after the last shift: that is simply when it is paid.
+        val later = job.copy(completedAt = at(back.plusWeeks(1).plusDays(1), 9))
+        assertTrue(notes(build(shifts, jobs = listOf(later), runs = hundredFeet, weeks = listOf(back))).all { it.isEmpty() })
+    }
+
+    @Test
+    fun `the three notes say what the office's say, in every language, and are on the screen`() {
+        val names = mapOf(
+            "payrollDatedEarlier" to "payroll_dated_earlier", "payrollDatedByEdit" to "payroll_dated_by_edit",
+            "payrollDatedByCompletion" to "payroll_dated_by_completion",
+        )
+        val dialog = java.io.File("src/main/java/com/fenceestimator/app/ui/employees/PayrollDialog.kt").readText()
+        for ((lang, folder) in listOf("en" to "values", "es" to "values-es", "fr" to "values-fr")) {
+            val office = java.io.File("../website/js/i18n/$lang.mjs").readText()
+            val phone = java.io.File("src/main/res/$folder/strings.xml").readText()
+            for ((theirs, ours) in names) {
+                val said = Regex("""\b$theirs:'([^']+)'""").find(office)!!.groupValues[1]
+                val here = Regex("""name="$ours">([^<]+)<""").find(phone)!!.groupValues[1]
+                assertEquals("$lang $ours", said.replace("%s", "%1\$s"), here)
+            }
+        }
+        names.values.forEach { assertTrue(it, "FootWarning(R.string.$it, " in dialog) }
+        val page = java.io.File("../website/dashboard.html").readText()
+        assertTrue("the office's four weeks", "new Date(c.wasDatedAt) - new Date(c.finishedAt) <= 28 * 864e5" in page)
+    }
+
     @Test
     fun `the cutover is the office's`() {
         val lib = java.io.File("../website/js/lib/pay.mjs").readText()

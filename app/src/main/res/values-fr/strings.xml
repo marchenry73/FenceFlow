@@ -1039,6 +1039,9 @@
     <string name="payroll_save">Enregistrer le fichier</string>
     <string name="payroll_saved">Fichier de paie enregistré</string>
     <string name="payroll_overlapping">%1$d quart(s) approuvés chevauchent un autre quart de la même personne : ces heures sont comptées deux fois dans ce fichier.</string>
+    <string name="payroll_dated_by_edit">Dans ce fichier, vérifiez que ce n’était pas déjà payé : %1$s. Personne n’a pointé sur le chantier et il n’a pas de jour de fin, donc sa paie au pied suit la semaine de la dernière modification du chantier, et une modification ultérieure la déplace.</string>
+    <string name="payroll_dated_by_completion">Absent de ce fichier, vérifiez que c’est payé : %1$s. Personne n’a pointé sur le chantier, donc sa paie au pied compte maintenant dans la semaine où le chantier a été terminé, et non dans celle de sa dernière modification.</string>
+    <string name="payroll_dated_earlier">Absent de ce fichier, vérifiez que c’est payé : %1$s. La date est la semaine où le chantier a été marqué terminé pour la première fois. La paie au pied compte dans cette semaine-là, mais la personne y a retravaillé ensuite.</string>
     <string name="time_overlaps_other">Chevauche un autre de ses quarts : %1$s. Approuver les deux compte ces heures deux fois.</string>
     <string name="time_approve_all">Approuver %1$d sans rien à vérifier</string>
     <string name="time_approving_all">Approbation…</string>

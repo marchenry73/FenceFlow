@@ -121,6 +121,7 @@ import com.fenceestimator.app.cloud.SatelliteMath
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.SiteMarker
 import com.fenceestimator.app.data.SiteMarkerKind
+import com.fenceestimator.app.data.placedAddress
 import com.fenceestimator.app.estimate.DrawingFit
 import com.fenceestimator.app.estimate.DrawingScale
 import com.fenceestimator.app.estimate.PhotoFit
@@ -158,6 +159,7 @@ import com.fenceestimator.app.ui.theme.SafetyOrange80
 import com.fenceestimator.app.ui.theme.Space
 import com.fenceestimator.app.ui.theme.SteelTeal20
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.fenceestimator.app.ui.theme.semantic
@@ -317,11 +319,14 @@ fun SurveyDrawScreen(
     // office's own calibration rule (20 px/ft) only applies when there is
     // nothing else to calibrate against.
     var satelliteOn by rememberSaveable { mutableStateOf(false) }
+    // Outlives a rotation with it: satelliteOn comes back true, and pinning the
+    // drawing to 400ft again threw away the grid size picked since, and Undo.
+    var satelliteSettled by rememberSaveable { mutableStateOf(false) }
     var satelliteError by remember { mutableStateOf<String?>(null) }
     // Tiles are cached in Satellite's own in-memory LRU (survives navigating
-    // away and back); this map is just which of those this SCREEN has
-    // already asked for, so the same tile is never requested twice from one
-    // sitting at the canvas.
+    // away and back); this map is just which of those this SCREEN is
+    // showing, so the same tile is never requested twice while it is in view.
+    // Kept small by satelliteTilesToDrop: it holds the pictures themselves.
     val satelliteTiles = remember { mutableStateMapOf<String, Satellite.Picture>() }
     val online by app.connectivity.online.collectAsState()
     /** A gate the user tapped, held until they confirm taking it off. */
@@ -512,7 +517,11 @@ fun SurveyDrawScreen(
     // 20 px/ft before anything gets traced on it, so a point placed before
     // the geocode lands doesn't end up measured against the wrong scale.
     LaunchedEffect(satelliteOn) {
-        if (!satelliteOn) return@LaunchedEffect
+        if (!satelliteOn) {
+            satelliteSettled = false
+            return@LaunchedEffect
+        }
+        if (satelliteSettled) return@LaunchedEffect
         satelliteError = null
         when (val result = viewModel.ensureSiteLocation()) {
             is SurveyViewModel.SiteLocationResult.Ready ->
@@ -522,7 +531,7 @@ fun SurveyDrawScreen(
                 // goes back off and says why, rather than silently throwing
                 // the fence off the edge of the canvas.
                 when (val cal = viewModel.ensureSatelliteCalibration()) {
-                    is SurveyViewModel.SatelliteCalibration.Ready -> Unit
+                    is SurveyViewModel.SatelliteCalibration.Ready -> satelliteSettled = true
                     is SurveyViewModel.SatelliteCalibration.TooBig -> {
                         satelliteError = context.getString(
                             R.string.survey_satellite_too_big_for_scale, cal.acrossFt
@@ -1351,8 +1360,9 @@ fun SurveyDrawScreen(
                 // the doc on SatelliteAnchor for why this must track the
                 // job's real scale rather than a hardcoded one.
                 val satelliteAnchor = remember(job2.siteLat, job2.siteLon, gridPxPerFt, job2.gridExtentFt) {
-                    val lat = job2.siteLat; val lon = job2.siteLon
-                    if (lat != null && lon != null) {
+                    val place = job2.placedAddress()
+                    if (place != null) {
+                        val lat = place.lat; val lon = place.lon
                         // THE ZOOM NOW FOLLOWS THE GRID. It was pinned at 20,
                         // whose tiles cover about 111ft each -- so 64 of them
                         // reached roughly 776ft and the picture simply stopped
@@ -1385,7 +1395,11 @@ fun SurveyDrawScreen(
                     val transform = viewTransform(
                         canvasContentSize.first, canvasContentSize.second, canvasSize, viewZoom, viewPan
                     )
-                    visibleSatelliteTiles(anchor, transform, canvasSize).forEach { (tx, ty) ->
+                    val inView = visibleSatelliteTiles(anchor, transform, canvasSize)
+                    satelliteTilesToDrop(
+                        satelliteTiles.keys, inView.map { (tx, ty) -> satelliteTileKey(anchor.zoom, tx, ty) }.toSet()
+                    ).forEach { satelliteTiles.remove(it) }
+                    inView.forEach { (tx, ty) ->
                         val key = satelliteTileKey(anchor.zoom, tx, ty)
                         if (satelliteTiles.containsKey(key)) return@forEach
                         val cached = Satellite.cachedTile(anchor.zoom, tx, ty)
@@ -1393,8 +1407,17 @@ fun SurveyDrawScreen(
                             satelliteTiles[key] = cached
                         } else {
                             launch {
-                                Satellite.fetchTile(anchor.zoom, tx, ty, context.cacheDir, online)
-                                    ?.let { satelliteTiles[key] = it }
+                                // One that failed left a hole until the view moved. Asked
+                                // twice more, then left: some ground has no picture.
+                                for (waitMs in SATELLITE_RETRY_MS) {
+                                    delay(waitMs)
+                                    val tile = Satellite.fetchTile(anchor.zoom, tx, ty, context.cacheDir, online)
+                                    if (tile != null) {
+                                        satelliteTiles[key] = tile
+                                        break
+                                    }
+                                    if (!online) break
+                                }
                             }
                         }
                     }
@@ -6079,10 +6102,22 @@ const val SATELLITE_TILE_Z = 20
  */
 const val MAX_SATELLITE_TILES = 64
 
+/** How long to wait before each ask for a tile; the first goes at once. */
+private val SATELLITE_RETRY_MS = listOf(0L, 5_000L, 20_000L)
+
 /** Tiles from two zooms are different pictures of the same ground, so the
  *  zoom is part of the key -- otherwise a tile fetched before the grid was
  *  zoomed out would be drawn, at the new anchor, in the wrong place. */
 private fun satelliteTileKey(z: Int, x: Int, y: Int) = "$z/$x/$y"
+
+/**
+ * Which pictures the screen may let go: none until it holds two views' worth,
+ * then all but the ones in view. It kept every tile until it closed, about
+ * 256 KB each, whatever Satellite's own cache had dropped; what goes here is
+ * still in that cache or on the phone when the finger comes back.
+ */
+internal fun satelliteTilesToDrop(held: Set<String>, inView: Set<String>): Set<String> =
+    if (held.size <= 2 * MAX_SATELLITE_TILES) emptySet() else held - inView
 
 /**
  * Fixes the satellite imagery to the app's own survey-pixel canvas.

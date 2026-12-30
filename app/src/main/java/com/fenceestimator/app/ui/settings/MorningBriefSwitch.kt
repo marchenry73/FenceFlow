@@ -35,7 +35,7 @@ import com.fenceestimator.app.notify.overrunAlertsFor
 internal fun mayHaveMorningBrief(session: SessionState): Boolean = !session.isGuestDemo && overrunAlertsFor(session)
 
 /**
- * Turns [MorningBrief] on for this phone, saved at the tap. Asks for
+ * Turns [MorningBrief] on for this login on this phone, saved at the tap. Asks for
  * Android's permission then, not before: a switch that is on and can never
  * ring reads as the app being broken, so it also says when that is so.
  */
@@ -43,7 +43,7 @@ internal fun mayHaveMorningBrief(session: SessionState): Boolean = !session.isGu
 internal fun MorningBriefSwitch(session: SessionState) {
     if (!mayHaveMorningBrief(session)) return
     val context = LocalContext.current
-    var on by remember { mutableStateOf(MorningBrief.isOn(context)) }
+    var on by remember(session.email) { mutableStateOf(MorningBrief.isOn(context, session.email)) }
     var allowed by remember { mutableStateOf(Notifications.hasPermission(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     // Back from the phone's own settings, where the line below sends people.
@@ -56,7 +56,7 @@ internal fun MorningBriefSwitch(session: SessionState) {
             .heightIn(min = 48.dp)
             .toggleable(value = on, role = Role.Switch) { next ->
                 on = next
-                MorningBrief.setOn(context, next)
+                MorningBrief.setOn(context, session.email, next)
                 if (next && !allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
