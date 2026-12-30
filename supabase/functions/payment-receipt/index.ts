@@ -84,6 +84,30 @@ const isUuid = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(
 const pickLang = (v: unknown): Lang =>
   v === "es" || v === "fr" ? v : "en";
 
+/** The language the customer reads: the one she approved in, else the one she
+ *  last read her quote page in (r130), else English. send-follow-ups'
+ *  customerLang asks the same two tables in the same order. Never throws: a
+ *  receipt in English is still the record of her money. */
+// deno-lint-ignore no-explicit-any
+async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<Lang> {
+  const known = (l: unknown) => (l === "en" || l === "es" || l === "fr" ? l : null);
+  try {
+    const approved = await db.from("quote_approval_emails")
+      .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId)
+      .not("lang", "is", null).order("attempted_at", { ascending: false }).limit(1);
+    if (approved.error) console.error(`${FN}: the customer's language`, approved.error.message);
+    const lang = known(approved.data?.[0]?.lang);
+    if (lang) return lang;
+    // Before r130 this table is not there, and the answer is English as before.
+    const seen = await db.from("quote_view_langs")
+      .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId).limit(1);
+    return known(seen.data?.[0]?.lang) ?? "en";
+  } catch (e) {
+    console.error(`${FN}: the customer's language`, String((e as Error)?.message ?? e));
+    return "en";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
@@ -93,12 +117,21 @@ Deno.serve(async (req) => {
     console.error(`${FN}: NOTIFY_TRIGGER_SECRET is not set; refusing to run.`);
     return json({ error: "not configured" }, 503);
   }
-  if (!secretMatches(req.headers.get("x-fenceflow-trigger"), expected)) {
+  // The second door is the database's clock, asking again for a receipt nobody
+  // got (supabase_r140). Its secret lives in Vault and is checked there.
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const clockSecret = req.headers.get("x-fenceflow-receipt-clock");
+  if (clockSecret !== null && url && serviceKey) {
+    const { data: allowed, error: doorError } = await createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }).rpc("receipt_clock_door_ok", { p_secret: clockSecret.trim() });
+    if (doorError) console.error(`${FN}: the clock's door`, doorError.message);
+    if (doorError || allowed !== true) return json({ error: "unauthorized" }, 401);
+  } else if (!secretMatches(req.headers.get("x-fenceflow-trigger"), expected)) {
     return json({ error: "unauthorized" }, 401);
   }
 
-  const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const mailKey = Deno.env.get("MAIL_API_KEY") ?? "";
   const mailFrom = Deno.env.get("MAIL_FROM") ?? "";
   const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
@@ -189,6 +222,11 @@ Deno.serve(async (req) => {
     return json({ state: "refused", reason: refusal, message: REFUSAL_REASON[lang][refusal] }, 409);
   }
 
+  // No webhook says a language, so hers is looked up. A test receipt is his.
+  const letterLang = live && body.lang == null
+    ? await customerLang(db, String(payment.company_id), String(payment.job_sync_id))
+    : lang;
+
   // ----- the claim: exactly one caller gets past here ----------------------
   const { data: won, error: claimErr } = await db.rpc("claim_payment_receipt", {
     p_payment_id: paymentId,
@@ -247,7 +285,7 @@ Deno.serve(async (req) => {
     paidAt: String(payment.paid_at ?? payment.created_at ?? ""),
     stillOwed: null,
     test: !live,
-  }, lang);
+  }, letterLang);
 
   // The letterhead: his logo and his colour, so it looks like his company sent
   // it rather than like software did. mail-send's logoUrlFor carries the full

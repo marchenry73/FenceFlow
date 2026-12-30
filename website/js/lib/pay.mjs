@@ -154,6 +154,7 @@ export function perFootCredits(jobsIn, shifts, emps, allRuns){
         empSyncId: e.sync_id, who: e.name || 'Unknown', jobSyncId: j.sync_id,
         jobFeet: feet, workers: pf.length, share: perFootShareFeet(feet, pf.length),
         rate, pay: perFootPayForJob(feet, pf.length, rate, true),
+        lastShiftEnd: ends.length ? ends[ends.length - 1] : null,
         finishedAt: earnedAt(j.completed_at, ends.length ? ends[ends.length - 1] : null, j.updated_at)
       });
     });

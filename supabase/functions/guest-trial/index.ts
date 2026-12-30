@@ -73,6 +73,66 @@ async function sha256Hex(s: string): Promise<string> {
     .map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// ---------------------------------------------------------------------------
+// A SCRIPT CANNOT FILL THE TABLE.
+//
+// Any made-up id is a new device, so a loop could write rows for ever. Two
+// limits, both on NEW devices only (a known device is always answered):
+//   - SENDER_LIMIT an hour from one connection. Generous, because a phone
+//     network puts many handsets behind one address. Best effort, as
+//     lead-intake's: the count is this copy of the function's memory.
+//   - TOTAL_LIMIT an hour over everybody, counted in the table itself, which
+//     holds however many addresses or copies of the function are in play.
+// The refusal carries no `allowed`, and a phone reads that as "could not ask":
+// the visitor gets the short offline demo and the full one once we answer.
+// ---------------------------------------------------------------------------
+const SENDER_LIMIT = 20;
+const TOTAL_LIMIT = 300;
+const LIMIT_WINDOW_MS = 3600_000;
+const MAX_TRACKED_SENDERS = 5000;
+const claimed = new Map<string, number[]>();
+
+/** Who an address counts as: lead-intake's senderOf, word for word (a798 holds them equal). */
+function senderOf(ip: string): string {
+  // Without a port, if a proxy wrote one: 203.0.113.9:4711, [2001:db8::1]:4711.
+  const s = ip.toLowerCase().replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, "$1").replace(/^\[(.*)\](?::\d+)?$/, "$1").split("%")[0];
+  if (!s.includes(":")) return s;
+  const v4 = s.match(/(?:^|:)(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4) return v4[1];
+  const [head, tail = ""] = s.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const groups = s.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+/** The connection asking, or null when no address was passed (then it is not counted by sender). */
+function senderKey(req: Request): string | null {
+  const ip = (req.headers.get("cf-connecting-ip") ?? "").trim() ||
+    (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
+    (req.headers.get("x-real-ip") ?? "").trim();
+  return ip ? senderOf(ip) : null;
+}
+
+/** Takes one of the connection's places for this hour; false when it has none left. */
+function takePlace(key: string, now: number): boolean {
+  const recent = (k: string) => (claimed.get(k) ?? []).filter((t) => now - t < LIMIT_WINDOW_MS);
+  const kept = recent(key);
+  if (kept.length >= SENDER_LIMIT) return false;
+  if (!claimed.has(key) && claimed.size >= MAX_TRACKED_SENDERS) {
+    for (const k of [...claimed.keys()]) if (!recent(k).length) claimed.delete(k);
+    if (claimed.size >= MAX_TRACKED_SENDERS) claimed.clear();
+  }
+  claimed.set(key, [...kept, now]);
+  return true;
+}
+
+/** Gives a place back: no new row came of it. */
+function givePlaceBack(key: string, now: number): void {
+  const times = claimed.get(key) ?? [];
+  const i = times.indexOf(now);
+  if (i >= 0) claimed.set(key, [...times.slice(0, i), ...times.slice(i + 1)]);
+}
+
 Deno.serve(async (req) => {
   // Before the method check, or the preflight collects the 405 instead.
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -141,8 +201,24 @@ Deno.serve(async (req) => {
     });
   }
 
-  // First time we have ever heard of this device. Grant the REMAINDER of the
-  // full demo, so five minutes taken offline is five minutes off the fifteen.
+  // First time we have ever heard of this device: the two limits above. The
+  // place is taken before anything is awaited, so a burst cannot pass it.
+  const busy = () => json({ error_code: "busy", message: "too many new demos just now" }, 429);
+  const sender = senderKey(req);
+  if (sender && !takePlace(sender, now)) return busy();
+  const { count: lastHour, error: countErr } = await admin
+    .from("guest_device_trials")
+    .select("device_hash", { count: "exact", head: true })
+    .gte("first_seen_at", new Date(now - LIMIT_WINDOW_MS).toISOString());
+  // A count that failed refuses nobody; the insert below has its own answer.
+  if (countErr) console.error("guest-trial: count", countErr.message);
+  else if ((lastHour ?? 0) >= TOTAL_LIMIT) {
+    if (sender) givePlaceBack(sender, now);
+    return busy();
+  }
+
+  // Grant the REMAINDER of the full demo, so five minutes taken offline is
+  // five minutes off the fifteen.
   const grantMs = Math.max(0, FULL_MS - offlineUsed);
   const expiresAt = new Date(now + grantMs).toISOString();
 
@@ -154,6 +230,7 @@ Deno.serve(async (req) => {
   });
 
   if (writeErr) {
+    if (sender) givePlaceBack(sender, now);
     // A race: two requests from the same handset at once, the second losing on
     // the primary key. Read what the winner wrote rather than refusing -- the
     // row exists, which is all this endpoint actually cares about.

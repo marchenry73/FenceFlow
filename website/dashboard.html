@@ -4111,6 +4111,8 @@
               <button class="btn btn-sm btn-grey" id="bizProfitCsv" data-t="repExportCsvBtn">Export CSV</button></div>
             <p class="sub" data-t="bizProfitSub">Jobs won or installed in this period, worst margin first. Tap a job to open it.</p>
             <div class="stats" id="bizProfitStats"></div>
+            <!-- Drawn by drawRunningCosts; empty for anybody who may not set them. -->
+            <div id="bizRunningCosts"></div>
             <div id="bizProfitTable"></div>
             <p class="sub" id="bizProfitNote" style="margin:8px 0 0"></p>
           </div>
@@ -4907,8 +4909,7 @@
         <div id="alertPrefsRows"></div>
         <p class="sub" style="margin-top:14px" data-t="settingsAlertsFootnote">Seen hides that one item for 3 hours, even if the job changes in the
           meantime. After that it comes back if it is still true. Desktop alerts pop up in this browser while this tab is open but not the one you're looking
-          at — there's no email alert yet; the mail key isn't configured, and a silent failure to send would be
-          worse than none.</p>
+          at. Single alerts are not emailed.</p>
         <div id="desktopAlertsRow" style="margin-top:6px"></div>
         <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:8px">
           <input type="checkbox" id="toastSoundToggle">
@@ -4917,6 +4918,8 @@
         <h3 class="ms-h3" data-t="briefPrefHead">Your daily briefing</h3>
         <p class="sub" data-t="briefPrefBody">Choose what the daily briefing on Home shows you. Only you see this change, and the alerts themselves stay in the Action center.</p>
         <div id="briefPrefsRows"></div>
+        <!-- Drawn by renderMorningEmail; empty for anybody who cannot have it. -->
+        <div id="morningEmailBox"></div>
       </div>
 
       <div class="panel" data-set="alerts">
@@ -6408,6 +6411,7 @@ import { crewWeek, clashCount, NOBODY as CAL_NOBODY } from './js/lib/cal-crew.mj
 import { offBookedCount } from './js/lib/cal-crew.mjs';
 import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso, siteDays, offOnJob } from './js/lib/crew-days-off.mjs';
 import { bookedDays, firstOpenDay, OPEN_DAY_LOOK_AHEAD } from './js/lib/first-open-day.mjs';
+import { leftAfterRunningCosts } from './js/lib/running-costs.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -6850,6 +6854,38 @@ function notANumber(ids, where){
   const name = numberBoxLabel(el);
   msg(where, name ? tr('numUnreadableErr', name) : tr('numUnreadableAnyErr'), 'err');
   el.focus?.();
+  return true;
+}
+/** Every number box a build can have on screen; the ones its fence type does
+    not have are simply not there. `p` is the screen's id prefix. */
+const buildBoxIds = p => ['panel_h', 'panel_w', 'spacing', 'bags', 'gate_w', 'wood_rails', 'picket_w',
+  'picket_gap', 'fabric_h', 'split_rails'].map(k => p + '_' + k);
+/** Says so and returns true when a build on screen cannot be priced as typed:
+    text in a number box, a number below zero, or no size at all where pricing
+    divides by it. An emptied Panel width was saved as 0, and the takeoff counts
+    no panels and no posts for a 0: the fence was quoted without them. a799. */
+function buildBoxesRefused(p, where){
+  if (notANumber(buildBoxIds(p), where)) return true;
+  const type = $(p + '_fence_type')?.value;
+  // Only what this type is counted by: a chain link has no panel to be wide.
+  const needed = [type === 'CHAIN_LINK' ? 'fabric_h' : 'panel_h', wizLockedSpacing(type) ? 'panel_w' : 'spacing']
+    .map(k => p + '_' + k);
+  for (const id of buildBoxIds(p)) {
+    const el = $(id);
+    if (!el || el.disabled) continue;
+    const v = num(el.value);
+    if (v > 0 || (v === 0 && !needed.includes(id))) continue;
+    msg(where, tr(v < 0 ? 'numBelowZeroErr' : 'numAboveZeroErr', numberBoxLabel(el)), 'err');
+    el.focus?.();
+    return true;
+  }
+  return false;
+}
+/** The fence type picker redraws the boxes from what was read, so one that
+    cannot be read would come back as 0: the pick is put back and said. */
+function buildTypeRefused(p, spec, where){
+  if (!notANumber(buildBoxIds(p), where)) return false;
+  $(p + '_fence_type').value = spec.fence_type;
   return true;
 }
 /* HOURS AS PEOPLE READ THEM. A clocked-hours figure in the office language's
@@ -7947,6 +7983,82 @@ function renderBriefPrefs(){
     cb.closest('label')?.classList.toggle('off', !cb.checked);
     setBriefPref(cb.dataset.briefKey, cb.checked);
   }));
+  if (typeof renderMorningEmail === 'function') renderMorningEmail();
+}
+
+/* THE MORNING EMAIL (r143). Off until this person switches it on; it goes to
+   the address they sign in with. `state` is what the database last said:
+   undefined before it was asked, null when it is not for them (a role other
+   than owner or manager, or a database without r143) and nothing is drawn. */
+const morningEmail = { who: null, state: undefined, busy: false, note: '', failed: false };
+
+async function loadMorningEmail(){
+  const who = profile?.id;
+  if (!who || morningEmail.who === who) return;
+  Object.assign(morningEmail, { who, state: undefined, busy: false, note: '', failed: false });
+  let res;
+  try { res = await db.rpc('my_morning_email'); }
+  catch (e) { res = { error: e }; }
+  if (morningEmail.who !== who) return; // somebody else signed in meanwhile
+  if (res.error) {
+    // Asked again at the next draw, unless there is nothing there to ask.
+    if (res.error.code === 'PGRST202') morningEmail.state = null;
+    else { morningEmail.who = null; console.warn('the morning email switch could not be read:', res.error); }
+    return;
+  }
+  morningEmail.state = res.data || null;
+  renderMorningEmail();
+}
+
+function renderMorningEmail(){
+  const el = $('morningEmailBox');
+  if (!el) return;
+  if (morningEmail.who !== (profile?.id ?? null)) { el.innerHTML = ''; loadMorningEmail(); return; }
+  const s = morningEmail.state;
+  if (!s) { el.innerHTML = ''; return; }
+  const hourName = h => new Date(2026, 0, 1, h).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' });
+  const held = morningEmail.busy ? 'disabled' : '';
+  el.innerHTML = `<h3 class="ms-h3">${esc(tr('morningEmailHead'))}</h3>
+    <p class="sub">${esc(tr('morningEmailBody'))}</p>
+    <div style="display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap">
+      <label style="display:flex;gap:8px;align-items:center;cursor:pointer;margin:0;min-height:44px">
+        <input type="checkbox" id="morningEmailOn" style="width:auto" ${s.on ? 'checked' : ''} ${held}>
+        <span>${esc(tr('morningEmailSwitch'))}</span></label>
+      <label style="display:flex;gap:8px;align-items:center;margin:0">
+        <span>${esc(tr('morningEmailHour'))}</span>
+        <select id="morningEmailHour" style="width:auto;min-height:44px" ${held}>${[4, 5, 6, 7, 8, 9, 10, 11].map(h =>
+          `<option value="${h}" ${h === Number(s.hour) ? 'selected' : ''}>${esc(hourName(h))}</option>`).join('')}</select></label>
+    </div>
+    <p role="status" style="font-size:12px;margin:6px 0 0;color:${morningEmail.failed ? 'var(--bad)' : 'var(--muted)'}">${esc(morningEmail.note ? tr(morningEmail.note) : '')}</p>`;
+  $('morningEmailOn').addEventListener('change', e => saveMorningEmail(e.target.checked, Number($('morningEmailHour').value)));
+  // An hour picked while it is off is only the hour it would start with.
+  $('morningEmailHour').addEventListener('change', e => {
+    const hour = Number(e.target.value);
+    if (morningEmail.state.on) saveMorningEmail(true, hour); else morningEmail.state.hour = hour;
+  });
+}
+
+async function saveMorningEmail(on, hour){
+  if (morningEmail.busy) return;
+  const who = morningEmail.who;
+  Object.assign(morningEmail, { busy: true, note: '', failed: false });
+  renderMorningEmail();
+  let res;
+  try {
+    res = await db.rpc('set_my_morning_email', { p_on: on, p_hour: hour,
+      p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, p_lang: LANG });
+  } catch (e) { res = { error: e }; }
+  if (morningEmail.who !== who) return;
+  morningEmail.busy = false;
+  if (res.error || !res.data) {
+    console.warn('the morning email switch was not saved:', res.error);
+    Object.assign(morningEmail, { note: 'alertPrefSaveFailed', failed: true });
+  } else {
+    morningEmail.state = res.data.on ? res.data : { ...res.data, hour };
+    morningEmail.note = res.data.on ? 'morningEmailIsOn' : 'morningEmailIsOff';
+  }
+  // Drawn from what the database holds, so a switch that was not saved goes back.
+  renderMorningEmail();
 }
 async function setBriefPref(key, on){
   const pref = briefPrefList().find(p => p.key === key);
@@ -21857,6 +21969,9 @@ async function renderReports(){
   // This report was drawn from part of the rows; another screen may read the
   // rest later and take the warning down, but these figures stay short.
   window._repExport.short = got.includes(false);
+  // The dates it was drawn for: the payroll file asks which per-foot pay is in them.
+  window._repExport.from = repFrom.getTime();
+  window._repExport.to = repTo.getTime();
 
   // Async (it may wait on business_report()); nothing below depends on it.
   renderBizReport();
@@ -22130,6 +22245,74 @@ async function bizProfitData(from, to){
   return bizProfitCache;
 }
 
+/* RUNNING COSTS (r144). Rent, insurance, trucks and office pay, as one number
+   a month. `state` is what the database last said: undefined before it was
+   asked, null when it is not for them (no SEE_MONEY, or a database without
+   r144) and nothing is drawn. */
+const runningCosts = { who: null, state: undefined, asking: null, html: '' };
+
+/** Asked once per person; a second report drawn meanwhile waits for the same
+    answer. Never throws, and a read that failed is asked again next time. */
+function loadRunningCosts(){
+  const who = profile?.id ?? null;
+  if (runningCosts.who === who) return runningCosts.asking;
+  Object.assign(runningCosts, { who, state: undefined, asking: null });
+  if (!who) return null;
+  return runningCosts.asking = (async () => {
+    let res;
+    try { res = await db.rpc('my_running_costs'); }
+    catch (e) { res = { error: e }; }
+    if (runningCosts.who !== who) return; // somebody else signed in meanwhile
+    if (!res.error) { runningCosts.state = res.data || null; return; }
+    if (res.error.code === 'PGRST202') { runningCosts.state = null; return; }
+    runningCosts.who = null;
+    console.warn('the running costs could not be read:', res.error);
+  })();
+}
+
+/** The box to type the number in, for who may. Left alone when nothing about
+    it changed, so a report drawn again does not wipe a half-typed number. */
+function drawRunningCosts(){
+  const el = $('bizRunningCosts');
+  if (!el) return;
+  const s = runningCosts.who === profile?.id ? runningCosts.state : null;
+  const html = !s?.may_edit ? '' : `<div class="biz-actions" style="align-items:flex-end;margin:0 0 6px">
+      <div style="flex:0 1 240px"><label for="bizRunMonthly">${esc(tr('bizRunLabel'))}</label>
+        <input type="number" id="bizRunMonthly" min="0" step="0.01" inputmode="decimal" style="min-height:44px"
+          value="${Number(s.monthly) > 0 ? Number(s.monthly) : ''}"></div>
+      <button class="btn btn-sm" id="bizRunSave" style="min-height:44px">${esc(tr('bizRunSaveBtn'))}</button>
+      <p class="sub" style="flex:1 1 100%;margin:0">${esc(tr('bizRunBody'))}</p>
+      <div class="msg" id="bizRunMsg" role="status" style="flex:1 1 100%"></div>
+    </div>`;
+  if (html === runningCosts.html && el.innerHTML) return;
+  runningCosts.html = html;
+  el.innerHTML = html;
+  if (html) $('bizRunSave').addEventListener('click', saveRunningCosts);
+}
+
+async function saveRunningCosts(){
+  if ($('bizRunSave').disabled) return;
+  // "6,400 a month" reads as empty, and empty takes the number away.
+  if (notANumber(['bizRunMonthly'], 'bizRunMsg')) return;
+  const monthly = num($('bizRunMonthly').value), who = runningCosts.who;
+  if (monthly < 0 || monthly > 10000000) { msg('bizRunMsg', tr('bizRunBad'), 'err'); return; }
+  $('bizRunSave').disabled = true;
+  let res;
+  try { res = await db.rpc('set_my_running_costs', { p_monthly: monthly }); }
+  catch (e) { res = { error: e }; }
+  if (runningCosts.who !== who) return;
+  if ($('bizRunSave')) $('bizRunSave').disabled = false;
+  if (res.error || !res.data) {
+    console.warn('the running costs were not saved:', res.error);
+    msg('bizRunMsg', tr('bizRunSaveFailed'), 'err');
+    return;
+  }
+  runningCosts.state = res.data;
+  await renderBizReport();
+  msg('bizRunMsg', tr(monthly > 0 ? 'bizRunSaved' : 'bizRunRemoved'), 'ok');
+}
+/* END RUNNING COSTS */
+
 function repBizFilterOptions(){
   const empSel = $('repBizEmployee'), typeSel = $('repBizFenceType'), statusSel = $('repBizStatus'),
         srcSel = $('repBizSource');
@@ -22260,7 +22443,7 @@ async function bizRender(seq){
   // ---- Pro: the server's per-job profit, test data already excluded ------
   let prof = null;
   if (pro) {
-    prof = await bizProfitData(from, to);
+    [prof] = await Promise.all([bizProfitData(from, to), loadRunningCosts()]);
     if (seq !== bizRenderSeq) return;
   }
   const rpcJobs = prof && prof.data ? onlyVisibleRows(prof.data.jobs || [], jobs) : null;
@@ -22685,6 +22868,7 @@ async function bizRender(seq){
 
   // ---- H. job profitability (Pro, from business_report()) ----------------
   $('bizProfitPanel').style.display = pro ? '' : 'none';
+  drawRunningCosts();
   if (!pro) {
     $('bizProfitStats').innerHTML = ''; $('bizProfitTable').innerHTML = ''; $('bizProfitNote').textContent = '';
   } else if (!rpcJobs) {
@@ -22763,8 +22947,19 @@ async function bizRender(seq){
         sub: [['current', 'repArBucketCurrent'], ['30', 'repArBucketMid'], ['60', 'repArBucketLate'], ['90', 'repArBucketWorst']]
           .filter(([k]) => ag(k) > 0.005).map(([k, l]) => tr(l) + ' ' + bizMoneyShort(ag(k))).join(' · ') || null, how: tr('bizAgingHow') }
     ];
+    /* What is left after rent and the rest (r144). Not for a narrowed report:
+       one crew's jobs do not pay the whole company's rent. The first job is
+       the earliest entered or signed off: an import carries older sign-offs. */
+    const monthly = Number(runningCosts.state?.monthly || 0);
+    const left = (empId || typeId || statusId || srcId) ? null : leftAfterRunningCosts({ rows: prow, installed: H.installed, monthly, from, to, now,
+          first: jobs.reduce((m, j) => Math.min(m, bizMs(j.created_at) ?? m, bizMs(j.final_sign_off_at) ?? m), now) });
+    if (left) pt.splice(1, 0, { label: tr('bizRunLeft'), value: money(left.left),
+      sub: tr('bizRunLeftSub', money(left.made), money(left.cost)), how: tr('bizRunHow'),
+      math: [{ label: tr('bizRunMade', left.jobs), value: money(left.made) },
+             { op: '−', label: tr('bizRunCost', money(monthly), left.days), value: money(left.cost), neg: true },
+             { op: '=', label: tr('bizRunLeft'), value: money(left.left), total: true }] });
     bizTiles('bizProfitStats', pt.map(t => ({ label: t.label, value: t.value, sub: t.sub,
-      xp: () => ({ title: t.label, value: t.value, how: t.how }) })));
+      xp: () => ({ title: t.label, value: t.value, how: t.how, math: t.math }) })));
     pt.forEach(t => bizSummaryLines.push({ section: tr('bizProfitHead'), label: t.label, value: t.value, how: t.how }));
     const unrated = sum('unrated_hours'), perFootH = sum('per_foot_hours');
     $('bizProfitNote').textContent = tr('bizProfitColsNote')
@@ -22772,6 +22967,7 @@ async function bizRender(seq){
       + (unrated > 0.05 ? ' ' + tr('bizUnratedNote', unrated.toFixed(1)) : '')
       + (perFootH > 0.05 ? ' ' + tr('bizPerFootNote', fmtHrs(perFootH)) : '')
       + ' ' + tr('bizLabourBreakNote')
+      + (monthly > 0 && (empId || typeId || statusId || srcId) ?' ' + tr('bizRunFiltered') : '')
       + (prof.data.include_test ? ' ' + tr('bizIncludesTest') : '');
   }
 
@@ -23628,6 +23824,7 @@ async function saveTplDialog(){
   // "6ft" reads as empty: a build saved with a 0 height, width or spacing. a782.
   if (typeof notANumber === 'function' && notANumber(['tpl_panel_h', 'tpl_panel_w', 'tpl_spacing', 'tpl_bags',
     'tpl_gate_w'], 'tplDialogMsg')) return;
+  if (typeof buildBoxesRefused === 'function' && buildBoxesRefused('tpl', 'tplDialogMsg')) return;
   tplSyncSpecFromDom();
   const name = $('tpl_name').value.trim();
   if(!name){ msg('tplDialogMsg', tr('tplNameRequiredMsg'), 'err'); return; }
@@ -25305,6 +25502,23 @@ function takeoffWords(before, after) {
 // memory that belongs to the open job, so nothing is repainted.
 let reapprovalRowsFor = null;
 
+/** The price agreed before each withdrawal, by row id. Asked for on its own and
+    only for somebody who may see money: r142 takes the column away from
+    everybody else, crew included, and answers it here instead. Until r142 is
+    run the function is not there and the column is read as it always was.
+    Never throws: without it a row only lacks its old price. */
+async function reapprovalPriorTotals(jobId){
+  if (!canSeeMoney()) return new Map();
+  let res;
+  try {
+    res = await db.rpc('reapproval_prior_totals', { p_job_id: jobId });
+    if (res.error?.code === 'PGRST202')
+      res = await db.from('quote_reapprovals').select('id,prior_contract_total').eq('job_id', jobId);
+  } catch (e) { res = { error: e }; }
+  if (res.error) console.warn('the earlier agreed prices could not be read:', res.error);
+  return new Map((res.error ? [] : res.data || []).map(r => [r.id, r.prior_contract_total]));
+}
+
 // Withdrawn-approval history. Fetched on demand per job (like loadJobPhotos)
 // rather than loaded in bulk with everything else in loadAll() -- most jobs
 // never have a row here, so paying for a company-wide fetch of a table that is
@@ -25335,7 +25549,7 @@ async function loadReapprovalHistory(job){
   }
   const { data, error } = await db.from('quote_reapprovals')
     .select('id,at,run_label,run_sync_id,takeoff_before,takeoff_after,reason,'
-      + 'prior_approved_at,prior_approved_name,prior_contract_total,'
+      + 'prior_approved_at,prior_approved_name,'
       + 'run_snapshot_before,resolved_at,resolved_name,'
       // r81. Null told_at IS "nobody has told her": the three columns the
       // office may write, and the only way this panel can tell "not told"
@@ -25344,6 +25558,10 @@ async function loadReapprovalHistory(job){
       // panel, not just drop a field.
       + 'told_at,told_to,told_message_id')
     .eq('job_id', job.id).order('at', { ascending: false });
+  if (data?.length && typeof reapprovalPriorTotals === 'function') {
+    const totals = await reapprovalPriorTotals(job.id);
+    for (const r of data) r.prior_contract_total = totals.get(r.id) ?? null;
+  }
   // A LATE ANSWER. If another job was opened while this read was out, this
   // answer belongs to a sheet nobody is looking at: painting it would put this
   // job's withdrawals (and restore buttons) under the other job's name. The
@@ -26507,6 +26725,8 @@ function satWire(){
   $('satOut').addEventListener('click', () => { if(SAT.z > 16){ SAT.z--; satDraw(); } });
   $('satGateMode').addEventListener('click', () => satSetMode(SAT.mode==='gate' ? 'draw' : 'gate'));
   $('satGateAdd').addEventListener('click', () => {
+    if(notANumber(['satGateWidth'], 'satMsg')) return;
+    if(num($('satGateWidth').value) < 0) return msg('satMsg', tr('reGateWidthBad'), 'err');
     const widthFt = num($('satGateWidth').value) || 4;
     const mounting = $('satGateMounting').value;
     const swing = $('satGateSwing').value;
@@ -26588,6 +26808,8 @@ async function saveSatelliteRun(){
   if(SAT.pts.length < 2) return;
   if(SAT.fromWizard) return wizUseSatelliteTrace();
   if(!canEdit()) return;
+  // "4ft" in Height reads as empty and was saved as 6.
+  if (typeof notANumber === 'function' && notANumber(['satHeight', 'satSpacing'], 'satMsg')) return;
   const j = SAT.job;
   $('satSave').disabled = true;
   msg('satMsg', tr('satSaving'), 'working');
@@ -30624,6 +30846,7 @@ function wizWireBuild(){
   document.querySelectorAll('[data-tpl]').forEach(b=>
     b.addEventListener('click', ()=>wizPickTemplate(b.dataset.tpl)));
   $('wz_fence_type').addEventListener('change', ()=>{
+    if(buildTypeRefused('wz', wiz.spec, 'wizMsg')) return;
     wizSyncSpecFromDom();
     wizRenderStep(); // the type-specific block and the spacing lock both depend on this
   });
@@ -30656,6 +30879,7 @@ function wizWireColour(){
 }
 
 async function wizSaveBuild(){
+  if (typeof buildBoxesRefused === 'function' && buildBoxesRefused('wz', 'wizMsg')) return false;
   wizSyncSpecFromDom();
   // The list can be empty because it failed to load. "Pick one above" over an
   // empty list was a dead end, so ask for it again before deciding.
@@ -30729,7 +30953,7 @@ function wizGateRowsHtml(){
   return gates.map((g,i)=>`
     ${g.placed ? `<p class="sub" style="margin:0 0 2px;font-size:11px">${esc(tr('wizGatePlacedNote'))}</p>` : ''}
     <div class="wiz-row3" style="align-items:end;margin-bottom:6px">
-      <div><label>${esc(tr('wizGateWidthLbl'))}</label><input type="number" step="0.5" class="wz-gate-w" data-i="${i}" value="${g.widthFt}"></div>
+      <div><label>${esc(tr('wizGateWidthLbl'))}</label><input type="number" step="0.5" class="wz-gate-w" id="wz_run_gate_w_${i}" data-i="${i}" value="${g.widthFt}"></div>
       <div><label>${esc(tr('wizGateMountLbl'))}</label><select class="wz-gate-m" data-i="${i}">
         <option value="LINE" ${g.mounting==='LINE'?'selected':''}>${esc(tr('gateMountLine'))}</option>
         <option value="WALL" ${g.mounting==='WALL'?'selected':''}>${esc(tr('gateMountWall'))}</option>
@@ -30822,6 +31046,7 @@ function wizSyncRunFieldsFromDom(){
 
 function wizWireGateRows(){
   document.querySelectorAll('.wz-gate-w').forEach(el=>el.addEventListener('input',()=>{
+    if(el.validity?.badInput) return; // "4ft" reads as empty: the last width stays, and Add asks
     wiz.currentRun.gates[+el.dataset.i].widthFt = num(el.value);
   }));
   document.querySelectorAll('.wz-gate-m').forEach(el=>el.addEventListener('change',()=>{
@@ -30938,12 +31163,22 @@ function wizRunPending(cr){
   return !!cr && (!!cr.points || num(cr.manual_linear_feet) > 0 || (cr.gates || []).length > 0);
 }
 
+/** The number boxes of the run being typed, one per gate among them. */
+const wizRunBoxIds = () => ['wz_run_feet', 'wz_run_corners']
+  .concat((wiz.currentRun.gates || []).map((g, i) => 'wz_run_gate_w_' + i));
+
 async function wizAddRun(){
+  if (typeof wizRunBoxIds === 'function' && notANumber(wizRunBoxIds(), 'wizRunMsg')) return;
   wizSyncRunFieldsFromDom();
   const cr = wiz.currentRun;
   const typedFeet = num(cr.manual_linear_feet);
   if(!cr.points && typedFeet<=0){
     msg('wizRunMsg', tr('wizRunNeedsFeet'), 'err');
+    return;
+  }
+  // A gate 0 ft wide was saved and priced as no gate at all.
+  if((cr.gates || []).some(g => !(num(g.widthFt) > 0))){
+    msg('wizRunMsg', tr('reGateWidthBad'), 'err');
     return;
   }
   $('wz_add_run').disabled = true;
@@ -31046,7 +31281,8 @@ async function wizSaveRunsStep(){
   // has nothing for step 4 (pricing) to price, so refuse to move past it.
   const jr = wiz.job ? runs.filter(r=>r.job_sync_id===wiz.job.sync_id) : [];
   // Typed but never added: Next used to drop it without a word, so the job was
-  // priced short by that whole run.
+  // priced short by that whole run. "120 ft" reads as empty, so it is asked first.
+  if (typeof wizRunBoxIds === 'function' && notANumber(wizRunBoxIds(), 'wizMsg')) return false;
   wizSyncRunFieldsFromDom();
   if(wizRunPending(wiz.currentRun)){ msg('wizMsg', tr('wizMsgRunNotAdded'), 'err'); return false; }
   if(!jr.length){ msg('wizMsg', tr('wizMsgNeedRun'), 'err'); return false; }
@@ -32055,7 +32291,10 @@ function swSyncSpecFromDom(){
 function swWireBuild(){
   document.querySelectorAll('[data-sw-tpl]').forEach(b =>
     b.addEventListener('click', () => swPickTemplate(b.dataset.swTpl)));
-  $('sw_fence_type').addEventListener('change', () => { swSyncSpecFromDom(); swRenderStep(); });
+  $('sw_fence_type').addEventListener('change', () => {
+    if(buildTypeRefused('sw', sw.spec, 'swMsg')) return;
+    swSyncSpecFromDom(); swRenderStep();
+  });
   $('sw_panel_w').addEventListener('input', () => {
     if(wizLockedSpacing($('sw_fence_type').value)) $('sw_spacing').value = $('sw_panel_w').value;
   });
@@ -32074,6 +32313,7 @@ function swWireBuild(){
     step and the explicit "Save as my standard build" button -- both must
     leave the same row behind, so there is only one function that writes it. */
 async function swSaveBuild(){
+  if (typeof buildBoxesRefused === 'function' && buildBoxesRefused('sw', 'swMsg')) return false;
   swSyncSpecFromDom();
   const t = buildTemplates.find(x=>x.sync_id===sw.templateSyncId);
   const mine = t && !t.is_shipped;
@@ -32281,7 +32521,10 @@ $('tierDialogRetire').addEventListener('click', () => { if(openTier) retireTierR
 $('tplNew').addEventListener('click', () => openTplDialog(null));
 $('tplDialogClose').addEventListener('click', () => $('tplOverlay').classList.remove('on'));
 $('tplOverlay').addEventListener('click', e => { if(e.target.id==='tplOverlay' && !$('tplDialogClose').disabled) $('tplOverlay').classList.remove('on'); });
-$('tpl_fence_type').addEventListener('change', () => { tplSyncSpecFromDom(); tplRefreshTypeBlock(); });
+$('tpl_fence_type').addEventListener('change', () => {
+  if(buildTypeRefused('tpl', tplDraftSpec, 'tplDialogMsg')) return;
+  tplSyncSpecFromDom(); tplRefreshTypeBlock();
+});
 // The spacing field is disabled (not editable) on a locked fence type, but
 // still shows a live number rather than whatever it happened to say when the
 // dialog opened -- the same mirroring wz_panel_w already does in the New
@@ -41071,9 +41314,17 @@ $('exportPayroll').addEventListener('click',async ()=>{
     return;
   }
   const inWindow=(window._repExport?.times||[]).filter(t=>isPayableShift(t));
+  // Per-foot pay opens its own week. Taken from the shifts alone, a job finished
+  // in a week nobody clocked in was in no file, and a crew that never clocks in
+  // had nothing to pay; the phone's file has both. a803.
+  const footPay = perFootCredits(jobs, times, employees, runs).filter(c => c.finishedAt);
+  const footInWindow = footPay.filter(c => {
+    const at = new Date(c.finishedAt).getTime();
+    return at >= window._repExport?.from && at <= window._repExport?.to;
+  });
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
-  if (!inWindow.length) {
+  if (!inWindow.length && !footInWindow.length) {
     $('payrollNote').textContent = tr('payrollNothing');
     return;
   }
@@ -41095,13 +41346,17 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // screen. The note below says which Sunday the file starts from, so a
   // figure that covers more than the dates on the picker is never a surprise.
   const wk = t => weekStart(t).toISOString().slice(0,10);
-  const weeks = new Set(inWindow.map(t => wk(t.started_at)));
+  const weeks = new Set([...inWindow.map(t => wk(t.started_at)), ...footInWindow.map(c => wk(c.finishedAt))]);
   const approved = (times||[]).filter(t => isPayableShift(t) && weeks.has(wk(t.started_at)));
   // Per-foot pay for the jobs finished in those same weeks. Without this a
   // PER_FOOT crew member exports as nothing: their hourly_rate really is 0,
   // and multiplying hours by it is how this file used to pay them $0.00.
-  const credits = perFootCredits(jobs, times, employees, runs)
-    .filter(c => c.finishedAt && weeks.has(wk(c.finishedAt)));
+  const credits = footPay.filter(c => weeks.has(wk(c.finishedAt)));
+  // Dated by the job's FIRST completion, so work after a job was reopened, or a
+  // call-back by somebody new, counts in a week whose file may be long gone.
+  // Nothing records which files were paid, so the person is told to look.
+  const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
+    && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd));
   // Overtime comes from company_settings, so this handler has to wait for it.
   // ot.ok === false means the read FAILED, which is not the same fact as "the
   // company has set nothing" -- the note says so rather than quietly
@@ -41116,6 +41371,9 @@ $('exportPayroll').addEventListener('click',async ()=>{
   if (rows.length) notes.push(tr('payrollWholeWeeks',
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
   if (rows.some(r => !r.rate)) notes.push(tr('payrollBlankRate'));
+  if (datedEarlier.length) notes.push(tr('payrollDatedEarlier', datedEarlier.map(c =>
+    [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
+      + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
   // The disclaimer the Pay tab carries (payBody) travels with the file by
   // sitting beside the button that makes it, because it cannot travel INSIDE
   // the file: see below.
