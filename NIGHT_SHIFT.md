@@ -1,5 +1,12 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
+## START HERE, 30 Dec (written 29 Dec 23:50 by the owner's main session)
+
+- **One folder again.** The office worker's branch is joined into this one (merge f64896bb), so this shift does the phone AND the office. Its open list is `NIGHT_SHIFT_OFFICE.md`. Next free: test a807 (office), a850 (phone), SQL r145, phone database 65.
+- **First job: finish the satellite map with no signal** (idea of 29 Dec, "NEXT ITEM" below; it IS written now). It was cut off at 23:27 and lies in the runner's checkpoint: `cloud/TileStore.kt`, `Satellite.kt`, `SurveyDrawScreen.kt`, `DataOwnership.kt`, three string files, `TileStoreTest`. It compiles, and TileStoreTest, *Satellite* and DrawingSpeaksTheLanguageTest pass (23:3x). Still to do: the whole Android suite, the website tests that read these files, a review, the notes, its own commit.
+- **a756 and other date tests:** a test that counts days back from "now" can go red between 19:00 and midnight New York, when the UTC day has turned. Check the hour before blaming the code.
+- r139 to r144 are NOT APPLIED and wait for the owner, as r125 to r138 do.
+
 ## Inventory 2026-12-29 (read this first; the 28 Dec section below still holds where this one says nothing)
 
 **Phone worker, 29 Dec day shift** (this folder: app/ only; Node tests a850+). Done: the sign-up card (40b82da4); raw server errors off every screen (RawErrorsStayOffTheScreenTest scans ui/); the 28 Dec small phone list and the phone-report items (SmallFieldFaultsTest, ReportFrontTest). All need an app build, none seen on a phone. Next: see "Ideas 2026-12-29" and the open boxes below. (Stale boxes further down: finished photos by email from the phone, "Emails left today" on the phone and the English-only words outside AdminScreen are all built.)
