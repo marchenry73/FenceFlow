@@ -6397,6 +6397,7 @@ import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } f
 import { readOptionGroups, optionMarks, optionMarkWords } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
+import { postLayout } from './js/lib/post-layout.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
@@ -14895,6 +14896,18 @@ function paperSides(j){
     });
 }
 
+/** The tape marks for the crew's sheet, measured at the scale the job is priced at. */
+function paperPosts(j){
+  const mine = runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at)
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  return {
+    layout: postLayout(mine.map(r => ({ id: r.sync_id, points: decodeRunPoints(r.points_encoded), closed: r.closed_loop,
+      gates: decodeRunGates(r.gates_encoded), spacing: r.post_spacing_ft, type: r.fence_type,
+      teardown: !!r.is_teardown, typedFeet: r.manual_linear_feet })), jobDrawingScale(j)),
+    names: Object.fromEntries(mine.map(r => [r.sync_id, String(r.label || '').trim() || tr('opUntitledRun')])),
+  };
+}
+
 /** The invoice's figures, by the page's own money rules. The signed orders on
     top of the accepted price are the ones the billing rule adds (coIsBilled),
     so the lines add up to the total the job sheet and the pay link use. */
@@ -14951,6 +14964,7 @@ async function printJobPaper(kind){
       permit: j.permit_number,
       materials: jobLedgerMissed.items ? [] : orderLines([j], items, runs, []),
       materialsUnread: !!jobLedgerMissed.items,
+      posts: paperPosts(j),
       punch: (jobExtras.sid === j.sync_id ? jobExtras.punch : []).filter(p => !p.resolved)
         .map(p => String(p.description || '').trim()).filter(Boolean),
     }, fx);

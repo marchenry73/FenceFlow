@@ -17,6 +17,8 @@
    Pure: the page reads the rows and works out the money with its own rules
    (contractTotalOf, anchoredTotalOf, netPaid), then hands the figures here. */
 
+import { layoutSvg, tapeWords } from './post-layout.mjs';
+
 /** The invoice number, the same one the QuickBooks export writes. */
 export const invoiceNo = (id) => 'FF-' + String(id ?? '').padStart(4, '0');
 
@@ -97,6 +99,9 @@ const STYLE = `
   .sign div{border-top:1px solid #111;padding-top:4px;color:#555;font-size:11px}
   footer{margin-top:28px;color:#666;font-size:11px;text-align:center}
   li{margin:2px 0}
+  svg{display:block;margin:6px 0;break-inside:avoid}
+  .posts{margin:10px 0}
+  .posts p{margin:4px 0;break-inside:avoid;overflow-wrap:anywhere}
   @media print{body{padding:0}}
 `;
 
@@ -121,6 +126,21 @@ function sidesTable(sides, fx) {
   return `<table><thead><tr><th>${esc(t('paperColSide'))}</th><th>${esc(t('paperColWhat'))}</th><th class="num">${esc(t('paperColLength'))}</th></tr></thead><tbody>${
     sides.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.what)}${s.gates ? ` · ${esc(s.gates)}` : ''}</td><td class="num">${esc(s.feet)}</td></tr>`).join('')
   }</tbody></table>`;
+}
+
+/** Where the posts go: the plan with its letters, then each side's marks. '' when nothing was measured. */
+function postsBlock(posts, fx) {
+  const { esc, t } = fx;
+  if (!posts || !posts.layout.runs.length) return '';
+  const { layout, names } = posts, tape = tapeWords;
+  return `<h2>${esc(t('paperPosts'))}</h2>
+<p class="muted">${esc(t('paperPostsHow'))}</p>
+${layoutSvg(layout)}
+${layout.runs.map(r => `<div class="posts"><b>${esc(names[r.id] || '')}</b> <span class="muted">${esc(t('paperPostsCount', r.posts))}</span>${
+    r.sides.map(s => `<p>${esc(t('paperPostsSide', s.from, s.to, tape(s.feet)))}<br><b>${
+      s.marks.map(m => esc(m.atGate ? t('paperPostsGate', tape(m.feet)) : tape(m.feet))).join(' · ')}</b>${
+      s.shorts.length ? `<br>${esc(t('paperPostsShort', s.shorts.map(tape).join(', ')))}` : ''}</p>`).join('')}${
+    r.gateOnWall ? `<p class="muted">${esc(t('paperPostsWall'))}</p>` : ''}</div>`).join('')}`;
 }
 
 function page(lang, title, body) {
@@ -163,7 +183,7 @@ ${f.balance > 0.005 ? `<p class="note">${esc(t('paperPayNote', m.company && m.co
  * The crew's sheet. m: {lang, company, ref, printedOn, customer:{name, address,
  * phone, second}, access, when, lead, locate:{ticket, digAfter, expires,
  * notRequired}, permit, sides, materials:[{name, qty, unit}], materialsUnread,
- * punch:[text]}
+ * posts:{layout: postLayout(...), names:{run id: its name}}, punch:[text]}
  * fx: {t, esc, qty}
  */
 export function workOrderHtml(m, fx) {
@@ -189,6 +209,7 @@ ${m.access ? `<h2>${esc(t('jobLabelSiteAccess'))}</h2><p class="note">${esc(m.ac
 ${sidesTable(m.sides, fx)}
 <h2>${esc(t('paperBring'))}</h2>
 ${mats}
+${postsBlock(m.posts, fx)}
 ${m.punch && m.punch.length ? `<h2>${esc(t('paperPunch'))}</h2><ul>${m.punch.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
 <div class="sign"><div>${esc(t('paperSignDone'))}</div><div>${esc(t('paperSignDate'))}</div></div>`;
   return page(m.lang, esc(`${t('paperWorkOrder')} ${m.ref}${cu.address ? ' - ' + cu.address : ''}`), body);
