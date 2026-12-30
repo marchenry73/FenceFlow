@@ -486,10 +486,11 @@ async function status(caller: MailCaller): Promise<Response> {
   const accounts = (rows as Row[]).filter((r) => r.kind === "imap");
   let fenceflowId = (rows as Row[]).find((r) => r.kind === "fenceflow")?.id ?? null;
 
-  // FenceFlowApp mail can send only with a Resend key and a MAIL_FROM that
+  // FenceFlowApp mail can send only with a key for one of its two services
+  // (mail-send's usableSenders takes whichever has one) and a MAIL_FROM that
   // holds a real address; mail-send refuses on exactly the same test.
   let from: { name: string; address: string } | null = null;
-  if (env("MAIL_API_KEY")) {
+  if (env("MAIL_API_KEY") || env("BREVO_API_KEY")) {
     try {
       from = fenceflowFrom(caller.companyName, env("MAIL_FROM"), env("MAIL_FROM_NAME") || "FenceFlowApp");
     } catch {

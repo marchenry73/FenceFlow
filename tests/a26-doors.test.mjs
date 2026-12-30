@@ -468,6 +468,10 @@ test("PREMISE: company_allowed is asked by the caller's JWT for their own busine
     // triggerCaller door mail-sync uses (pinned below).
     "supabase/functions/mail-send/index.ts",
     "supabase/functions/mail-sync/index.ts",
+    // Added for the morning email (r143): asked as the SERVER, behind its own
+    // door (morning_email_door_ok), before anything of the company is read
+    // (pinned below).
+    "supabase/functions/morning-email/index.ts",
     "supabase/functions/price-job/index.ts",
     "supabase/functions/quote-view/index.ts",
     "supabase/functions/send-follow-ups/index.ts",
@@ -490,6 +494,11 @@ test("PREMISE: company_allowed is asked by the caller's JWT for their own busine
     /triggerCaller\(req, SCHEDULED_SECRET\)/, "mail-send's sweep asks as the server behind a trigger secret");
   assert.match(read(join(rootPath, "supabase/functions/mail-send/index.ts")),
     /const SCHEDULED_SECRET = "MAIL_SCHEDULED_TRIGGER_SECRET"/, "and the secret is its own, not shared with another job");
+  const morning = read(join(rootPath, "supabase/functions/morning-email/index.ts"));
+  assert.match(morning, /SUPABASE_SERVICE_ROLE_KEY/, "morning-email asks as the server");
+  assert.ok(morning.indexOf('rpc("morning_email_door_ok"') > 0 && morning.indexOf('rpc("morning_email_door_ok"') < morning.indexOf('rpc("company_allowed"'),
+    "and only behind its own door");
+  assert.match(morning, /if \(allowed !== true\) return "skipped"/, "morning-email needs a real true");
   // The callers that treat only an explicit false as "shut" (and mail-sync, which needs an explicit true) get real answers.
   assert.match(read(join(rootPath, "supabase/functions/mail-sync/index.ts")), /data === true/, "mail-sync needs a real true, which the server path still returns");
 });

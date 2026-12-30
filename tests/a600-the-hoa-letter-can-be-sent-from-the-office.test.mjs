@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bareAddressOf } from '../supabase/functions/_shared/mail/mime-build.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
@@ -62,7 +63,7 @@ function handlerFor(source, { signedIn = true } = {}) {
     describeJob: () => ({ address: '1 Test St', totalFeet: 10, sides: [1], gates: { count: 0 } }),
     hoaLetter: () => ({ subject: 's', text: 't', html: 'h' }),
     scopeOfWorkLines: () => [], pdfFromText: () => new Uint8Array(1), toBase64: () => 'AA==',
-    isSandbox: () => false, sandboxMessage: () => '',
+    isSandbox: () => false, sandboxMessage: () => '', bareAddressOf,
     RESEND_SENDS_PER_HOUR: 60, RESEND_SENDS_PER_DAY: 300,
     Deno: {
       serve: (fn) => { handler = fn; },

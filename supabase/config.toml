@@ -151,6 +151,12 @@ verify_jwt = false
 [functions.payment-receipt]
 verify_jwt = false
 
+# Called by the database's clock through pg_net (supabase_r143), no user session.
+# Its door is morning_email_door_ok(), asked before anything is read; who gets an
+# email comes from claim_morning_emails(), never from the request.
+[functions.morning-email]
+verify_jwt = false
+
 # Public imagery and geocoding proxy for the 3D quote page; nothing behind
 # it is sensitive and its callers hold no JWT.
 [functions.quote-map]

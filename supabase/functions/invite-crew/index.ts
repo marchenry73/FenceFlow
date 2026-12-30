@@ -237,7 +237,10 @@ Deno.serve(async (req) => {
       appVersion: release?.version_name ?? "",
     });
 
-    const replyTo = (company?.email ?? "").trim();
+    // Only an address. The column is typed by hand, and the provider refuses
+    // the whole letter over a Reply-To that is not one, so "call the office" in
+    // it failed every invitation.
+    const replyTo = bareAddressOf(company?.email);
 
     // Nothing is written from employeeSyncId -- employees has no invited_at
     // column to write it to -- but it is worth one line in the function log for

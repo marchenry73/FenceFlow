@@ -47,6 +47,19 @@ Deno.serve(async (req) => {
     }, 501);
   }
 
+  // NOT UNTIL A PAYMENT ON THEIR ACCOUNT CAN BE RECORDED. create-payment-link
+  // refuses every card for a company with an account of its own, because Stripe
+  // tells that account, not stripe-webhook, when it is paid. So finishing this
+  // switched a company's working card button off. Set this secret only together
+  // with the webhook for connected accounts and that branch.
+  if (!Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET")) {
+    if (action === "callback") return Response.redirect(`${site}/dashboard.html?stripe=failed`, 302);
+    return json({
+      error: "Connecting your own Stripe account is not ready yet. " +
+             "Nothing was changed, and card payments stay as they are.",
+    }, 501);
+  }
+
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

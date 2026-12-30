@@ -164,9 +164,11 @@ test("the days are the company's calendar days before the last day, and the last
 });
 
 test("a quote sent again has a new last day and may be told again", async () => {
-  const w = await send({ jobs: [job("a")] });
+  // 29 and 28 days, not 28 and 27: in a New York evening the UTC day has
+  // turned, and a quote of 27 days ago has four company days left, not three.
+  const w = await send({ jobs: [job("a", { quote_sent_at: days(29), quote_last_sent_at: days(29) })] });
   assert.equal(w.sent.length, 1);
-  w.t.jobs[0].quote_last_sent_at = days(27);
+  w.t.jobs[0].quote_last_sent_at = days(28);
   await w.run();
   assert.equal(w.sent.length, 2);
   assert.notEqual(w.t.follow_up_log[0].stage_key, w.t.follow_up_log[1].stage_key);

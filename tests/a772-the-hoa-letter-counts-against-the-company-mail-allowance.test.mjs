@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bareAddressOf } from '../supabase/functions/_shared/mail/mime-build.ts';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n/g, '\n');
@@ -52,14 +53,14 @@ function table(data) {
  * `before` = sends this company already made today (all inside the hour unless
  * `hourBefore` says otherwise). `broken` makes one of the two calls fail.
  */
-function handlerFor(source, { before = 0, hourBefore = before, broken = null } = {}) {
+function handlerFor(source, { before = 0, hourBefore = before, broken = null, companyEmail = 'office@example.com' } = {}) {
   const mailed = [];
   const calls = [];
   const ledger = { hour: hourBefore, day: before };
   const tables = {
     jobs: { sync_id: 'j1', email: 'homeowner@example.com', hoa_email: '' },
     fence_runs: [{ sync_id: 'r1' }],
-    companies: { name: 'Test Fence', email: 'office@example.com', is_sandbox: false },
+    companies: { name: 'Test Fence', email: companyEmail, is_sandbox: false },
   };
   const client = {
     from: (t) => table(tables[t]),
@@ -80,7 +81,7 @@ function handlerFor(source, { before = 0, hourBefore = before, broken = null } =
     describeJob: () => ({ address: '1 Test St', totalFeet: 10, sides: [1], gates: { count: 0 } }),
     hoaLetter: () => ({ subject: 's', text: 't', html: 'h' }),
     scopeOfWorkLines: () => [], pdfFromText: () => new Uint8Array(1), toBase64: () => 'AA==',
-    isSandbox: () => false, sandboxMessage: () => '',
+    isSandbox: () => false, sandboxMessage: () => '', bareAddressOf,
     RESEND_SENDS_PER_HOUR: PER_HOUR, RESEND_SENDS_PER_DAY: PER_DAY,
     Deno: {
       serve: (fn) => { handler = fn; },
@@ -156,6 +157,14 @@ test('a letter refused before the provider (no job given) costs nothing', async 
   const { handler, calls } = handlerFor(HOA);
   assert.equal((await handler(post({}))).status, 400);
   assert.equal(calls.length, 0);
+});
+
+test('a company email that is not an address is left off, not handed over for the provider to refuse the letter (29 Dec)', async () => {
+  for (const [companyEmail, expected] of [['office@example.com', 'office@example.com'], ['call the office', undefined], [null, undefined]]) {
+    const { handler, mailed } = handlerFor(HOA, { companyEmail });
+    assert.equal((await handler(post())).status, 200);
+    assert.equal(mailed[0].reply_to, expected);
+  }
 });
 
 test('CANARY: without the allowance the version before the fix sends past the limit', async () => {

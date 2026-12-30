@@ -720,6 +720,12 @@ test("status: FenceFlow mail sends as the company, replies go to the company ema
   Object.assign(ENV, { MAIL_API_KEY: "re_test_key", MAIL_FROM: "FenceFlow" });
   res = await call({ action: "status" });
   assert.equal(res.json.fenceflow.send_available, false);
+
+  // mail-send uses whichever service has a key (usableSenders), so Brevo's alone is enough.
+  resetWorld();
+  Object.assign(ENV, { BREVO_API_KEY: "xkeysib-test", MAIL_FROM: "noreply@send.fenceflowapp.com" });
+  res = await call({ action: "status" });
+  assert.equal(res.json.fenceflow.send_available, true);
 });
 
 test("PLANTED: replies switch to the inbound address only once a signed webhook has proven it -- env alone is not enough", async () => {

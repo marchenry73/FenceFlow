@@ -32,7 +32,7 @@
  * "already_sent" and sends nothing. Claimed BEFORE the provider call, for r31's
  * reason: a customer who did not get a receipt for a payment she knows she made
  * is a phone call, and a customer who got five thinks she was charged five
- * times.
+ * times. Given back only when the provider says outright that it sent nothing.
  *
  * THE WORDS ARE NOT IN THIS FILE. _shared/payment-receipt.ts holds every
  * sentence in three languages, as a pure function of facts, so all of it is
@@ -57,6 +57,8 @@ import { isSandbox } from "../_shared/sandbox.ts";
 
 const FN = "payment-receipt";
 const SEND_TIMEOUT_MS = 20_000;
+/** How long to wait before asking again after a 429, each time. */
+const BUSY_WAITS_MS = [1_500, 4_000];
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -82,6 +84,30 @@ const isUuid = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(
 const pickLang = (v: unknown): Lang =>
   v === "es" || v === "fr" ? v : "en";
 
+/** The language the customer reads: the one she approved in, else the one she
+ *  last read her quote page in (r130), else English. send-follow-ups'
+ *  customerLang asks the same two tables in the same order. Never throws: a
+ *  receipt in English is still the record of her money. */
+// deno-lint-ignore no-explicit-any
+async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<Lang> {
+  const known = (l: unknown) => (l === "en" || l === "es" || l === "fr" ? l : null);
+  try {
+    const approved = await db.from("quote_approval_emails")
+      .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId)
+      .not("lang", "is", null).order("attempted_at", { ascending: false }).limit(1);
+    if (approved.error) console.error(`${FN}: the customer's language`, approved.error.message);
+    const lang = known(approved.data?.[0]?.lang);
+    if (lang) return lang;
+    // Before r130 this table is not there, and the answer is English as before.
+    const seen = await db.from("quote_view_langs")
+      .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId).limit(1);
+    return known(seen.data?.[0]?.lang) ?? "en";
+  } catch (e) {
+    console.error(`${FN}: the customer's language`, String((e as Error)?.message ?? e));
+    return "en";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
@@ -91,12 +117,21 @@ Deno.serve(async (req) => {
     console.error(`${FN}: NOTIFY_TRIGGER_SECRET is not set; refusing to run.`);
     return json({ error: "not configured" }, 503);
   }
-  if (!secretMatches(req.headers.get("x-fenceflow-trigger"), expected)) {
+  // The second door is the database's clock, asking again for a receipt nobody
+  // got (supabase_r140). Its secret lives in Vault and is checked there.
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const clockSecret = req.headers.get("x-fenceflow-receipt-clock");
+  if (clockSecret !== null && url && serviceKey) {
+    const { data: allowed, error: doorError } = await createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    }).rpc("receipt_clock_door_ok", { p_secret: clockSecret.trim() });
+    if (doorError) console.error(`${FN}: the clock's door`, doorError.message);
+    if (doorError || allowed !== true) return json({ error: "unauthorized" }, 401);
+  } else if (!secretMatches(req.headers.get("x-fenceflow-trigger"), expected)) {
     return json({ error: "unauthorized" }, 401);
   }
 
-  const url = Deno.env.get("SUPABASE_URL") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const mailKey = Deno.env.get("MAIL_API_KEY") ?? "";
   const mailFrom = Deno.env.get("MAIL_FROM") ?? "";
   const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
@@ -187,6 +222,11 @@ Deno.serve(async (req) => {
     return json({ state: "refused", reason: refusal, message: REFUSAL_REASON[lang][refusal] }, 409);
   }
 
+  // No webhook says a language, so hers is looked up. A test receipt is his.
+  const letterLang = live && body.lang == null
+    ? await customerLang(db, String(payment.company_id), String(payment.job_sync_id))
+    : lang;
+
   // ----- the claim: exactly one caller gets past here ----------------------
   const { data: won, error: claimErr } = await db.rpc("claim_payment_receipt", {
     p_payment_id: paymentId,
@@ -245,7 +285,7 @@ Deno.serve(async (req) => {
     paidAt: String(payment.paid_at ?? payment.created_at ?? ""),
     stillOwed: null,
     test: !live,
-  }, lang);
+  }, letterLang);
 
   // The letterhead: his logo and his colour, so it looks like his company sent
   // it rather than like software did. mail-send's logoUrlFor carries the full
@@ -298,20 +338,29 @@ Deno.serve(async (req) => {
     ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
   });
 
+  const post = () => fetch(mailUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${mailKey}`,
+      "Content-Type": "application/json",
+      // Same event, same key: the provider de-duplicates even if the claim
+      // above were somehow won twice.
+      "Idempotency-Key": `receipt-${paymentId}`,
+    },
+    body: payload,
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  });
   let res: Response;
   try {
-    res = await fetch(mailUrl, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${mailKey}`,
-        "Content-Type": "application/json",
-        // Same event, same key: the provider de-duplicates even if the claim
-        // above were somehow won twice.
-        "Idempotency-Key": `receipt-${paymentId}`,
-      },
-      body: payload,
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-    });
+    res = await post();
+    // "Too many at once" is a burst, and it took nothing. The webhook asks for
+    // a receipt once, so this is the only place that can ask again.
+    for (const wait of BUSY_WAITS_MS) {
+      if (res.status !== 429) break;
+      await res.body?.cancel().catch(() => {});
+      await new Promise((done) => setTimeout(done, wait));
+      res = await post();
+    }
   } catch (e) {
     // The claim stands. See the header: not retried, logged, and the office can
     // send it by hand from the job's mail panel.
@@ -322,6 +371,15 @@ Deno.serve(async (req) => {
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     console.error(`${FN}: the mail provider refused`, res.status, detail.slice(0, 300));
+    // A 4xx says in words that nothing was sent, so the claim is given back: the
+    // row must not read as receipted, and asking again must be able to send. Any
+    // other answer may have gone out, and that claim stands. 409 is this
+    // idempotency key already in use, which is a send under way.
+    if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 409) {
+      const { error: backErr } = await db.from("job_payments")
+        .update({ receipt_sent_at: null }).eq("id", paymentId);
+      if (backErr) console.error(`${FN}: could not give the claim back`);
+    }
     return json({ state: "failed", status: res.status }, 502);
   }
 

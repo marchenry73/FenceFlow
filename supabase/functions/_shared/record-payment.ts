@@ -181,15 +181,17 @@ export async function readJobForMoney(admin: any, what: string, companyId: strin
  * one that drifted down read "Paid in full" on a deposit and dropped off the
  * unpaid lists.
  *
- * The change orders are read only for a job with an accepted price on record
- * (no other job needs them), and a failed read throws: billing a total that
+ * The change orders are read only for a job whose accepted price stands (no
+ * other job needs them), and a failed read throws: billing a total that
  * silently leaves signed extra work out is a guess, and the processor retries
  * a 500.
  */
 // deno-lint-ignore no-explicit-any
 export async function paidInFullAt(admin: any, companyId: string, jobSyncId: string, job: any): Promise<number> {
   const contractTotal = Number(job?.contract_total || 0);
-  if (job?.accepted_total == null) return contractTotal;
+  // No acceptance standing: billableTotal answers contract_total whatever the
+  // orders say, so a payment is not held up on a read nothing would use.
+  if (job?.accepted_total == null || job.reapproval_required_at || !(job.signed_at || job.quote_approved_at)) return contractTotal;
   const read = (cols: string) => admin.from("change_orders")
     .select(cols)
     .eq("company_id", companyId)
@@ -229,6 +231,33 @@ export interface RecordOutcome {
   paidAfter?: number;
 }
 
+/**
+ * THE DAY MONEY MOVED, AND THE NOTE, ARE WRITTEN ONCE.
+ *
+ * A processor tells us about the same money again -- a retry, Square's
+ * payment.updated whenever anything about a completed payment changes, and
+ * Stripe's refund.updated days after refund.created, when the bank's reference
+ * arrives. The ledger upserts carried `received_at: now` and a fresh note every
+ * time, so a deposit taken in November and refunded in part in December moved
+ * to December in the ledger (one month's income lost it, the next gained it)
+ * and a note the office had written on the row was wiped.
+ *
+ * On a conflict Postgres writes only the columns that are sent, so for a row
+ * that is already there this answers nothing to send: the amount may still be
+ * put right, the day and the note stay. Read or thrown, as everywhere here: a
+ * failed look is not "not there yet".
+ */
+// deno-lint-ignore no-explicit-any
+export async function firstTelling(admin: any, companyId: string, ledgerId: string,
+  note: string): Promise<{ received_at?: string; note?: string }> {
+  const known = await mustRead("look for this money in the ledger", admin.from("payment_records")
+    .select("sync_id")
+    .eq("company_id", companyId)
+    .eq("sync_id", ledgerId)
+    .maybeSingle());
+  return known ? {} : { received_at: new Date().toISOString(), note };
+}
+
 export async function recordClearedPayment(
   admin: any,
   p: ClearedPayment,
@@ -255,24 +284,9 @@ export async function recordClearedPayment(
   // reaches the cloud. Writing the ledger first means the money is recorded
   // either way, and the app rebuilds the paid figure from the ledger when the
   // job finally arrives.
-  //
-  // THE DAY IT CAME IS WRITTEN ONCE. A processor tells us about the same
-  // payment again -- a retry, and Square's payment.updated whenever anything
-  // about a completed payment changes afterwards, a refund against it
-  // included. This upsert carried `received_at: now` and `note: ""` every
-  // time, so a deposit taken in November and refunded in part in December
-  // moved to December in the ledger (one month's income lost it, the next
-  // gained it) and a note the office had written on the row was wiped. On a
-  // conflict Postgres writes only the columns that are sent, so a row that is
-  // already there is sent without those two: the amount may still be put
-  // right, the day and the note stay. Read or thrown, as everywhere here: a
-  // failed look is not "not there yet".
+  // The day it came is written once: see firstTelling.
   const ledgerId = `${p.processor}-${p.externalId}`;
-  const known = await mustRead("look for this payment in the ledger", admin.from("payment_records")
-    .select("sync_id")
-    .eq("company_id", p.companyId)
-    .eq("sync_id", ledgerId)
-    .maybeSingle());
+  const once = await firstTelling(admin, p.companyId, ledgerId, "");
   await mustWrite("record the payment in the ledger",
     admin.from("payment_records").upsert({
     sync_id: ledgerId,
@@ -280,7 +294,7 @@ export async function recordClearedPayment(
     job_sync_id: p.jobSyncId,
     amount: p.amount,
     method: "CARD",
-    ...(known ? {} : { received_at: new Date().toISOString(), note: "" }),
+    ...once,
     reference: p.externalId,
     recorded_by: p.processor === "square" ? "Square" : "Stripe",
   }, { onConflict: "company_id,sync_id" }));
@@ -394,16 +408,17 @@ export async function recordRefund(
     return { recorded: false, reason: "no amount on the refund" };
   }
 
+  const ledgerId = `${r.processor}-refund-${r.refundId}`;
+  const once = await firstTelling(admin, r.companyId, ledgerId, String(r.reason ?? ""));
   await mustWrite("record the refund in the ledger",
     admin.from("payment_records").upsert({
-    sync_id: `${r.processor}-refund-${r.refundId}`,
+    sync_id: ledgerId,
     company_id: r.companyId,
     job_sync_id: r.jobSyncId,
     amount: -Math.abs(Number(r.amount)),
     method: "CARD",
-    received_at: new Date().toISOString(),
+    ...once,
     reference: r.refundId,
-    note: String(r.reason ?? ""),
     recorded_by: r.processor === "square" ? "Square" : "Stripe",
   }, { onConflict: "company_id,sync_id" }));
 

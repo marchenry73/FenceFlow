@@ -36,6 +36,7 @@ import { corsHeaders, json, mailCaller } from "../_shared/mail/caller.ts";
 import type { MailCaller } from "../_shared/mail/caller.ts";
 import { MESSAGES, toMailError } from "../_shared/mail/errors.ts";
 import { RESEND_SENDS_PER_DAY, RESEND_SENDS_PER_HOUR } from "../_shared/mail/limits.ts";
+import { bareAddressOf } from "../_shared/mail/mime-build.ts";
 import { describeJob, hoaLetter, RunMeasurement, scopeOfWorkLines } from "../_shared/job-spec.ts";
 import { pdfFromText, toBase64 } from "../_shared/pdf-text.ts";
 import { isSandbox, sandboxMessage } from "../_shared/sandbox.ts";
@@ -284,8 +285,9 @@ Deno.serve(async (req) => {
     // is for the homeowner to forward, and a reply address that routes into
     // the office mail thread would put the association's questions somewhere
     // nobody is watching for them. A reply here should land in the inbox the
-    // owner already reads.
-    const replyTo = String(company?.email ?? "").trim();
+    // owner already reads. Only an address: the provider refuses the whole
+    // letter over a Reply-To that is not one.
+    const replyTo = bareAddressOf(company?.email);
 
     const allowance = await sendingAllowed(caller);
     if (allowance === "limit") {
