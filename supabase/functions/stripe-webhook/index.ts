@@ -662,15 +662,19 @@ async function creditPaymentLink(admin: any, session: any): Promise<void> {
         })
         .eq("id", pending.id));
 
+    /* AFTER the money is booked. Recording the card is the lesser of the two,
+       so it never runs before the greater one and never prevents it:
+       saveCardForBalance swallows its own failures, so the payment above
+       stands whatever happens here.
+
+       BEFORE the receipt, which can wait a minute on a busy mail provider: a
+       run cut off in that wait is not repeated (the row reads "paid"), and
+       r140 asks again for a receipt but nothing asks again for the card. */
+    await saveCardForBalance(admin, session, pending);
+
     // The receipt, only now: payment-receipt sends for a row that reads
     // "paid" and for no other. A test payment's goes to the company itself.
     await askForReceipt(pending.id);
-
-    /* LAST, and after the money is booked. Recording the card is the lesser
-       of the two things this event does, so it never runs before the greater
-       one and never prevents it: saveCardForBalance swallows its own
-       failures, so the payment above stands whatever happens here. */
-    await saveCardForBalance(admin, session, pending);
   }
 }
 
@@ -990,6 +994,17 @@ Deno.serve(async (req) => {
   }
 
   const event = JSON.parse(raw);
+
+  // SOMEBODY ELSE'S STRIPE ACCOUNT. Stripe names the account only on an event
+  // from a connected one; our own events carry no such field. Subscriptions
+  // and saved-card charges are placed by the company id in their metadata, and
+  // a contractor writes the metadata on his own account: he could give himself
+  // a plan, or book a payment nobody made. create-payment-link makes nothing
+  // on a connected account today, so there is nothing here to miss.
+  if (event.account) {
+    console.error("stripe-webhook: ignoring", String(event.type), "from a connected account", String(event.account));
+    return new Response("not this platform's own event", { status: 200 });
+  }
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

@@ -2,8 +2,12 @@
 --
 -- WRITTEN 2026-12-29.  NOT APPLIED.  Never run on Postgres here (no database
 -- on this PC); try it on the copy first, then live.
--- DEPLOY payment-receipt FIRST. Run before it, the old function answers 401
--- and nothing is sent.
+-- DEPLOY payment-receipt, stripe-webhook AND square-webhook FIRST. Without the
+-- first the old function answers 401 and nothing is sent. The live
+-- square-webhook moves paid_at to today when an old payment is refunded, which
+-- would read here as a new payment with no receipt.
+-- ON THE COPY: put the copy's own address in the url below before running it,
+-- or its clock keeps calling the live project.
 --
 -- What was wrong (LIVE): stripe-webhook and square-webhook ask payment-receipt
 -- once. If that one request is lost, or the mail provider refuses it, the
@@ -17,6 +21,11 @@
 -- is not asked for here. Older payments are never touched: nobody is sent a
 -- receipt for last month.
 --
+-- From here on a row that reads "paid" is enough to have a receipt sent, so no
+-- signed-in caller may write one. The rules on the table let an owner or a
+-- manager insert and change rows over REST; no screen does (the website reads
+-- them, the phone listens), and the server functions use the service role.
+--
 -- Same shape as r85: a secret made here from random bytes, kept in Vault,
 -- never printed, checked by the database. Needs pg_cron (r97) and pg_net.
 -- Safe to run twice.
@@ -26,10 +35,14 @@
 --   drop function if exists private.ask_missed_receipts();
 --   drop function if exists public.receipt_clock_door_ok(text);
 --   delete from vault.secrets where name = 'receipt_clock_secret';
+--   grant insert, update on public.job_payments to authenticated;
 
 create extension if not exists pg_cron;
 
 begin;
+set local lock_timeout = '5s';
+
+revoke insert, update, delete on public.job_payments from public, anon, authenticated;
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -75,6 +88,7 @@ begin
            and jp.receipt_sent_at is null
            and jp.paid_at between now() - interval '3 hours' and now() - interval '10 minutes'
            and j.deleted_at is null
+           and jp.amount_cents > 0
            -- What payment-receipt answers "skipped" to every time: left out, so
            -- twenty of them cannot stand in front of a real one for three hours.
            and j.is_test_fixture is not true
@@ -125,6 +139,13 @@ select 'no signed-in or anonymous caller can use either function',
                                   (values ('public.receipt_clock_door_ok(text)'),
                                           ('private.ask_missed_receipts()')) f(fn)
                      where has_function_privilege(r.who, f.fn, 'execute')))::text
+union all
+select 'no signed-in or anonymous caller can write a payment row, and the server still can',
+       (not exists (select 1 from (values ('anon'), ('authenticated')) r(who), (values ('insert'), ('update'), ('delete')) p(priv)
+                     where has_table_privilege(r.who, 'public.job_payments', p.priv))
+        and has_table_privilege('service_role', 'public.job_payments', 'insert')
+        and has_table_privilege('service_role', 'public.job_payments', 'update')
+        and has_table_privilege('authenticated', 'public.job_payments', 'select'))::text
 union all
 select 'the clock is set once',
        ((select count(*) from cron.job where jobname = 'ask-missed-receipts') = 1)::text

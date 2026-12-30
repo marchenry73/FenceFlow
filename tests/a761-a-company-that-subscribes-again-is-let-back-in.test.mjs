@@ -132,6 +132,14 @@ test("the paid invoice and the subscription's event both ahead of the checkout: 
   assert.deepEqual([row(db).stripe_subscription_id, row(db).subscription_status, row(db).suspended], ["sub_NEW", "active", false]);
 });
 
+// 30 Dec: the metadata on a connected account is the contractor's own to write.
+test("a subscription on somebody else's Stripe account gives no company a plan", async () => {
+  const db = fakeDb(cancelled()), before = structuredClone(row(db));
+  const theirs = { account: "acct_contractor" };
+  await deliver(db, [event("customer.subscription.created", newSub(), theirs), { ...checkout(), ...theirs }]);
+  assert.deepEqual([row(db), db.released], [before, []]);
+});
+
 test("a company whose first payment expired (incomplete_expired) is let back in the same way", async () => {
   const db = fakeDb(cancelled({ subscription_status: "incomplete_expired" }));
   await deliver(db, [event("customer.subscription.created", newSub())]);

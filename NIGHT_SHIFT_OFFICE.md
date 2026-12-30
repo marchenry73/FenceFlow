@@ -1,10 +1,34 @@
-# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-29-office)
+# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-30-office)
 
 The other half (the phone, `app/`) works in its own copy. What is open for both is in NIGHT_SHIFT.md; this file says what this half did with it. Nothing here is live.
 
-**Next free: test a808 (up to a849), SQL r145.** (a807 used 30 Dec: an edited job is not paid per-foot twice; see "Inventory 2026-12-30" in NIGHT_SHIFT.md, which also lists a reader's notes on the morning email and the running costs.)
+**Next free: test a814 (up to a849), SQL r145.**
 
-**Waits for the owner, after the order in NIGHT_SHIFT.md (r125 to r138):** r139 on the copy, then live. Deploy: stripe-webhook and square-webhook together (they share a file), payment-receipt, mail-send, mail-connect, invite-crew, hoa-letter, guest-trial, stripe-connect, and the new morning-email. Then the website push. Then, each on the copy first: r140 (after the payment-receipt deploy), r141 (any time), r142 (only AFTER the website push, or the live page's "Withdrawn approvals" list fails), r143 (after the morning-email deploy; the switch shows only once it is run), r144 (any time; the running-costs box shows only once it is run). r140 and r143 need pg_cron, pg_net and Vault, as r85 and r97.
+## OWNER: the order for going live (reviewed 30 Dec; try every SQL file on the copy first)
+
+1. SQL r125 to r136, r138, r139, in number order. (r137 waits until every phone has the next app build.)
+2. Deploy the functions: stripe-webhook and square-webhook together, then payment-receipt, morning-email, guest-trial, stripe-connect, and the rest this branch changed (quote-view, lead-intake, create-payment-link, send-follow-ups, mail-send, mail-connect, invite-crew, hoa-letter). Do NOT set `STRIPE_CONNECT_WEBHOOK_SECRET`. Do not change `GUEST_TRIAL_PEPPER`.
+3. SQL r140 (missed receipts) and r143 (morning email).
+4. Push the website.
+5. SQL r142 (only after the push: the live page fails without it), r141, r144.
+
+On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All five may be run twice. If one stops with "lock timeout", nothing changed: run it again.
+
+## Done 30 Dec (12:10 cycle)
+
+**Independent review of r140 to r144 and their four functions**, by two fresh agents (reading only) and by me. No fault that would stop a file from running. What I confirmed in the code is fixed, with tests (a812). Nothing here has run on Postgres, Deno, Stripe, Square or a mail provider.
+- [x] **r140 would have let an owner or manager login send a customer a false receipt.** The table's old rules let them write a "paid" row over REST; once r140 runs, such a row alone sends the letter. r140 now takes that right away (no screen, phone or function uses it) and leaves out rows with no amount, which could have stood in front of real ones.
+- [x] **Refunding an old Square payment could email "we received your payment"** (LIVE by main's code, where that payment never had a receipt). A payment paid more than 3 days ago is not asked for again. Needs the square-webhook deploy.
+- [x] **A card paid in the evening got a receipt dated the next day** (LIVE by main's code, if the server's clock is UTC). It uses the company's time zone, New York if none.
+- [x] A job or company that could not be read for a moment lost the receipt without a word (LIVE). Now an error, so it is logged and asked again.
+- [x] A receipt refused once and asked again could be refused as "same key, another letter" and then count as sent. It goes under a fresh key.
+- [x] Stripe: the card for the balance is saved before the receipt is sent, because a slow mail provider could have cut that step off.
+- [x] stripe-webhook ignores events from a connected Stripe account (27 Dec note; case added to a761). A contractor writes the details on his own account and could have named a company there to give it a plan. Only reachable if the webhook in Stripe also listens to connected accounts (not checked).
+- [x] The morning email checks its time before each person, so a slow run hands the rest back. r143's undo list could not be run (one function was missing from it).
+- [x] r141: a new note's time is set by the database. r140 to r144 give up after 5 seconds on a busy table instead of holding everybody up.
+- [ ] Left: if booking a Square payment fails for over 10 minutes, its receipt can go before the money is on the job. A script with many addresses can still use up the 300 demos an hour, and everybody then gets the short demo. Before `STRIPE_CONNECT_WEBHOOK_SECRET` is ever set, stripe-connect must refuse a company that is on Square. r125 to r144 are not in `supabase/dev/apply-order.txt` on purpose: that list is what a script applies.
+
+- [x] **The work order says where the posts go** (idea of 30 Dec; a813). A small plan with lettered corners, then for each side the tape marks, the gates, the short sections and how many posts it takes. Same marks as the crew's phone: the test uses the phone test's own figures. No prices. en/es/fr. Needs a website push. Not on it: the phone's "or evenly" line (which fences may be spaced evenly waits for the owner) and the estimate's own post count (the page does not work it out; the line says to compare with the materials list).
 
 ## Done 29 Dec (22:00 cycle)
 
@@ -61,6 +85,8 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## See it on screen
 
+- Work order: open a job with a drawn fence and a gate, "Work order (PDF)". Look under the materials for "Where the posts go": the plan with letters and a ring at the gate, then "A to B" with the marks. Check that no letter sits on a line, and that a long job breaks cleanly over two pages.
+
 - Payroll: Reports, "Payroll CSV", with a per-foot job finished in a week with no approved shifts. Look for the crew member's line in the file for that week. For the warning, reopen a finished job, clock a later shift on it, finish it again and export only the later weeks: look for "Not in this file, check it was paid" under the button.
 
 - Sign-up, no connection at the last step: open the office sign-up, fill it in, go offline right after the account is made. Look for the red line with the reason and "Create my company".
@@ -73,6 +99,12 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 - Gate with no width: New client, Runs, add a gate, clear its width, "Add this run". Look for the gate-width line and no run added.
 
 ## Log
+
+**30 Dec, 12:10 cycle.** Clean tree at c618a5f5. The review of r140 to r144, then the work order's post marks.
+- Whole suite under the sandbox: 6524 tests, 6392 pass, 0 fail, 130 skipped, 2 todo (18 min). Page gates 28/28. The new tests (a812, a813, one case in a761) were not run against the old code: that they fail without the fixes is by reading.
+- Not checked: no browser, phone, Deno type check, Postgres, Stripe, Square or mail provider. Whether the live rules on `job_payments` still let a manager write is by the repo's SQL and an old fingerprint; r140's own check says so when it runs.
+- One web search: Resend answers a used key with another letter as 409 `invalid_idempotent_request` ([Resend, idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys)). Whether it remembers a key from a refused letter is not known.
+- Strongest arguments against: an old Square payment that never got its receipt now never gets one by itself. The paper's marks are a second copy of the phone's rule; a813 holds this copy to the phone test's figures, but a change made only on the phone would not turn it red.
 
 **29 Dec, 12:10 cycle.** Started on a clean tree at 0f6960d0. Took the website half of the sign-up item, then the small open server and office items in order.
 - Whole offline suite: 743 test files run, 743 pass, 0 fail; 36 of 779 files not run (35 need the live world, 1 needs supplier PDFs off this PC). After it, one missing space was put into an import line of stripe-webhook and its four test files were run again: pass. Only a792 to a797 are new; none was run against the old code first, so "fails without the fix" is by reading.

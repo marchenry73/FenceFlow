@@ -192,7 +192,9 @@ Deno.serve(async (req) => {
     const batch = (data ?? []) as Due[];
     if (!batch.length) break;
     for (const due of batch) {
-      if (stop) { back.push(due); continue; }
+      // Out of time is asked before each person, not each batch: a run cut off
+      // by the platform hands nobody back, and those people lose the day.
+      if (stop || Date.now() - startedAt >= RUN_BUDGET_MS) { back.push(due); continue; }
       try {
         done[await writeTo(due)]++;
       } catch (e) {

@@ -24,6 +24,7 @@
 --   drop table if exists public.company_running_costs;
 
 begin;
+set local lock_timeout = '5s';
 
 create table if not exists public.company_running_costs (
     company_id  uuid primary key references public.companies(id) on delete cascade,
