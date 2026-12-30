@@ -6413,6 +6413,7 @@ import { offBookedCount } from './js/lib/cal-crew.mjs';
 import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso, siteDays, offOnJob } from './js/lib/crew-days-off.mjs';
 import { bookedDays, firstOpenDay, OPEN_DAY_LOOK_AHEAD } from './js/lib/first-open-day.mjs';
 import { leftAfterRunningCosts } from './js/lib/running-costs.mjs';
+import { againstFiled, fileHeld } from './js/lib/payroll-filed.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -41344,6 +41345,77 @@ function buildRepTabs(){
 }
 
 buildRepTabs();
+
+/* PAYROLL FILES ALREADY MADE (r145). The database keeps what each file held,
+   so the next one can say what is in it twice and what is in none. It changes
+   nobody's pay: the sentences name, the person checks. */
+
+/** What the earlier files held. null when it is not kept (a database without
+    r145) or not for them; { failed: true } when it could not be read, which
+    must never hold the file itself back. */
+async function payrollFiled(){
+  let res, timer;
+  try {
+    res = await Promise.race([db.rpc('payroll_filed'),
+      new Promise(done => { timer = setTimeout(() => done({ error: { message: 'no answer in 8 seconds' } }), 8000); })]);
+  } catch (e) { res = { error: e }; }
+  clearTimeout(timer);
+  if (!res.error) return res.data || null;
+  if (res.error.code === 'PGRST202') return null;
+  console.warn('the earlier payroll files could not be read:', res.error);
+  return { failed: true };
+}
+
+/** Notes down what the file just made held. False when it was not. */
+async function payrollFileMade(held){
+  let res;
+  try { res = await db.rpc('note_payroll_file', held); }
+  catch (e) { res = { error: e }; }
+  // A database without r145 keeps nothing: there is nothing to try again for.
+  if (!res.error || res.error.code === 'PGRST202') return true;
+  console.warn('the payroll file was not noted down:', res.error);
+  return false;
+}
+
+/** The sentences about earlier files, and which credits they already speak
+    for. A long list is cut: nobody reads the fortieth name. */
+function payrollFiledNotes(filed, weeks, credits, shifts){
+  if (!filed) return { notes: [], covers: () => false };
+  if (filed.failed) return { notes: [tr('payrollFiledUnread')], covers: () => false };
+  const weekOf = at => localDayStr(weekStart(at));
+  // Somebody switched to hourly, or a job no longer here, earns nothing by the
+  // foot now, and that is no reason to name everything they were ever paid.
+  const paidByFoot = key => {
+    const [emp, job] = key.split(':'), e = employees.find(x => x.sync_id === emp);
+    return e?.pay_type === 'PER_FOOT' && Number(e.per_foot_rate) > 0 && jobBySync(job) ? e : null;
+  };
+  const found = againstFiled({ filed, weeks, credits, shifts, weekOf, perFoot: isPerFootShift, stillPaid: paidByFoot });
+  const cut = parts => parts.length > 12 ? [...parts.slice(0, 12), '+' + (parts.length - 12)] : parts;
+  const line = (who, job, sum, week) => [who, jobBySync(job)?.customer_name, sum].filter(Boolean).join(', ') + ' (' + week + ')';
+  const pay = list => cut(list.map(c => line(c.who, c.jobSyncId, money(c.pay), weekOf(c.finishedAt))));
+  // One entry per person and week, not per shift.
+  const hours = list => {
+    const sums = new Map();
+    for (const t of list) {
+      const key = t.employee_sync_id + '|' + weekOf(t.started_at);
+      const h = sums.get(key) || { who: shiftWhoName(t), week: weekOf(t.started_at), hours: 0 };
+      h.hours += paidHoursOf(t);
+      sums.set(key, h);
+    }
+    return cut([...sums.values()].map(h => h.who + ', ' + fmtHrs(h.hours, 2) + ' h (' + h.week + ')'));
+  };
+  const notes = [];
+  const say = (key, parts) => { if (parts.length) notes.push(tr(key, parts.join('; '))); };
+  say('payrollAgain', [...pay(found.again), ...hours(found.againShifts)]);
+  say('payrollInNoFile', [...pay(found.missing), ...hours(found.late)]);
+  say('payrollChanged', cut(found.changed.map(x => {
+    const [emp, job] = x.key.split(':');
+    return line(x.c?.who || paidByFoot(x.key)?.name || emp, job, money(x.was) + ' → ' + money(x.now), x.week);
+  })));
+  return { notes, covers: c => found.known(c) || found.missing.includes(c) };
+}
+/* END PAYROLL FILES ALREADY MADE */
+
 // Payroll pays approved hours only -- approving is what turns a claim about
 // hours into pay, and this export is the reason that rule exists. Grouped by
 // the person who clocked them, with their own rate on every line.
@@ -41381,12 +41453,18 @@ $('exportPayroll').addEventListener('click',async ()=>{
   const creditsNamed = list => list.map(c =>
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ');
+  const weekOf = at => localDayStr(weekStart(at));
+  const payable = (times||[]).filter(t => isPayableShift(t));
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
   if (!inWindow.length && !footInWindow.length) {
     const asked = at => new Date(at).getTime() >= window._repExport?.from && new Date(at).getTime() <= window._repExport?.to;
-    const left = movedEarlier.filter(c => asked(c.wasDatedAt) && !asked(c.finishedAt));
-    $('payrollNote').textContent = [tr('payrollNothing'), ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
+    const moved = movedEarlier.filter(c => asked(c.wasDatedAt) && !asked(c.finishedAt));
+    const filed = await payrollFiled();
+    // No file here, so nothing in it to look for when the read failed.
+    const older = payrollFiledNotes(filed?.failed ? null : filed, new Set(), footPay, payable);
+    const left = moved.filter(c => !older.covers(c));
+    $('payrollNote').textContent = [tr('payrollNothing'), ...older.notes, ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
     return;
   }
   // WHAT IT LEFT BEHIND, in numbers. Payroll pays approved hours only --
@@ -41413,20 +41491,24 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // PER_FOOT crew member exports as nothing: their hourly_rate really is 0,
   // and multiplying hours by it is how this file used to pay them $0.00.
   const credits = footPay.filter(c => weeks.has(wk(c.finishedAt)));
-  // Dated by the job's FIRST completion, so work after a job was reopened, or a
-  // call-back by somebody new, counts in a week whose file may be long gone.
-  // Nothing records which files were paid, so the person is told to look.
-  const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
-    && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd));
-  // In this file only because of the day the job was last edited: it may have
-  // been in an earlier file under an earlier date.
-  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit');
-  const datedByCompletion = movedEarlier.filter(c => weeks.has(wk(c.wasDatedAt)) && !weeks.has(wk(c.finishedAt)));
   // Overtime comes from company_settings, so this handler has to wait for it.
   // ot.ok === false means the read FAILED, which is not the same fact as "the
   // company has set nothing" -- the note says so rather than quietly
   // splitting the week at the federal default.
-  const ot = await getOtSettings();
+  const [ot, filed] = await Promise.all([getOtSettings(), payrollFiled()]);
+  const fileWeeks = new Set([...inWindow.map(t => weekOf(t.started_at)), ...footInWindow.map(c => weekOf(c.finishedAt))]);
+  const older = payrollFiledNotes(filed, fileWeeks, footPay, payable);
+  // The three below are for pay no recorded file speaks for: made before r145,
+  // or on a phone. Where a file does, `older` has said what is known.
+  //
+  // Dated by the job's FIRST completion, so work after a job was reopened, or a
+  // call-back by somebody new, counts in a week whose file may be long gone.
+  const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
+    && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd) && !older.covers(c));
+  // In this file only because of the day the job was last edited: it may have
+  // been in an earlier file under an earlier date.
+  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit' && !older.covers(c));
+  const datedByCompletion = movedEarlier.filter(c => weeks.has(wk(c.wasDatedAt)) && !weeks.has(wk(c.finishedAt)) && !older.covers(c));
   const rows = payWeekRows(approved, perFootByWeek(credits), ot);
   const notes = [];
   if (ot.ok === false) notes.push(tr('otRuleUnreadable'));
@@ -41436,6 +41518,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
   if (rows.length) notes.push(tr('payrollWholeWeeks',
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
   if (rows.some(r => !r.rate)) notes.push(tr('payrollBlankRate'));
+  notes.push(...older.notes);
   if (datedEarlier.length) notes.push(tr('payrollDatedEarlier', datedEarlier.map(c =>
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
@@ -41476,6 +41559,9 @@ $('exportPayroll').addEventListener('click',async ()=>{
       r.rate ? r.rate.toFixed(2) : '',
       r.ot > 0 ? r.ot.toFixed(2) : '',
       r.rate ? r.gross.toFixed(2) : '']));
+  // After the file, and never instead of it.
+  if (filed && !await payrollFileMade(fileHeld({ weeks: fileWeeks, credits, shifts: approved, weekOf, perFoot: isPerFootShift })))
+    $('payrollNote').textContent += ' ' + tr('payrollNotNoted');
 });
 $('exportCrew').addEventListener('click',()=>downloadCsv('crew-report.csv',
   ['Installer','Jobs','Hours','Labor cost','Avg per hour'],

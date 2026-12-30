@@ -2,7 +2,7 @@
 
 The other half (the phone, `app/`) works in its own copy. What is open for both is in NIGHT_SHIFT.md; this file says what this half did with it. Nothing here is live.
 
-**Next free: test a814 (up to a849), SQL r145.**
+**Next free: test a815 (up to a849), SQL r146.**
 
 ## OWNER: the order for going live (reviewed 30 Dec; try every SQL file on the copy first)
 
@@ -10,9 +10,15 @@ The other half (the phone, `app/`) works in its own copy. What is open for both 
 2. Deploy the functions: stripe-webhook and square-webhook together, then payment-receipt, morning-email, guest-trial, stripe-connect, and the rest this branch changed (quote-view, lead-intake, create-payment-link, send-follow-ups, mail-send, mail-connect, invite-crew, hoa-letter). Do NOT set `STRIPE_CONNECT_WEBHOOK_SECRET`. Do not change `GUEST_TRIAL_PEPPER`.
 3. SQL r140 (missed receipts) and r143 (morning email).
 4. Push the website.
-5. SQL r142 (only after the push: the live page fails without it), r141, r144.
+5. SQL r142 (only after the push: the live page fails without it), r141, r144, r145.
 
-On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All five may be run twice. If one stops with "lock timeout", nothing changed: run it again.
+On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All six may be run twice. If one stops with "lock timeout", nothing changed: run it again.
+
+## Done 30 Dec (13:30 cycle)
+
+- [x] **The payroll file knows what the files before it held** (r145 NOT APPLIED; a814). Nothing recorded it, so a shift approved after its week's file was made was in no file, unsaid (LIVE), and per-foot pay whose week moved was only a "check it was paid". Now each export notes down its weeks, shifts and per-foot pay, and the next one names: what is in it a second time, what is in no file though its week's file was made, and what has changed since. It changes nobody's pay and nothing inside the file, and never holds the file back. Before r145 the export works as it does today. en/es/fr. Needs r145 and a website push.
+- A fresh reader then found eight faults in my first version, all fixed: a file made only to look at hid pay that was really owed (now the newest file of a week counts); a shift corrected to another week or person was not compared; switching somebody between hourly and per-foot named pay that was not owed; pay that had vanished was not named; and four smaller ones.
+- Limits: "in a file" is not "paid"; a file made on the phone is not noted (see "For the phone worker"); a shift given to somebody else is named for the new person, but the first person's overpaid hours are not; hours corrected within the same week after the file are not named.
 
 ## Done 30 Dec (12:10 cycle)
 
@@ -72,12 +78,14 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## Open, website and server (carried, in order)
 
-- [ ] Per-foot pay by completion: needs a record of which credits a payroll file has paid. Do not use `PAY_BY_COMPLETION_SINCE` before that. It switches on by itself on 3 Jan 2027 if this branch goes live first.
+- [x] Per-foot pay by completion: needs a record of which credits a payroll file has paid. Built 30 Dec (r145, a814, above).
+- **OWNER:** `PAY_BY_COMPLETION_SINCE` still switches on by itself on 3 Jan 2027 if this branch goes live first. The record only knows files made after r145 and the push, so the first weeks after the switch-over still need a look by hand.
 - [ ] Morning email, known limits: money owed does not take a card dispute off; a browser time zone Postgres does not know is refused with the plain "Not saved" line.
 - Owner first: may Sales and the accountant put any payment link on a customer's quote page (gap (h); a salesperson could put their own)? the panel-width post count; the change-order price before and after acceptance.
 
 ## For the phone worker
 
+- The office now notes down what each payroll file held (r145: `payroll_filed()` and `note_payroll_file(p_weeks, p_shifts, p_credits)`, both SEE_PAY). The phone's file is not noted, so the office can say "in no payroll file made here yet" about pay that a phone file had. When r145 is live, the phone should send the same after sharing its file: Sundays as dates; shifts `{i: sync id, w: Sunday}`; per-foot pay `{k: "<employee sync id>:<job sync id>", w, f: feet share, p: pay}`, none with pay 0.
 - The phone's sign-up says only "Account created" when a confirmation is needed, takes 6-character passwords where the website wants 8, shows a raw database error for a mistyped team code, and its three setup buttons are not held while busy.
 - The phone may show the same "Paid in full" on a manager's save until r139 is live; nothing to change in the app for it.
 
@@ -85,6 +93,7 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## See it on screen
 
+- Payroll record (only after r145 is on the copy): Reports, last week's dates, "Payroll CSV". Then approve one more shift of that week under Team, Time, and export this week. Look under the button for "In no payroll file made here yet: <name>, 8.00 h (<Sunday>)". Export last week again: the line is gone.
 - Work order: open a job with a drawn fence and a gate, "Work order (PDF)". Look under the materials for "Where the posts go": the plan with letters and a ring at the gate, then "A to B" with the marks. Check that no letter sits on a line, and that a long job breaks cleanly over two pages.
 
 - Payroll: Reports, "Payroll CSV", with a per-foot job finished in a week with no approved shifts. Look for the crew member's line in the file for that week. For the warning, reopen a finished job, clock a later shift on it, finish it again and export only the later weeks: look for "Not in this file, check it was paid" under the button.
@@ -99,6 +108,12 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 - Gate with no width: New client, Runs, add a gate, clear its width, "Add this run". Look for the gate-width line and no run added.
 
 ## Log
+
+**30 Dec, 13:30 cycle.** Clean tree at 7d4b3693; item 1 (r140 to r144) was already done, so the first open box: a record of what a payroll file held.
+- Whole suite under the sandbox: 6541 tests, 6409 pass, 0 fail, 130 skipped, 2 todo (52 min, busy PC). Page gates 28/28. An earlier run with `run-offline-tests.mjs` was stopped after 40 minutes, unfinished; a161 and a65 had timed out in it and pass alone.
+- Four older payroll tests (a250, a803, a807, a811) got stand-ins for the two new page functions; no check was changed. a814's canary runs the export without the record and shows the missed shift going unsaid; the old page itself was not run.
+- Not checked: r145 never ran on Postgres; no browser, no phone.
+- Strongest argument against: only the newest file of a week counts as the one that was used. If he paid from the first and exported again only to look, late hours in the second go quiet.
 
 **30 Dec, 12:10 cycle.** Clean tree at c618a5f5. The review of r140 to r144, then the work order's post marks.
 - Whole suite under the sandbox: 6524 tests, 6392 pass, 0 fail, 130 skipped, 2 todo (18 min). Page gates 28/28. The new tests (a812, a813, one case in a761) were not run against the old code: that they fail without the fixes is by reading.

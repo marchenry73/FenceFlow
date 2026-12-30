@@ -48,6 +48,7 @@ async function run({ jobs, times = [], from, to }) {
     downloadCsv: (name, header, rows) => files.push(rows),
     getOtSettings: async () => ({ ok: true, otAfter: 40, otMult: 1.5 }),
     shiftNeedsAWorker: () => false,
+    payrollFiled: async () => null, payrollFiledNotes: () => ({ notes: [], covers: () => false }),   // before r145 (a814)
     window: { _repExport: { times: inRange, from: Date.parse(from), to: Date.parse(to) } },
     jobs, times, employees: [FAY, DAN], runs: RUNS,
   };
