@@ -3147,15 +3147,7 @@ fun SurveyDrawScreen(
                 // the map. Under the drawing, not on it, and there from the
                 // moment satellite is on, so the drawing does not jump when
                 // the first tile lands.
-                if (satelliteOn) {
-                    Text(
-                        satelliteTiles.values.map { it.credit }.filter { it.isNotEmpty() }.distinct()
-                            .sorted().joinToString(" | ").ifEmpty { " " },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.sm)
-                    )
-                }
+                if (satelliteOn) SatelliteCredit(satelliteTiles)
 
             }
         }
@@ -6182,6 +6174,21 @@ private fun visibleSatelliteTiles(anchor: SatelliteAnchor, transform: FitTransfo
         }
     }
     return tiles
+}
+
+/**
+ * The imagery credit line. Its own composable so a tile landing redraws this
+ * line and not the whole column it sits in.
+ */
+@Composable
+private fun SatelliteCredit(tiles: Map<String, Satellite.Picture>) {
+    Text(
+        tiles.values.map { it.credit }.filter { it.isNotEmpty() }.distinct()
+            .sorted().joinToString(" | ").ifEmpty { " " },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.sm)
+    )
 }
 
 /**

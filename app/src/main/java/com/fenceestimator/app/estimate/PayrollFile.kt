@@ -144,13 +144,19 @@ object PayrollFile {
      * week with every edit (in two files). Jobs finished before r47 (no
      * completedAt) and work or completion before this date keep the old rule:
      * they may already have been paid from the week it gave them.
+     *
+     * That is for somebody who clocked on the job. With no shift of theirs the
+     * old date was the last edit, no week worth keeping (each edit paid the
+     * credit again), so the completion dates it whenever the job has one.
      */
     internal val PAY_BY_COMPLETION_SINCE: Long = java.time.Instant.parse("2027-01-03T00:00:00Z").toEpochMilli()
 
-    internal fun footEarnedAt(completedAt: Long?, lastShiftEnd: Long?, updatedAt: Long): Long =
-        if (completedAt != null && completedAt >= PAY_BY_COMPLETION_SINCE &&
-            (lastShiftEnd == null || lastShiftEnd >= PAY_BY_COMPLETION_SINCE)) completedAt
-        else lastShiftEnd ?: updatedAt
+    internal fun footEarnedAt(completedAt: Long?, lastShiftEnd: Long?, updatedAt: Long): Long = when {
+        lastShiftEnd == null -> completedAt ?: updatedAt
+        completedAt != null && completedAt >= PAY_BY_COMPLETION_SINCE &&
+            lastShiftEnd >= PAY_BY_COMPLETION_SINCE -> completedAt
+        else -> lastShiftEnd
+    }
 
     /**
      * One credit per per-foot worker per finished job, dated by [footEarnedAt]:

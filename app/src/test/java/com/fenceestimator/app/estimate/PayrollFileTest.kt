@@ -170,6 +170,25 @@ class PayrollFileTest {
     }
 
     @Test
+    fun `before the cutover too, an edit does not pay a job nobody clocked on a second time`() {
+        val done = LocalDate.of(2026, 12, 10)
+        val edited = LocalDate.of(2027, 1, 15)
+        val job = Job(
+            id = 1, status = JobStatus.COMPLETED, assignedEmployeeId = 2,
+            completedAt = at(done, 9), updatedAt = at(edited, 9),
+        )
+        val runs = mapOf(1L to listOf(run(1, 100f)))
+        val doneWeek = CrewOvertime.weekStart(at(done, 12))
+        val editWeek = CrewOvertime.weekStart(at(edited, 12))
+        val rows = build(emptyList(), jobs = listOf(job), runs = runs, weeks = listOf(doneWeek, editWeek)).rows
+        assertEquals(listOf(doneWeek to 800.0), rows.map { it.weekOf to it.pay })
+        // Somebody who did clock on it keeps their last shift's week until the cutover.
+        assertEquals(at(done, 9) - 1, PayrollFile.footEarnedAt(at(done, 9), at(done, 9) - 1, at(edited, 9)))
+        // No finish day either (before r47): only the edit is left.
+        assertEquals(at(edited, 9), PayrollFile.footEarnedAt(null, null, at(edited, 9)))
+    }
+
+    @Test
     fun `the cutover is the office's`() {
         val lib = java.io.File("../website/js/lib/pay.mjs").readText()
         val since = Regex("""PAY_BY_COMPLETION_SINCE = '([^']+)'""").find(lib)!!.groupValues[1]

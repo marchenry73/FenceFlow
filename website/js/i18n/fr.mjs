@@ -1079,6 +1079,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     payrollExcludedLine:'%s quarts termin\u00e9s ont \u00e9t\u00e9 exclus \u2014 ils ne sont pas encore approuv\u00e9s.',
     payrollWholeWeeks:'Semaines compl\u00e8tes seulement, \u00e0 partir du %s \u2014 les heures suppl\u00e9mentaires sont une r\u00e8gle hebdomadaire, donc une partie de semaine ne peut pas en \u00eatre pay\u00e9e.',
     payrollBlankRate:'Une personne sans taux enregistr\u00e9 a un taux et une paie vides, pas 0,00 $.',
+    payrollDatedByEdit:'Dans ce fichier, vérifiez que ce n’était pas déjà payé : %s. Personne n’a pointé sur le chantier et il n’a pas de jour de fin, donc sa paie au pied suit la semaine de la dernière modification du chantier, et une modification ultérieure la déplace.',
     payrollDatedEarlier:'Absent de ce fichier, vérifiez que c’est payé : %s. La date est la semaine où le chantier a été marqué terminé pour la première fois. La paie au pied compte dans cette semaine-là, mais la personne y a retravaillé ensuite.',
     payrollEstimateNote:'Ce sont des estimations \u00e0 partir des heures approuv\u00e9es dans FenceFlowApp. Rien n\u2019est d\u00e9clar\u00e9 et personne n\u2019est pay\u00e9 \u00e0 partir de ce fichier.',
     timesheetHead:'Feuille de temps hebdomadaire',

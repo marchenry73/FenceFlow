@@ -17,10 +17,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -176,8 +176,13 @@ object Satellite {
     private fun store(cacheDir: File): TileStore =
         tileStore ?: TileStore(File(cacheDir, TileStore.DIR)).also { tileStore = it }
 
+    /** How many times [forget] has run: a download that began before the last one keeps nothing. */
+    private var forgotten = 0
+
     /** Drops every tile, from memory and from the phone, and stops the downloads that would bring one back. */
+    @Synchronized
     fun forget(cacheDir: File) {
+        forgotten++
         fetchScope.coroutineContext.cancelChildren()
         tileCache.evictAll()
         store(cacheDir).clear()
@@ -197,10 +202,12 @@ object Satellite {
     suspend fun fetchTile(z: Int, x: Int, y: Int, cacheDir: File, online: Boolean): Picture? {
         cachedTile(z, x, y)?.let { return it }
         val key = tileKey(z, x, y)
-        withContext(Dispatchers.IO) { store(cacheDir).get(z, x, y)?.let { decode(it) } }?.let {
-            tileCache.put(key, it)
-            return it
-        }
+        // Into memory before coming back: a finger still moving cancels this
+        // call at every step, and the tile would be read and decoded again
+        // each time and never drawn until it stopped.
+        withContext(Dispatchers.IO) {
+            store(cacheDir).get(z, x, y)?.let { decode(it) }?.also { tileCache.put(key, it) }
+        }?.let { return it }
         if (!online || !SupabaseModule.isConfigured) return null
 
         val deferred = inFlightLock.withLock {
@@ -211,11 +218,15 @@ object Satellite {
         return try {
             deferred.await()
         } finally {
-            inFlightLock.withLock {
-                // Only the entry that is still THIS deferred is ours to
-                // remove -- a slow download that finishes after a newer
-                // request already replaced it must not clear the newer one.
-                if (inFlight[key] === deferred) inFlight.remove(key)
+            // Also when this caller was cancelled: a lock that had to be
+            // waited for would throw at once and leave the entry behind.
+            withContext(NonCancellable) {
+                inFlightLock.withLock {
+                    // Only the entry that is still THIS deferred is ours to
+                    // remove -- a slow download that finishes after a newer
+                    // request already replaced it must not clear the newer one.
+                    if (inFlight[key] === deferred) inFlight.remove(key)
+                }
             }
         }
     }
@@ -226,6 +237,7 @@ object Satellite {
     private suspend fun downloadTile(z: Int, x: Int, y: Int, key: String, cacheDir: File): Picture? =
         withContext(Dispatchers.IO) {
             try {
+                val asked = synchronized(this@Satellite) { forgotten }
                 // The key says "this is FenceFlowApp", which is what
                 // lets the proxy serve a metered provider rather than falling
                 // back to the free chain. Not a secret: it is the same anon
@@ -238,12 +250,14 @@ object Satellite {
                     response.body(), TileStore.creditFrom(response.headers["X-Imagery-Attribution"])
                 )
                 val picture = decode(tile) ?: return@withContext null
-                // [forget] may have run while this was on its way.
-                ensureActive()
-                tileCache.put(key, picture)
-                store(cacheDir).put(
-                    z, x, y, tile, TileStore.freshFor(response.headers["Cache-Control"], response.headers["Age"])
-                )
+                val keepMs = TileStore.freshFor(response.headers["Cache-Control"], response.headers["Age"])
+                // [forget] may have run while this was on its way; under its
+                // own lock, so it cannot run between the look and the write.
+                synchronized(this@Satellite) {
+                    if (asked != forgotten) return@withContext null
+                    tileCache.put(key, picture)
+                    store(cacheDir).put(z, x, y, tile, keepMs)
+                }
                 picture
             } catch (e: Exception) {
                 null

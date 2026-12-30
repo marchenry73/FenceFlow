@@ -2,7 +2,7 @@
 
 The other half (the phone, `app/`) works in its own copy. What is open for both is in NIGHT_SHIFT.md; this file says what this half did with it. Nothing here is live.
 
-**Next free: test a807 (up to a849), SQL r145.**
+**Next free: test a808 (up to a849), SQL r145.** (a807 used 30 Dec: an edited job is not paid per-foot twice; see "Inventory 2026-12-30" in NIGHT_SHIFT.md, which also lists a reader's notes on the morning email and the running costs.)
 
 **Waits for the owner, after the order in NIGHT_SHIFT.md (r125 to r138):** r139 on the copy, then live. Deploy: stripe-webhook and square-webhook together (they share a file), payment-receipt, mail-send, mail-connect, invite-crew, hoa-letter, guest-trial, stripe-connect, and the new morning-email. Then the website push. Then, each on the copy first: r140 (after the payment-receipt deploy), r141 (any time), r142 (only AFTER the website push, or the live page's "Withdrawn approvals" list fails), r143 (after the morning-email deploy; the switch shows only once it is run), r144 (any time; the running-costs box shows only once it is run). r140 and r143 need pg_cron, pg_net and Vault, as r85 and r97.
 

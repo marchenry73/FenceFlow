@@ -41318,9 +41318,12 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // in a week nobody clocked in was in no file, and a crew that never clocks in
   // had nothing to pay; the phone's file has both. a803.
   const footPay = perFootCredits(jobs, times, employees, runs).filter(c => c.finishedAt);
+  // Not a credit dated by the job's last edit (nobody clocked on it and it has
+  // no completion day): that date moves with every note typed on the job, and
+  // each move would open a new week and pay it again.
   const footInWindow = footPay.filter(c => {
     const at = new Date(c.finishedAt).getTime();
-    return at >= window._repExport?.from && at <= window._repExport?.to;
+    return c.datedBy !== 'edit' && at >= window._repExport?.from && at <= window._repExport?.to;
   });
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
@@ -41357,6 +41360,9 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // Nothing records which files were paid, so the person is told to look.
   const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
     && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd));
+  // In this file only because of the day the job was last edited: it may have
+  // been in an earlier file under an earlier date.
+  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit');
   // Overtime comes from company_settings, so this handler has to wait for it.
   // ot.ok === false means the read FAILED, which is not the same fact as "the
   // company has set nothing" -- the note says so rather than quietly
@@ -41372,6 +41378,9 @@ $('exportPayroll').addEventListener('click',async ()=>{
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
   if (rows.some(r => !r.rate)) notes.push(tr('payrollBlankRate'));
   if (datedEarlier.length) notes.push(tr('payrollDatedEarlier', datedEarlier.map(c =>
+    [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
+      + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
+  if (datedByEdit.length) notes.push(tr('payrollDatedByEdit', datedByEdit.map(c =>
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
   // The disclaimer the Pay tab carries (payBody) travels with the file by

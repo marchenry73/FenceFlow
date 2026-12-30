@@ -41,8 +41,11 @@ test("work or completion before the cutover keeps the date it was already paid b
   assert.equal(one([job({ completed_at: "2027-01-12T10:00:00Z" })], [shift("2026-12-29T23:00:00Z")]), "2026-12-29T23:00:00Z");
   // Completed before the cutover: the old rule.
   assert.equal(one([job({ completed_at: "2026-12-20T10:00:00Z" })], [shift("2026-12-15T23:00:00Z")]), "2026-12-15T23:00:00Z");
+  // Nobody clocked on it: the old date was updated_at, which is no week to keep
+  // (this line expected "2027-02-01", the edit, until a807: that IS the credit
+  // moving into a second file). The completion dates it, before the cutover too.
   assert.equal(one([job({ assigned_employee_sync_id: "fay", completed_at: "2026-12-20T10:00:00Z", updated_at: "2027-02-01T00:00:00Z" })], []),
-    "2027-02-01T00:00:00Z");
+    "2026-12-20T10:00:00Z");
 });
 
 test("a job with no completed_at (finished before r47) keeps the old rule", () => {

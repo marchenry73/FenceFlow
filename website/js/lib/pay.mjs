@@ -125,17 +125,28 @@ export function perFootPayForJob(jobFeet, workers, rate, completed){
    week the old rule gave them, and moving them now would pay them twice.
    Move the date to the Sunday the release goes out (both copies:
    PayrollFile.PAY_BY_COMPLETION_SINCE on the phone). Kept inside
-   perFootCredits because several tests lift that function on its own. */
+   perFootCredits because several tests lift that function on its own.
+
+   The cutover is for somebody who clocked on the job: their old date, the
+   last shift, stands still, so it can be kept. Somebody who never clocked on
+   it had only updated_at, and no week that gave is worth keeping: it moves
+   with every edit, and each move put the same credit into a new week's file.
+   So with no shift of theirs the completion dates the credit whenever the job
+   has one, before the cutover too. `datedBy` says which of the three it was;
+   'edit' (no shift, no completed_at) is the one date that can still move. */
 /** One credit per PER_FOOT worker per COMPLETED job: their share and pay,
     dated by the job's completion (the old rule before the cutover, above). */
 export function perFootCredits(jobsIn, shifts, emps, allRuns){
   const PAY_BY_COMPLETION_SINCE = '2027-01-03T00:00:00Z';
-  const earnedAt = (completedAt, lastShiftEnd, updatedAt) => {
+  const earnedBy = (completedAt, lastShiftEnd) => {
     const since = Date.parse(PAY_BY_COMPLETION_SINCE);
     const done = completedAt ? Date.parse(completedAt) : NaN;
-    const last = lastShiftEnd ? Date.parse(lastShiftEnd) : NaN;
-    if (done >= since && (!lastShiftEnd || last >= since)) return completedAt;
-    return lastShiftEnd || updatedAt || null;
+    if (!lastShiftEnd) return completedAt ? 'completion' : 'edit';
+    return done >= since && Date.parse(lastShiftEnd) >= since ? 'completion' : 'shift';
+  };
+  const earnedAt = (completedAt, lastShiftEnd, updatedAt) => {
+    const by = earnedBy(completedAt, lastShiftEnd);
+    return (by === 'completion' ? completedAt : by === 'shift' ? lastShiftEnd : updatedAt) || null;
   };
   const out = [];
   (jobsIn || []).forEach(j => {
@@ -155,7 +166,8 @@ export function perFootCredits(jobsIn, shifts, emps, allRuns){
         jobFeet: feet, workers: pf.length, share: perFootShareFeet(feet, pf.length),
         rate, pay: perFootPayForJob(feet, pf.length, rate, true),
         lastShiftEnd: ends.length ? ends[ends.length - 1] : null,
-        finishedAt: earnedAt(j.completed_at, ends.length ? ends[ends.length - 1] : null, j.updated_at)
+        finishedAt: earnedAt(j.completed_at, ends.length ? ends[ends.length - 1] : null, j.updated_at),
+        datedBy: earnedBy(j.completed_at, ends.length ? ends[ends.length - 1] : null)
       });
     });
   });
