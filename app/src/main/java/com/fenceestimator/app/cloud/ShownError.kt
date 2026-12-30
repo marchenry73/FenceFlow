@@ -59,7 +59,7 @@ fun shownError(error: Throwable?, fallback: String): String {
     val raw = if (fromServer.isNotEmpty()) fromServer
               else error.message.orEmpty().substringAfter("failed with message:")
     val cut = REQUEST_DUMP.split(raw).first().trim().trimEnd(',', ';')
-    val safe = CrashReporter.redact(cut).take(MAX_SHOWN).trim()
+    val safe = CrashReporter.redact(cut.replace(ADDRESS, "the server")).take(MAX_SHOWN).trim()
     return if (safe.isEmpty()) fallback else safe
 }
 
@@ -69,7 +69,15 @@ fun shownError(error: Throwable?, fallback: String): String {
  * message -- and if one ever did, losing the tail of a sentence is the
  * cheaper mistake by a wide margin.
  */
-private val REQUEST_DUMP = Regex("""\s*(URL:|Headers:)""", RegexOption.IGNORE_CASE)
+private val REQUEST_DUMP = Regex("""\s*(URL:|Headers:|\[url=)""", RegexOption.IGNORE_CASE)
+
+/**
+ * An address left inside a sentence that is not a RestException (Ktor's
+ * timeouts write `[url=...]`, cut above; others name it bare). Its query can
+ * hold a customer's name or a job's id, and nobody needs it to know the call
+ * failed.
+ */
+private val ADDRESS = Regex("""https?://[^\s"'<>\])]+""", RegexOption.IGNORE_CASE)
 
 /**
  * Long enough for any sentence the database raises, short enough that a

@@ -94,6 +94,24 @@ class ShownErrorTest {
     }
 
     @Test
+    fun `a call that got no answer does not show the address it asked`() {
+        // Ktor's timeouts are not RestExceptions and carry the whole request
+        // address, query and all (a customer's name in a search, a job's id).
+        val timeout = IllegalStateException(
+            "Request timeout has expired [url=https://newcrgafcptspmapacrx.supabase.co/rest/v1/jobs?" +
+                "customer_name=ilike.*Smith*&select=*, request_timeout=30000 ms]")
+        val shown = shownError(timeout, "fallback")
+        assertEquals("Request timeout has expired", shown)
+
+        val bare = shownError(IllegalStateException(
+            "Could not reach https://newcrgafcptspmapacrx.supabase.co/storage/v1/object/jobs/a.jpg?x=1 in time"),
+            "fallback")
+        assertFalse("an address is still on screen: $bare", bare.contains("supabase.co"))
+        assertTrue("the sentence around the address was lost: $bare",
+            bare.startsWith("Could not reach") && bare.endsWith("in time"))
+    }
+
+    @Test
     fun `CANARY the redaction is the report path's, not a second copy`() {
         // Called, not copied: if CrashReporter.redact ever stops redacting,
         // this fails here too rather than the two drifting apart silently.

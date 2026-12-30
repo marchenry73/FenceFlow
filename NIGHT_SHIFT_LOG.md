@@ -5516,3 +5516,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** the last owner-free box of the 30 Dec section 1; "6,000 a month" read 6,110.88 for January.
 - **Strongest argument against:** a 7-day week now costs a little more in February than in March; owners who think of rent "per day" may find that odd. A calendar month is what the rent cheque is, so it was chosen. The loop is one step a day (All time over 20 years: 7,300 steps, negligible).
 - **Tests:** a810 4 (January's 6,110.88 on the old rule by arithmetic), a806 12 with two figures re-aimed (3043.75 to 3100, reason in the test). Whole website suite 6498 / 6366 pass / 0 fail / 130 skipped / 2 todo. Not run: a browser.
+
+## 2026-12-30 ~03:00-03:40: no web address on the phone's error lines
+- **First:** the two carried items named as next (stripe-webhook's retry re-dating, a scheduled email after mail access is taken away) were already built 29 Dec (a793, a794; read in record-payment.ts / stripe-webhook / mail-send). Boxes ticked, START HERE corrected.
+- **What:** `shownError` (cloud/ShownError.kt) also cuts at Ktor's `[url=` and replaces a bare `http(s)://` address with "the server". A timeout used to show the request address with its query (a search's customer name, a job id).
+- **Strongest argument against:** a person helping by phone loses which call timed out; the crash report still carries it, which is where it belongs.
+- **Tests:** ShownErrorTest +1 (red before by reading: the old cut knew only `URL:` / `Headers:`), class green; full `testDebugUnitTest` BUILD SUCCESSFUL 3m 48s; whole website suite 6498 / 6366 pass / 0 fail / 130 skipped / 2 todo. Ktor's message shape is from memory, not read from the jar. Not seen on a phone.
