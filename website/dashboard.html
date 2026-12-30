@@ -844,6 +844,9 @@
   .set-switch input{width:auto;flex:none;margin:3px 0 0}
   .pm-switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);margin:16px 0 6px;cursor:pointer}
   .pm-switch input{width:auto}
+  /* Automation's tick boxes took the bare input's full width, which put each
+     box in the middle of a 454px gap, far from its words. */
+  #tab-automation input[type=checkbox]{width:auto;flex:none}
   .pm-hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .pm-h3{font-size:13px;font-weight:700;letter-spacing:.3px;margin:22px 0 2px;color:var(--text)}
   .pm-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
@@ -14878,12 +14881,19 @@ function paperDay(s){
   return new Date(y, m - 1, dd).toLocaleDateString(dateLocale());
 }
 
+/** The phone's order (Daos.kt: sortOrder, then syncId). Two sides can share a
+    sort_order after one was deleted and one added; the letters are handed out
+    in this order, so a tie broken another way names "A to B" differently on
+    the paper than on the crew's phone. */
+const paperRunOrder = (a, b) => (a.sort_order || 0) - (b.sort_order || 0)
+  || (String(a.sync_id) < String(b.sync_id) ? -1 : String(a.sync_id) > String(b.sync_id) ? 1 : 0);
+
 /** One row per side: its name, what it is, its length and gates. No money. A
     side drawn on a photo nobody measured has no length here, as on the sheet. */
 function paperSides(j){
   const scale = jobDrawingScale(j);
   return runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at)
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(r => {
+    .sort(paperRunOrder).map(r => {
       const pts = decodeRunPoints(r.points_encoded), gates = decodeRunGates(r.gates_encoded);
       const ft = pts.length > 1 ? (scale ? runLengthFt(pts, effectiveClosedLoop(pts, r.closed_loop), scale) : null)
         : (Number(r.manual_linear_feet) > 0 ? Number(r.manual_linear_feet) : null);
@@ -14899,8 +14909,7 @@ function paperSides(j){
 
 /** The tape marks for the crew's sheet, measured at the scale the job is priced at. */
 function paperPosts(j){
-  const mine = runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at)
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+  const mine = runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at).sort(paperRunOrder);
   return {
     layout: postLayout(mine.map(r => ({ id: r.sync_id, points: decodeRunPoints(r.points_encoded), closed: r.closed_loop,
       gates: decodeRunGates(r.gates_encoded), spacing: r.post_spacing_ft, type: r.fence_type,
@@ -41380,8 +41389,8 @@ async function payrollFileMade(held){
 /** The sentences about earlier files, and which credits they already speak
     for. A long list is cut: nobody reads the fortieth name. */
 function payrollFiledNotes(filed, weeks, credits, shifts){
-  if (!filed) return { notes: [], covers: () => false };
-  if (filed.failed) return { notes: [tr('payrollFiledUnread')], covers: () => false };
+  if (!filed) return { notes: [], covers: () => false, again: () => false };
+  if (filed.failed) return { notes: [tr('payrollFiledUnread')], covers: () => false, again: () => false };
   const weekOf = at => localDayStr(weekStart(at));
   // Somebody switched to hourly, or a job no longer here, earns nothing by the
   // foot now, and that is no reason to name everything they were ever paid.
@@ -41389,7 +41398,7 @@ function payrollFiledNotes(filed, weeks, credits, shifts){
     const [emp, job] = key.split(':'), e = employees.find(x => x.sync_id === emp);
     return e?.pay_type === 'PER_FOOT' && Number(e.per_foot_rate) > 0 && jobBySync(job) ? e : null;
   };
-  const found = againstFiled({ filed, weeks, credits, shifts, weekOf, perFoot: isPerFootShift, stillPaid: paidByFoot });
+  const found = againstFiled({ filed, weeks, credits, shifts, weekOf, perFoot: isPerFootShift, stillPaid: paidByFoot, hoursOf: paidHoursOf });
   const cut = parts => parts.length > 12 ? [...parts.slice(0, 12), '+' + (parts.length - 12)] : parts;
   const line = (who, job, sum, week) => [who, jobBySync(job)?.customer_name, sum].filter(Boolean).join(', ') + ' (' + week + ')';
   const pay = list => cut(list.map(c => line(c.who, c.jobSyncId, money(c.pay), weekOf(c.finishedAt))));
@@ -41408,11 +41417,21 @@ function payrollFiledNotes(filed, weeks, credits, shifts){
   const say = (key, parts) => { if (parts.length) notes.push(tr(key, parts.join('; '))); };
   say('payrollAgain', [...pay(found.again), ...hours(found.againShifts)]);
   say('payrollInNoFile', [...pay(found.missing), ...hours(found.late)]);
-  say('payrollChanged', cut(found.changed.map(x => {
+  say('payrollInOlderFile', [...pay(found.dropped), ...hours(found.droppedShifts)]);
+  // Hours corrected after the file, one entry per person and week like the rest.
+  const hoursChanged = new Map();
+  for (const x of found.changedShifts) {
+    const key = x.t.employee_sync_id + '|' + x.week;
+    const h = hoursChanged.get(key) || { who: shiftWhoName(x.t), week: x.week, was: 0, now: 0 };
+    h.was += x.was; h.now += x.now;
+    hoursChanged.set(key, h);
+  }
+  say('payrollChanged', cut([...found.changed.map(x => {
     const [emp, job] = x.key.split(':');
     return line(x.c?.who || paidByFoot(x.key)?.name || emp, job, money(x.was) + ' → ' + money(x.now), x.week);
-  })));
-  return { notes, covers: c => found.known(c) || found.missing.includes(c) };
+  }), ...[...hoursChanged.values()].map(h => h.who + ', ' + fmtHrs(h.was, 2) + ' h → ' + fmtHrs(h.now, 2) + ' h (' + h.week + ')')]));
+  return { notes, covers: c => found.known(c) || found.missing.includes(c) || found.dropped.includes(c),
+    again: c => found.again.includes(c) };
 }
 /* END PAYROLL FILES ALREADY MADE */
 
@@ -41506,8 +41525,11 @@ $('exportPayroll').addEventListener('click',async ()=>{
   const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
     && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd) && !older.covers(c));
   // In this file only because of the day the job was last edited: it may have
-  // been in an earlier file under an earlier date.
-  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit' && !older.covers(c));
+  // been in an earlier file under an earlier date. Asked on every export of
+  // the week, not only the first: that this week's own file was noted down
+  // says nothing about a file made before r145 or on a phone. Left out only
+  // where `older` has already named it as in another week's file.
+  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit' && !older.again(c));
   const datedByCompletion = movedEarlier.filter(c => weeks.has(wk(c.wasDatedAt)) && !weeks.has(wk(c.finishedAt)) && !older.covers(c));
   const rows = payWeekRows(approved, perFootByWeek(credits), ot);
   const notes = [];
@@ -41560,7 +41582,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
       r.ot > 0 ? r.ot.toFixed(2) : '',
       r.rate ? r.gross.toFixed(2) : '']));
   // After the file, and never instead of it.
-  if (filed && !await payrollFileMade(fileHeld({ weeks: fileWeeks, credits, shifts: approved, weekOf, perFoot: isPerFootShift })))
+  if (filed && !await payrollFileMade(fileHeld({ weeks: fileWeeks, credits, shifts: approved, weekOf, perFoot: isPerFootShift, hoursOf: paidHoursOf })))
     $('payrollNote').textContent += ' ' + tr('payrollNotNoted');
 });
 $('exportCrew').addEventListener('click',()=>downloadCsv('crew-report.csv',

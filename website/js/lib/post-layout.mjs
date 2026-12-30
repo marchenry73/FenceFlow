@@ -182,10 +182,28 @@ export function layoutSvg(layout, width = 700, height = 300) {
     return `<circle cx="${n(q.x)}" cy="${n(q.y)}" r="6" fill="#fff" stroke="#1E2A3D" stroke-width="2"/>`;
   });
   const mid = { x: width / 2, y: tall / 2 };
+  const segs = layout.runs.flatMap(r => {
+    const q = r.points.map(at);
+    return q.slice(r.closed ? 0 : 1).map((b, i) => [r.closed ? q[(i + q.length - 1) % q.length] : q[i], b]);
+  });
+  const toSeg = (p, [a, b]) => {
+    const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
   const names = layout.letters.map(l => {
-    const q = at(l), dx = q.x - mid.x, dy = q.y - mid.y, len = Math.hypot(dx, dy) || 1;
-    // Pushed away from the middle, so a letter does not sit on its own line.
-    return `<text x="${n(q.x + dx / len * 16)}" y="${n(q.y + dy / len * 16 + 5)}" text-anchor="middle" font-size="15" font-weight="700" fill="#111">${l.letter}</text>`;
+    // Set 16 off its corner, on the side with the most room from every line.
+    // Away from the middle alone put the letters of a straight back line, or
+    // of a corner in the middle of the plan, on the line itself.
+    const q = at(l);
+    let best = null;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, p = { x: q.x + Math.cos(a) * 16, y: q.y + Math.sin(a) * 16 };
+      const room = Math.min(...segs.map(s => toSeg(p, s)));
+      const out = (p.x - q.x) * (q.x - mid.x) + (p.y - q.y) * (q.y - mid.y);
+      if (!best || room > best.room + 0.01 || (Math.abs(room - best.room) <= 0.01 && out > best.out)) best = { p, room, out };
+    }
+    return `<text x="${n(best.p.x)}" y="${n(best.p.y + 5)}" text-anchor="middle" font-size="15" font-weight="700" fill="#111">${l.letter}</text>`;
   });
   return `<svg viewBox="0 0 ${width} ${tall}" width="100%" aria-hidden="true">${lines.join('')}${rings.join('')}${names.join('')}</svg>`;
 }

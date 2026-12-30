@@ -212,4 +212,8 @@ select 'the door refuses a wrong secret of the right length',
        (public.morning_email_door_ok(repeat('0', 64)) is false)::text
 union all
 select 'the clock is set once',
-       ((select count(*) from cron.job where jobname = 'morning-email') = 1)::text;
+       ((select count(*) from cron.job where jobname = 'morning-email') = 1)::text
+union all
+-- Without it the clock fails every 10 minutes with nothing shown anywhere.
+select 'the database can send requests (pg_net is installed)',
+       (exists (select 1 from pg_extension where extname = 'pg_net'))::text;

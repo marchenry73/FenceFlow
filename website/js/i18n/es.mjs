@@ -1084,6 +1084,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     payrollDatedEarlier:'No está en este archivo, compruebe que se pagó: %s. La fecha es la semana en que el trabajo se marcó terminado por primera vez. El pago por pie cuenta en esa semana, pero la persona volvió a trabajar en él después.',
     payrollAgain:'Ya estaba en un archivo de nómina anterior, así que este archivo lo tiene por segunda vez: %s. Quítelo si ya se pagó.',
     payrollInNoFile:'Todavía no está en ningún archivo de nómina hecho aquí: %s. La fecha es la semana en que cuenta, y el archivo de esa semana se hizo sin ello. Exporte esa semana de nuevo y este aviso desaparece; ese archivo tendrá también todo lo que tenía el primero.',
+    payrollInOlderFile:'Estaba en un archivo de nómina anterior, pero no en el más reciente hecho para su semana: %s. Si pagó con el archivo anterior, ya está pagado. Si no, exporte de nuevo la semana indicada y estará en ese archivo.',
     payrollChanged:'Cambió desde que se hizo su archivo de nómina: %s. El primer importe es el de aquel archivo, el segundo es el de ahora. Exporte esa semana de nuevo y este aviso desaparece.',
     payrollFiledUnread:'No se pudieron revisar los archivos de nómina anteriores, así que compruebe si este archivo tiene pagos que ya se hicieron.',
     payrollNotNoted:'No se pudo anotar lo que hay en este archivo, así que los próximos no lo sabrán. Expórtelo de nuevo cuando vuelva la conexión.',

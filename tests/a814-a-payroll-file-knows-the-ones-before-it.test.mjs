@@ -63,14 +63,14 @@ function database({ before145 = false, readFails = false, noteFails = false } = 
       const all = [...rows.values()], of = (p) => all.filter((r) => r.item.startsWith(p));
       const l = (r) => r.at >= rows.get("week|" + r.week).at;
       return { data: JSON.parse(JSON.stringify({ weeks: of("week").map((r) => r.week),
-        shifts: [...of("s:"), ...of("f:")].map((r) => ({ k: r.item.slice(2), w: r.week, h: r.item[0] === "s", l: l(r) })),
+        shifts: [...of("s:"), ...of("f:")].map((r) => ({ k: r.item.slice(2), w: r.week, h: r.item[0] === "s", f: r.f ?? null, l: l(r) })),
         credits: of("c:").map((r) => ({ k: r.item.slice(2), w: r.week, f: r.f, p: r.p, at: r.at, l: l(r) })) })) };
     }
     if (noteFails) return { error: { message: "no" } };
     const a = JSON.parse(JSON.stringify(args)), when = new Date(1e12 + ++clock * 1000).toISOString();
     const put = (item, w, f, p) => rows.set(item + "|" + w, { item, week: w, f, p, at: when });
     a.p_weeks.forEach((w) => put("week", w));
-    a.p_shifts.forEach((s) => put((s.h ? "s:" : "f:") + s.k, s.w));
+    a.p_shifts.forEach((s) => put((s.h ? "s:" : "f:") + s.k, s.w, s.f));
     a.p_credits.forEach((c) => put("c:" + c.k, c.w, c.f, c.p));
     return { data: true };
   } };
@@ -93,7 +93,7 @@ async function run({ db, jobs = [], times = [], employees = [FAY, GUS, DAN], run
   await new Function(...Object.keys(scope), code)(...Object.values(scope))();
   return { note: note.textContent, rows: files[0] ?? null };
 }
-const NEW = /payroll(Again|InNoFile|Changed|FiledUnread|NotNoted)/;
+const NEW = /payroll(Again|InNoFile|InOlderFile|Changed|FiledUnread|NotNoted)/;
 
 test("week after week with nothing moved: no new sentence, also when a week is exported again", async () => {
   const db = database(), jobs = [job({ completed_at: at(2027, 1, 12) })];
@@ -168,13 +168,57 @@ test("a raise is not a change to what was built; pay that had no rate when the f
   assert.match((await run({ db: blank, jobs, times, ...W2 })).note, /payrollInNoFile\|Fay, Miller, \$800\.00/);
 });
 
-test("looked at mid-week, reopened, left out of the real file: finished again, it is owed and named", async () => {
+// Review, 30 Dec 16:00. Whether the first file was only looked at or was the
+// one she was paid from is not known here. "In no payroll file" about pay the
+// first file had reads as "unpaid" and gets it paid twice, so it is named as
+// what it is: in an earlier file, not in the week's newest.
+test("in the week's first file, reopened, left out of its second, finished again: named as in an earlier file, never as in none", async () => {
   const db = database(), dan = [shift("dan", 2027, 1, 11), shift("dan", 2027, 1, 18)];
   const done = [job({ completed_at: at(2027, 1, 12) })], open = [job({ status: "IN_PROGRESS", completed_at: at(2027, 1, 12) })];
   await run({ db, times: dan, jobs: done, ...W1 });
   await run({ db, times: dan, jobs: open, ...W1 });
   const r = await run({ db, times: dan, jobs: done, ...W2 });
-  assert.match(r.note, /payrollInNoFile\|Fay, Miller, \$800\.00 \(2027-01-10\)/);
+  assert.match(r.note, /payrollInOlderFile\|Fay, Miller, \$800\.00 \(2027-01-10\)/);
+  assert.doesNotMatch(r.note, /payrollInNoFile/);
+  assert.doesNotMatch(r.note, /payrollDatedEarlier/, "said once");
+  // Exported again, the week's newest file has it.
+  assert.doesNotMatch((await run({ db, times: dan, jobs: done, ...W1 })).note, NEW);
+});
+
+test("a shift in its week's first file, left out of the second, then approved again: in an earlier file, not in none", async () => {
+  const db = database(), back = shift("dan", 2027, 1, 13), times = [shift("dan", 2027, 1, 11), shift("dan", 2027, 1, 18), back];
+  await run({ db, times, ...W1 });
+  const approved = back.approved_at;
+  back.approved_at = null;                      // taken back for a correction
+  await run({ db, times, ...W1 });
+  back.approved_at = approved;
+  const r = await run({ db, times, ...W2 });
+  assert.match(r.note, /payrollInOlderFile\|Dan, 8\.00 h \(2027-01-10\)/);
+  assert.doesNotMatch(r.note, /payrollInNoFile/);
+});
+
+test("corrected to another week, and its first week exported again without it: the second week's file does not have it a second time", async () => {
+  const db = database(), moved = shift("dan", 2027, 1, 13), times = [shift("dan", 2027, 1, 11), moved];
+  await run({ db, times, ...W1 });
+  Object.assign(moved, { started_at: at(2027, 1, 18, 8), ended_at: at(2027, 1, 18, 16) });
+  await run({ db, times, ...W1 });              // the file that was paid from: without it
+  assert.doesNotMatch((await run({ db, times, ...W2 })).note, NEW, "taking it out of this file would leave it unpaid");
+});
+
+test("hours corrected after the week's file was made are named, with both figures, until that week is exported again", async () => {
+  const db = database(), fixed = shift("dan", 2027, 1, 13), times = [shift("dan", 2027, 1, 11), fixed, shift("dan", 2027, 1, 18)];
+  await run({ db, times, ...W1 });
+  fixed.ended_at = at(2027, 1, 13, 18);         // 8 h became 10 h
+  const r = await run({ db, times, ...W2 });
+  assert.match(r.note, /payrollChanged\|Dan, 8\.00 h → 10\.00 h \(2027-01-10\)/);
+  assert.equal(r.rows.length, 1, "named, not paid here");
+  assert.match((await run({ db, times, ...W1 })).note, /payrollChanged\|Dan, 8\.00 h → 10\.00 h/, "the file that puts it right says what it puts right");
+  assert.doesNotMatch((await run({ db, times, ...W2 })).note, NEW);
+});
+
+test("pay dated by the job's last edit is asked about on every export of its week, not only the first", async () => {
+  const db = database(), times = [shift("dan", 2027, 1, 11)], jobs = [job({ updated_at: at(2027, 1, 12) })];
+  for (let i = 0; i < 2; i++) assert.match((await run({ db, times, jobs, ...W1 })).note, /payrollDatedByEdit\|Fay, Miller/);
 });
 
 test("pay that was in a file and is no longer earned is named, for as long as the job and the person are paid that way", async () => {
@@ -249,7 +293,7 @@ test("canary: without the comparison a missed shift is silent", async () => {
 });
 
 test("every sentence is in every language", () => {
-  for (const [key, holes] of [["payrollAgain", 1], ["payrollInNoFile", 1], ["payrollChanged", 1], ["payrollFiledUnread", 0], ["payrollNotNoted", 0]]) {
+  for (const [key, holes] of [["payrollAgain", 1], ["payrollInNoFile", 1], ["payrollInOlderFile", 1], ["payrollChanged", 1], ["payrollFiledUnread", 0], ["payrollNotNoted", 0]]) {
     const said = [en, es, fr].map((t) => t[key]);
     for (const s of said) assert.equal(String(s).split("%s").length - 1, holes, key);
     assert.equal(new Set(said).size, 3, key);
@@ -274,9 +318,13 @@ test("the SQL: not applied, the table closed, both doors behind SEE_PAY and shut
   // What the page sends is what the function reads.
   assert.match(SQL, /f\.item = 'week' and f\.week = i\.week/);
   assert.equal(SQL.split("'l', i.last_at >= f.last_at").length - 1, 2, "shifts and per-foot pay both say whether the newest file had them");
-  const sent = fileHeld({ weeks: new Set(["2027-01-10"]), weekOf: () => "2027-01-10", perFoot: () => false, shifts: [{ sync_id: "a", started_at: "x" }],
+  const sent = fileHeld({ weeks: new Set(["2027-01-10"]), weekOf: () => "2027-01-10", perFoot: () => false, hoursOf: () => 7.5, shifts: [{ sync_id: "a", started_at: "x" }],
     credits: [{ empSyncId: "e", jobSyncId: "j", pay: 1, share: 2, finishedAt: "x" }] });
   assert.deepEqual(Object.keys(sent), ["p_weeks", "p_shifts", "p_credits"]);
+  assert.deepEqual(sent.p_shifts[0], { k: "a:", w: "2027-01-10", h: true, f: 7.5 });
+  assert.match(SQL, /'h', i\.item like 's:%', 'f', i\.feet,/, "the hours come back");
+  // A shift or pay sent in another shape is refused whole, not noted down without it.
+  for (const x of ["s", "c"]) assert.ok(SQL.includes(`${x} where ${x} ->> 'k' is null or ${x} ->> 'w' is null`), x);
   for (const k of Object.keys(sent.p_shifts[0])) assert.ok(SQL.includes(`(s ->> '${k}')`), k);
   for (const k of Object.keys(sent.p_credits[0])) assert.ok(SQL.includes(`(c ->> '${k}')`), k);
 });

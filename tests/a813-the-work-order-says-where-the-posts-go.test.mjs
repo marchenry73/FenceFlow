@@ -129,6 +129,23 @@ test("the paper shows the plan, the marks and the count, in three languages, and
   assert.match(svg, /<polyline points="28,28 672,28"/);
   assert.equal((svg.match(/<circle/g) || []).length, 1);
   assert.deepEqual([...svg.matchAll(/>([A-Z]+)<\/text>/g)].map((m) => m[1]), ["A", "B"]);
+  // Review 30 Dec: three sides end to end along one back line. Pushed away from
+  // the middle of the plan, B and C were drawn on the line itself.
+  const back = layoutSvg(postLayout([run([[0, 0], [20, 0]]), run([[20, 0], [40, 0]]), run([[40, 0], [60, 0]])], SCALE));
+  const lineY = Number(/points="[\d.]+,([\d.]+) /.exec(back)[1]);
+  const drawn = [...back.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>([A-Z]+)</g)].map((m) => ({ x: +m[1], y: +m[2] - 5, letter: m[3] }));
+  assert.deepEqual(drawn.map((d) => d.letter), ["A", "B", "C", "D"]);
+  for (const d of drawn.slice(1, 3)) assert.ok(Math.abs(d.y - lineY) >= 15, d.letter + " is off the line");
+  assert.ok(drawn[0].x < 28 && drawn[3].x > 672, "the ends stay beyond the ends");
+  // A corner in the very middle of the plan is still moved off its lines.
+  const cross = layoutSvg(postLayout([run([[0, 0], [20, 20], [40, 0]], { spacing: 4 })], SCALE));
+  const peak = /<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>B</.exec(cross), p = { x: +peak[1], y: +peak[2] - 5 };
+  const line = /points="([^"]+)"/.exec(cross)[1].split(" ").map((s) => s.split(",").map(Number));
+  const off = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p.x - a[0] - t * dx, p.y - a[1] - t * dy);
+  };
+  assert.ok(Math.min(off(line[0], line[1]), off(line[1], line[2])) >= 15, "B is clear of both of its sides");
   // Nothing to say: no heading over an empty space.
   assert.ok(!paper({ layout: postLayout([], SCALE), names: {} }).includes(en.paperPosts));
   assert.ok(!paper(undefined).includes(en.paperPosts));
@@ -144,10 +161,19 @@ test("the page hands the paper this job's own live sides, at the scale the job i
     { sync_id: "other", job_sync_id: "K", points_encoded: "0:0,400:0", post_spacing_ft: 8, fence_type: "WOOD" },
     { sync_id: "old", job_sync_id: "J", is_teardown: true, points_encoded: "0:0,400:0", post_spacing_ft: 8, fence_type: "WOOD" },
   ];
+  const order = /const paperRunOrder = [\s\S]*?;\n/.exec(src);
+  assert.ok(order, "one order for the table and the marks");
   const posts = new Function("runs", "postLayout", "decodeRunPoints", "tr",
-    `${grab("decodeRunGates")}\n${grab("jobDrawingScale")}\n${grab("paperPosts")}\nreturn paperPosts;`)(rows, postLayout, decodeRunPoints, (k) => k);
+    `${order[0]}\n${grab("decodeRunGates")}\n${grab("jobDrawingScale")}\n${grab("paperPosts")}\nreturn paperPosts;`)(rows, postLayout, decodeRunPoints, (k) => k);
   const got = posts({ sync_id: "J" });
   assert.deepEqual(got.layout.runs.map((r) => r.id), ["a", "b"]);
+  // Review 30 Dec: two sides with the same sort_order (one deleted, one added)
+  // take the phone's tie-break, sync id, or the letters differ from the phone's.
+  const tied = [{ ...rows[0], sync_id: "9z", sort_order: 2 }, { ...rows[1], sync_id: "3c", sort_order: 2 }, { ...rows[1], sync_id: "1a", sort_order: 5 }];
+  const tie = new Function("runs", "postLayout", "decodeRunPoints", "tr",
+    `${order[0]}\n${grab("decodeRunGates")}\n${grab("jobDrawingScale")}\n${grab("paperPosts")}\nreturn paperPosts;`)(tied, postLayout, decodeRunPoints, (k) => k);
+  assert.deepEqual(tie({ sync_id: "J" }).layout.runs.map((r) => r.id), ["3c", "9z", "1a"]);
+  assert.match(grab("paperSides"), /\.sort\(paperRunOrder\)/, "the table above the marks lists the sides the same way");
   assert.deepEqual(at(got.layout.runs[0].sides[0]), [0, 6, 10, 18, 20]);
   assert.deepEqual([got.names.a, got.names.b], ["Back", "opUntitledRun"]);
   // A photo nobody has measured has no feet to mark.

@@ -17,6 +17,7 @@
 --                              reads or writes it directly.
 --                              item: 'week'                a file covered this week
 --                                    's:<shift>:<person>'  a shift paid by the hour
+--                                                          (feet: its paid hours)
 --                                    'f:<shift>:<person>'  a shift paid by the foot
 --                                    'c:<person>:<job>'    this per-foot pay
 --                              A second file for a week keeps the rows of the
@@ -71,7 +72,7 @@ begin
             'weeks', coalesce(jsonb_agg(i.week)
                 filter (where i.item = 'week' and i.week > current_date - 400), '[]'::jsonb),
             'shifts', coalesce(jsonb_agg(jsonb_build_object(
-                    'k', substr(i.item, 3), 'w', i.week, 'h', i.item like 's:%', 'l', i.last_at >= f.last_at))
+                    'k', substr(i.item, 3), 'w', i.week, 'h', i.item like 's:%', 'f', i.feet, 'l', i.last_at >= f.last_at))
                 filter (where (i.item like 's:%' or i.item like 'f:%') and i.week > current_date - 400), '[]'::jsonb),
             'credits', coalesce(jsonb_agg(jsonb_build_object(
                     'k', substr(i.item, 3), 'w', i.week, 'f', i.feet, 'p', i.pay, 'at', i.last_at, 'l', i.last_at >= f.last_at))
@@ -99,6 +100,12 @@ begin
        or jsonb_typeof(p_credits) is distinct from 'array' or jsonb_array_length(p_credits) > 50000 then
         raise exception 'That is not a payroll file.' using errcode = '22023';
     end if;
+    -- A shift or pay with no name or no week is refused, not left out: a file
+    -- noted down without its shifts would have every one of them called missed.
+    if exists (select 1 from jsonb_array_elements(p_shifts) s where s ->> 'k' is null or s ->> 'w' is null)
+       or exists (select 1 from jsonb_array_elements(p_credits) c where c ->> 'k' is null or c ->> 'w' is null) then
+        raise exception 'That is not a payroll file.' using errcode = '22023';
+    end if;
     -- One row per thing and week, sorted: the same row twice in one insert is
     -- refused, and two exports at once take their rows in the same order.
     insert into public.payroll_filed_items as t (company_id, item, week, feet, pay, last_by)
@@ -106,7 +113,7 @@ begin
       from (select 'week' as item, w as week, null::numeric as feet, null::numeric as pay
               from unnest(p_weeks) w
             union all
-            select case when (s ->> 'h')::boolean then 's:' else 'f:' end || (s ->> 'k'), (s ->> 'w')::date, null, null
+            select case when (s ->> 'h')::boolean then 's:' else 'f:' end || (s ->> 'k'), (s ->> 'w')::date, (s ->> 'f')::numeric, null
               from jsonb_array_elements(p_shifts) s
             union all
             select 'c:' || (c ->> 'k'), (c ->> 'w')::date, (c ->> 'f')::numeric, (c ->> 'p')::numeric

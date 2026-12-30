@@ -150,6 +150,10 @@ union all
 select 'the clock is set once',
        ((select count(*) from cron.job where jobname = 'ask-missed-receipts') = 1)::text
 union all
+-- Without it the clock fails every 15 minutes with nothing shown anywhere.
+select 'the database can send requests (pg_net is installed)',
+       (exists (select 1 from pg_extension where extname = 'pg_net'))::text
+union all
 select 'COUNT: receipts it would ask for right now',
        (select count(*)::text from public.job_payments jp
          where jp.status = 'paid' and jp.receipt_sent_at is null

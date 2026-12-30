@@ -1098,6 +1098,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     payrollDatedEarlier:'Not in this file, check it was paid: %s. The date is the week the job was first marked finished. Per-foot pay counts in that week, but the crew member worked on the job again later.',
     payrollAgain:'Already in an earlier payroll file, so this file has it a second time: %s. Take it out if it was paid.',
     payrollInNoFile:'In no payroll file made here yet: %s. The date is the week it counts in, and the file for that week was made without it. Export that week again and this line goes; that file will also have everything the first one had.',
+    payrollInOlderFile:'In an earlier payroll file, but not in the newest one made for its week: %s. If you paid from the earlier file, it is paid. If you did not, export the week shown again and it will be in that file.',
     payrollChanged:'Changed since its payroll file was made: %s. The first amount is what that file had, the second is what it comes to now. Export that week again and this line goes.',
     payrollFiledUnread:'The earlier payroll files could not be checked, so look for pay in this file that was already paid.',
     payrollNotNoted:'What is in this file could not be noted down, so later files will not know about it. Export it again when the connection is back.',

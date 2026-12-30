@@ -12,6 +12,7 @@
  * (quote-deposit.ts), so this cannot say a different figure than the quote page.
  */
 import { changeOrderInputs, depositFigures, quoteExpiryOf } from "./quote-deposit.ts";
+import { typedByStranger } from "./payment-receipt.ts";
 
 export type Lang = "en" | "es" | "fr";
 
@@ -270,7 +271,10 @@ export function buildMorningEmail(
   const day = weekday.charAt(0).toUpperCase() + weekday.slice(1);
 
   const print = (l: MorningLine): string => [
-    [flat(l.name) || w.noName, flat(l.address)].filter(Boolean).join(", "),
+    // The website's request form is open to anybody, and this letter comes
+    // from FenceFlow to the owner: a name like "Verify your account http://…"
+    // must not arrive as a link. Same rule as the receipt.
+    [typedByStranger(l.name, 120) || w.noName, typedByStranger(l.address, 120)].filter(Boolean).join(", "),
     l.crew !== undefined ? (l.crew ? w.crew(flat(l.crew)) : w.noCrew) : "",
     l.part ? w.part(l.part.day, l.part.of) : "",
     l.days !== undefined ? w.days(l.days) : "",

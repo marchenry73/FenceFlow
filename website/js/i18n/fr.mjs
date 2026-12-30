@@ -1084,6 +1084,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     payrollDatedEarlier:'Absent de ce fichier, vérifiez que c’est payé : %s. La date est la semaine où le chantier a été marqué terminé pour la première fois. La paie au pied compte dans cette semaine-là, mais la personne y a retravaillé ensuite.',
     payrollAgain:'Déjà dans un fichier de paie précédent, donc ce fichier le contient une seconde fois : %s. Retirez-le si c’est déjà payé.',
     payrollInNoFile:'Dans aucun fichier de paie fait ici pour l’instant : %s. La date est la semaine où cela compte, et le fichier de cette semaine-là a été fait sans. Exportez de nouveau cette semaine et cet avis disparaît ; ce fichier contiendra aussi tout ce que contenait le premier.',
+    payrollInOlderFile:'Dans un fichier de paie précédent, mais pas dans le plus récent fait pour sa semaine : %s. Si vous avez payé avec le fichier précédent, c’est payé. Sinon, exportez de nouveau la semaine indiquée et ce sera dans ce fichier.',
     payrollChanged:'Changé depuis que son fichier de paie a été fait : %s. Le premier montant est celui de ce fichier-là, le second est celui d’aujourd’hui. Exportez de nouveau cette semaine et cet avis disparaît.',
     payrollFiledUnread:'Les fichiers de paie précédents n’ont pas pu être vérifiés : regardez si ce fichier contient une paie déjà versée.',
     payrollNotNoted:'Le contenu de ce fichier n’a pas pu être noté, donc les prochains n’en sauront rien. Exportez-le de nouveau quand la connexion revient.',
