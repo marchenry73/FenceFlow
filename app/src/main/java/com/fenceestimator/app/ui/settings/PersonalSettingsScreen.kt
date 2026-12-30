@@ -58,9 +58,10 @@ import com.fenceestimator.app.ui.components.currentApp
  * Opening the full screen to them was never the answer: it carries prices,
  * pricing tiers, backups and an "export everything" with every payment in it,
  * and its save writes company settings. This is the other screen. It holds only
- * what belongs to the phone in the person's hand, and it cannot reach the
- * cloud -- [PersonalSettingsViewModel] writes four device-local keys and
- * nothing else.
+ * what belongs to the phone in the person's hand, and it cannot change the
+ * company -- [PersonalSettingsViewModel] writes four device-local keys and
+ * nothing else. The one thing here that reaches the cloud is [AlertSwitches],
+ * which writes this person's own notification_prefs row.
  *
  * Built from SettingsScreen's own pieces so the two read as one app.
  *
@@ -207,6 +208,8 @@ fun PersonalSettingsScreen(
                     // A foreman plans the work and cannot reach the full
                     // Settings. Its own store, not one of the four keys above.
                     MorningBriefSwitch(session)
+                    // Saved to this person's own row, never the company's.
+                    AlertSwitches(session)
                 }
             }
             item {

@@ -122,7 +122,16 @@ object Notifications {
         }
     }
 
+    /**
+     * Whether anything this app posts can be seen.
+     *
+     * Before Android 13 there is no permission to ask for, but the person can
+     * still switch the app's notifications off in the phone's settings. That
+     * read as "allowed": the late-job and Monday alerts were marked as said
+     * when nothing showed, and stayed unsaid after the switch went back on.
+     */
     fun hasPermission(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
         return ContextCompat.checkSelfPermission(
             context,

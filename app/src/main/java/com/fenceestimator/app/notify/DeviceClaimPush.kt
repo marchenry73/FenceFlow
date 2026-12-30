@@ -65,10 +65,11 @@ object DeviceClaimPush {
     /**
      * Fixed, so a second claim replaces the first notice instead of stacking a
      * second one. Chosen clear of every other id in the app: the job pushes use
-     * the job's own id or a random 10,000-99,999, AutoSync uses 9,000 and
-     * 9,001, and WeeklySummary uses 910,001.
+     * the job's own id or a random 10,000-99,999, AutoSync uses 9,000 to
+     * 9,002, the late-job alerts 900,000 plus the job's number (which is what
+     * 910,002 used to be, for job 10002), and WeeklySummary 1,000,001.
      */
-    private const val DISPLACED_NOTIFICATION_ID = 910_002
+    private const val DISPLACED_NOTIFICATION_ID = 1_000_002
 
     /**
      * How long the re-check may take before this gives up and does nothing.

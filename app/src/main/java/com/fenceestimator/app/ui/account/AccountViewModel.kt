@@ -211,11 +211,10 @@ class AccountViewModel(
         memberName: String,
         requestedRole: com.fenceestimator.app.cloud.UserRole?
     ) = setUp(UiMessage(R.string.vm_joined_business)) {
-        if (!SignUpRules.looksLikeTeamCode(companyId)) {
-            throw UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
-        }
+        val code = SignUpRules.teamCodeIn(companyId)
+            ?: throw UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
         try {
-            SupabaseModule.joinCompany(companyId.trim(), memberName.trim(), requestedRole)
+            SupabaseModule.joinCompany(code, memberName.trim(), requestedRole)
         } catch (e: Exception) {
             throw if (SignUpRules.isMistypedTeamCode(e)) {
                 UiMessageException(UiMessage(R.string.vm_team_code_not_valid))

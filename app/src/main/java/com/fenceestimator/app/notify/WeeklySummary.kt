@@ -136,7 +136,8 @@ class WeeklySummary(
 
     private companion object {
         const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
-        const val WEEKLY_NOTIFICATION_ID = 910_001
+        /** Past a million, clear of the late-job alerts (900_000 + the job's number); see MorningBrief. */
+        const val WEEKLY_NOTIFICATION_ID = 1_000_001
     }
 }
 

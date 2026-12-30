@@ -48,7 +48,7 @@ internal object SignUpRules {
         if (signedIn) null else UiMessage(R.string.vm_account_check_email, listOf(email.trim()))
 
     private val TEAM_CODE = Regex(
-        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        "(?<![\\w-])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\w-])"
     )
 
     /**
@@ -56,8 +56,13 @@ internal object SignUpRules {
      * both go to join_company's uuid argument). Anything else is refused by
      * the database with "invalid input syntax for type uuid", which is not a
      * sentence for a crew member, so it is asked here first.
+     *
+     * Found inside whatever was pasted: on a phone the whole message is
+     * easier to copy than the code in it. Null when there is no code, or two
+     * different ones and no telling which team was meant.
      */
-    fun looksLikeTeamCode(code: String): Boolean = TEAM_CODE.matches(code.trim())
+    fun teamCodeIn(pasted: String): String? =
+        TEAM_CODE.findAll(pasted).map { it.value.lowercase() }.distinct().singleOrNull()
 
     /** The database's answer to a team code that is not uuid-shaped. */
     fun isMistypedTeamCode(error: Throwable): Boolean =

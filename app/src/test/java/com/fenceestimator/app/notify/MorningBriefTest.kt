@@ -132,6 +132,16 @@ class MorningBriefTest {
         }.toList()
         assertTrue("$ids", ids.size >= 7)
         assertEquals("$ids", ids.size, ids.map { it.first }.toSet().size)
+        // The late-job alerts are 900,000 plus the job's number: a fixed number in there is some job's.
+        val base = 900_000
+        assertTrue("$ids", ids.any { it.first.toInt() == base })
+        assertEquals(emptyList<Any>(), ids.filter { it.first.toInt() in base + 1 until 1_000_000 })
+    }
+
+    @Test
+    fun `an app silenced in the phone's settings may not post, on any Android`() {
+        val src = file("java/com/fenceestimator/app/notify/Notifications.kt").substringAfter("fun hasPermission(")
+        assertTrue(src.indexOf("areNotificationsEnabled()) return false") in 0 until src.indexOf("TIRAMISU) return true"))
     }
 
     @Test

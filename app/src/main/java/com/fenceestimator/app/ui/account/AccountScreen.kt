@@ -871,13 +871,15 @@ private fun ProfileUnreachableSection(onRetry: () -> Unit) {
 private fun CompanySetupSection(viewModel: AccountViewModel, busy: Boolean) {
     // All three buttons wait while one call is out: a second tap on "Create my
     // business" on a slow line asked for a second company behind the first.
-    var companyName by remember { mutableStateOf("") }
-    var ownerName by remember { mutableStateOf("") }
-    var inviteCode by remember { mutableStateOf("") }
-    var requestedRole by remember { mutableStateOf(com.fenceestimator.app.cloud.UserRole.CREW) }
-    var memberName by remember { mutableStateOf("") }
-    var setupCode by remember { mutableStateOf("") }
-    var setupName by remember { mutableStateOf("") }
+    // Saveable: leaving to copy the code out of a message, or turning the
+    // phone, emptied the boxes already filled in.
+    var companyName by rememberSaveable { mutableStateOf("") }
+    var ownerName by rememberSaveable { mutableStateOf("") }
+    var inviteCode by rememberSaveable { mutableStateOf("") }
+    var requestedRole by rememberSaveable { mutableStateOf(com.fenceestimator.app.cloud.UserRole.CREW) }
+    var memberName by rememberSaveable { mutableStateOf("") }
+    var setupCode by rememberSaveable { mutableStateOf("") }
+    var setupName by rememberSaveable { mutableStateOf("") }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

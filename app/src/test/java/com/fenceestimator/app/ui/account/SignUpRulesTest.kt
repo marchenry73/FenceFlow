@@ -47,11 +47,31 @@ class SignUpRulesTest {
 
     @Test
     fun `a team code must be uuid-shaped, spaces around it forgiven`() {
-        assertTrue(SignUpRules.looksLikeTeamCode("3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b"))
-        assertTrue(SignUpRules.looksLikeTeamCode(" 3F2B8C1E-7A4D-4E2F-9B6A-1C2D3E4F5A6B\n"))
-        assertFalse(SignUpRules.looksLikeTeamCode("NORTHWIND"))
-        assertFalse(SignUpRules.looksLikeTeamCode("3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6"))
-        assertFalse(SignUpRules.looksLikeTeamCode("3f2b8c1e7a4d4e2f9b6a1c2d3e4f5a6b"))
+        val code = "3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b"
+        assertEquals(code, SignUpRules.teamCodeIn(code))
+        assertEquals(code, SignUpRules.teamCodeIn(" 3F2B8C1E-7A4D-4E2F-9B6A-1C2D3E4F5A6B\n"))
+        assertNull(SignUpRules.teamCodeIn("NORTHWIND"))
+        assertNull(SignUpRules.teamCodeIn("3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6"))
+        assertNull(SignUpRules.teamCodeIn(code + "7"))
+        assertNull(SignUpRules.teamCodeIn("3f2b8c1e7a4d4e2f9b6a1c2d3e4f5a6b"))
+    }
+
+    @Test
+    fun `the whole invitation pasted in still joins, unless it names two teams`() {
+        val code = "3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b"
+        assertEquals(code, SignUpRules.teamCodeIn("Join us! Your team code: $code.\nSee you Monday"))
+        assertEquals("said twice is still one", code, SignUpRules.teamCodeIn("$code\n(${code.uppercase()})"))
+        assertNull(SignUpRules.teamCodeIn("$code or 11111111-7a4d-4e2f-9b6a-1c2d3e4f5a6b"))
+        val vm = java.io.File("src/main/java/com/fenceestimator/app/ui/account/AccountViewModel.kt").readText()
+        assertTrue("SupabaseModule.joinCompany(code, " in vm)
+    }
+
+    @Test
+    fun `what was typed into the setup card outlives turning the phone`() {
+        val card = java.io.File("src/main/java/com/fenceestimator/app/ui/account/AccountScreen.kt").readText()
+            .substringAfter("private fun CompanySetupSection(").substringBefore("Card(")
+        assertEquals(7, Regex("by rememberSaveable \\{").findAll(card).count())
+        assertFalse("by remember {" in card)
     }
 
     @Test

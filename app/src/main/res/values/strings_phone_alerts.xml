@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: which alerts ring this person's phone (AlertSwitches). -->
+<resources>
+    <string name="alerts_show">Choose which alerts ring</string>
+    <string name="alerts_hide">Close the alert list</string>
+    <string name="alerts_loading">Reading your choices…</string>
+    <string name="alerts_unread">Your choices could not be read. Check the signal and try again.</string>
+    <string name="alerts_not_saved">Not saved, so the switch went back. Check the signal and try again.</string>
+    <string name="alerts_office_title">From the office</string>
+    <string name="alerts_office_note">These ring only if your company has office alerts on. Turning one off also hides it from your own list in the office.</string>
+    <string name="alerts_job_overdue">A job is running late</string>
+    <string name="alerts_weekly_digest">Monday summary</string>
+    <string name="alerts_follow_you">These follow your login, on any phone.</string>
+    <string name="alerts_no_deposit">Approved with no deposit taken</string>
+    <string name="alerts_materials_missing">Scheduled soon, materials not in</string>
+    <string name="alerts_unassigned">Scheduled with no crew</string>
+    <string name="alerts_locate">811 locate not requested</string>
+    <string name="alerts_permit">Permit not on file</string>
+    <string name="alerts_hoa">HOA approval not on file</string>
+    <string name="alerts_payment_failed">A payment failed</string>
+    <string name="alerts_dispute">A payment is disputed</string>
+    <string name="alerts_paid_declined">Money held on a declined job</string>
+    <string name="alerts_paid_cancelled">Refund due on a cancelled job</string>
+</resources>

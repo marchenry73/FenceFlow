@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_show">Choisir les alertes qui sonnent</string>
+    <string name="alerts_hide">Fermer la liste des alertes</string>
+    <string name="alerts_loading">Lecture de vos choix…</string>
+    <string name="alerts_unread">Vos choix n’ont pas pu être lus. Vérifiez le réseau et réessayez.</string>
+    <string name="alerts_not_saved">Non enregistré : l’interrupteur est revenu en arrière. Vérifiez le réseau et réessayez.</string>
+    <string name="alerts_office_title">Du bureau</string>
+    <string name="alerts_office_note">Elles ne sonnent que si votre entreprise a activé les alertes du bureau. En désactiver une la retire aussi de votre propre liste au bureau.</string>
+    <string name="alerts_job_overdue">Un chantier prend du retard</string>
+    <string name="alerts_weekly_digest">Résumé du lundi</string>
+    <string name="alerts_follow_you">Ces choix suivent votre compte, sur tout téléphone.</string>
+    <string name="alerts_no_deposit">Approuvé sans acompte encaissé</string>
+    <string name="alerts_materials_missing">Planifié bientôt, matériaux non reçus</string>
+    <string name="alerts_unassigned">Planifié sans équipe</string>
+    <string name="alerts_locate">Localisation 811 non demandée</string>
+    <string name="alerts_permit">Permis absent du dossier</string>
+    <string name="alerts_hoa">Approbation HOA absente du dossier</string>
+    <string name="alerts_payment_failed">Un paiement a échoué</string>
+    <string name="alerts_dispute">Un paiement est contesté</string>
+    <string name="alerts_paid_declined">Argent encaissé sur un chantier refusé</string>
+    <string name="alerts_paid_cancelled">Remboursement dû sur un chantier annulé</string>
+</resources>

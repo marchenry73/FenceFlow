@@ -5486,3 +5486,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** each is something the owner or a new customer would have met in the first week.
 - **Strongest argument against:** "one per customer and address, none after an agreement" is a guess at which jobs are options: two separate quotes for one address, one of them agreed after the other went out, now read as answered. The true fix is one server read of the option groups; kept offline on purpose. The fresh-figures rule means no summary on a morning with no signal.
 - **Tests:** PostLayoutTest 15, MorningBriefTest 10, SignUpRulesTest 9, QuoteOptionsOnThePhoneTest +1, CancelledJobMoneyTest +1, RawErrors scan widened. Full suites: see the commit.
+
+## 2026-12-29 ~21:20 (phone worker): choose which alerts ring, on the phone
+- **What:** `AlertSwitches` in both Settings screens, folded; only the alerts that could ring for this person; saved to `notification_prefs.muted_alerts`, the office's own list, read again before each write. Plus four leftovers of the 18:30 review (alert numbers, silenced app, setup card's boxes, a pasted invitation). Found uncommitted from a cut-off cycle; read whole and finished here. The crash reporter was read too: it redacts the sign-in key on disk and again on upload.
+- **Why:** the owner's idea 9; until now only the office page could turn off an alert that rings the phone.
+- **Strongest argument against:** the phone and the office each rewrite the whole list, so two saves in the same second can lose one tap. Switching needs signal.
+- **Tests:** AlertChoicesTest 8, MorningBriefTest and SignUpRulesTest widened; the 21 website files reading these files 256 tests, 0 fail, 6 skipped. The write itself was never run against a server.

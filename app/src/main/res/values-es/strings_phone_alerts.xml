@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alerts_show">Elegir qué avisos suenan</string>
+    <string name="alerts_hide">Cerrar la lista de avisos</string>
+    <string name="alerts_loading">Leyendo tus opciones…</string>
+    <string name="alerts_unread">No se pudieron leer tus opciones. Revisa la señal e intenta de nuevo.</string>
+    <string name="alerts_not_saved">No se guardó, así que el interruptor volvió atrás. Revisa la señal e intenta de nuevo.</string>
+    <string name="alerts_office_title">De la oficina</string>
+    <string name="alerts_office_note">Solo suenan si tu empresa tiene activados los avisos de la oficina. Al apagar uno, también desaparece de tu propia lista en la oficina.</string>
+    <string name="alerts_job_overdue">Un trabajo va con retraso</string>
+    <string name="alerts_weekly_digest">Resumen del lunes</string>
+    <string name="alerts_follow_you">Van con tu cuenta, en cualquier teléfono.</string>
+    <string name="alerts_no_deposit">Aprobado sin depósito cobrado</string>
+    <string name="alerts_materials_missing">Programado pronto, sin los materiales</string>
+    <string name="alerts_unassigned">Programado sin cuadrilla</string>
+    <string name="alerts_locate">Localización 811 sin solicitar</string>
+    <string name="alerts_permit">Sin permiso registrado</string>
+    <string name="alerts_hoa">Sin aprobación de la HOA</string>
+    <string name="alerts_payment_failed">Un pago falló</string>
+    <string name="alerts_dispute">Un pago está en disputa</string>
+    <string name="alerts_paid_declined">Dinero cobrado en un trabajo rechazado</string>
+    <string name="alerts_paid_cancelled">Reembolso pendiente de un trabajo cancelado</string>
+</resources>
