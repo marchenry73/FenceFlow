@@ -378,15 +378,13 @@ fun JobDetailScreen(
     // card sits inside the Send quote item, so the section order is unchanged.
     var quoteOptions by remember(currentJob.syncId) { mutableStateOf<QuoteOptions.View?>(null) }
     var optionJumps by remember(currentJob.syncId) { mutableStateOf<List<QuoteOptions.Jump>>(emptyList()) }
-    var optionIds by remember(currentJob.syncId) { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    // An option not synced to this phone yet has nothing to open; it gets its
+    // button when a sync brings it, from the job list this screen already watches.
+    val optionIds = remember(optionJumps, allJobs) { QuoteOptions.onThisPhone(optionJumps, allJobs) }
     LaunchedEffect(currentJob.syncId, currentJob.updatedAt, session.canSeeMoney, session.isGuestDemo) {
         if (!session.canSeeMoney || session.isGuestDemo) quoteOptions = null
         else com.fenceestimator.app.cloud.QuoteOptionsApi.group(session.companyId ?: "", currentJob.syncId)
-            ?.also {
-                optionJumps = QuoteOptions.jumps(currentJob.syncId, it)
-                // An option not synced to this phone yet has nothing to open.
-                optionIds = viewModel.idsOnThisPhone(optionJumps.map { jump -> jump.syncId })
-            }
+            ?.also { optionJumps = QuoteOptions.jumps(currentJob.syncId, it) }
             // null = not read (no signal): keep what is on screen.
             ?.let { quoteOptions = QuoteOptions.view(currentJob.syncId, it) }
     }

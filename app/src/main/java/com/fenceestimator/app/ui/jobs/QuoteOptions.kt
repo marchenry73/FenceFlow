@@ -1,6 +1,7 @@
 package com.fenceestimator.app.ui.jobs
 
 import com.fenceestimator.app.cloud.QuoteOptionsApi.OptionRow
+import com.fenceestimator.app.data.Job
 
 /**
  * What the phone says about a job that is one option of a quote (plan item A4,
@@ -56,6 +57,18 @@ object QuoteOptions {
             if (row.syncId == mySyncId || (chosen != null && row !== chosen)) null
             else Jump(row.syncId, cleanLabel(row.label), i + 1)
         }
+    }
+
+    /**
+     * The jumps this phone holds a live copy of, by local id: only those get a
+     * button. Worked out from the phone's job list as it changes, so an option
+     * the next sync brings in gets its button without the job being reopened.
+     */
+    fun onThisPhone(jumps: List<Jump>, jobs: List<Job>): Map<String, Long> {
+        if (jumps.isEmpty()) return emptyMap()
+        val wanted = jumps.mapTo(HashSet()) { it.syncId }
+        return jobs.filter { it.syncId in wanted && it.cancelledAt == null && it.accessEndedAt == null }
+            .associate { it.syncId to it.id }
     }
 
     private fun inOrder(rows: List<OptionRow>): List<OptionRow> =

@@ -151,6 +151,30 @@ class QuoteOptionsOnThePhoneTest {
         )
     }
 
+    // --- An option that reaches the phone later gets its button (30 Dec). ---
+
+    @Test
+    fun `an option synced in after the job was opened gets its button, a cancelled or taken-away one none`() {
+        val jumps = listOf(QuoteOptions.Jump("a2", "Better", 2), QuoteOptions.Jump("a3", "Best", 3))
+        val me = com.fenceestimator.app.data.Job(id = 1, syncId = "a1")
+        assertEquals("at open only this job is here", emptyMap<String, Long>(), QuoteOptions.onThisPhone(jumps, listOf(me)))
+        val synced = listOf(me, com.fenceestimator.app.data.Job(id = 7, syncId = "a2"),
+            com.fenceestimator.app.data.Job(id = 8, syncId = "a3", cancelledAt = 5L),
+            com.fenceestimator.app.data.Job(id = 9, syncId = "zz"))
+        assertEquals(mapOf("a2" to 7L), QuoteOptions.onThisPhone(jumps, synced))
+        assertEquals(emptyMap<String, Long>(), QuoteOptions.onThisPhone(jumps,
+            listOf(com.fenceestimator.app.data.Job(id = 7, syncId = "a2", accessEndedAt = 5L))))
+        assertEquals(emptyMap<String, Long>(), QuoteOptions.onThisPhone(emptyList(), synced))
+    }
+
+    @Test
+    fun `the buttons follow the job list the screen watches, not one read at open`() {
+        val screen = File(root, "ui/jobs/JobDetailScreen.kt").readText()
+        assertTrue("remember(optionJumps, allJobs) { QuoteOptions.onThisPhone(optionJumps, allJobs) }" in screen)
+        assertFalse("the one-off lookup is gone", "idsOnThisPhone" in screen)
+        assertTrue("allJobs is the watched list", "val allJobs by viewModel.allJobs.collectAsState()" in screen)
+    }
+
     // --- The read never becomes a write, and the screen keeps its order. ---
 
     private val root = listOf(File("src/main/java/com/fenceestimator/app"), File("app/src/main/java/com/fenceestimator/app"))
