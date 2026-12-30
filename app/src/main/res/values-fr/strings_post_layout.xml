@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="posts_go_show">Où vont les poteaux</string>
+    <string name="posts_go_hide">Masquer où vont les poteaux</string>
+    <string name="posts_go_how">Accrochez le mètre à la première lettre et marquez le long de la ligne, au centre de chaque poteau. Mesuré sur le dessin : vérifiez chaque longueur sur place avant de creuser.</string>
+    <string name="posts_go_side">De %1$s à %2$s : %3$s</string>
+    <string name="posts_go_gate_mark">%1$s (portail)</string>
+    <string name="posts_go_short_sections">Sections courtes : %1$s</string>
+    <string name="posts_go_more_than_ordered">Posé ainsi, il faut %1$d poteaux. Le devis en a calculé %2$d. Vérifiez le camion avant de partir.</string>
+    <string name="posts_go_wall">Un portail est fixé à un mur ici : une de ses deux marques peut être le mur, pas un poteau dans le sol.</string>
+</resources>

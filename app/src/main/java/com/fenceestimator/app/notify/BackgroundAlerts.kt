@@ -107,8 +107,9 @@ class AlertTiming(
     private val autoSync: () -> AutoSync,
     private val onScreen: () -> Boolean
 ) {
-    suspend fun mayRing(): Boolean {
-        if (onScreen()) return true
+    /** @param freshEvenOnScreen for an alert said once a day: it waits for a fetch even while the app is open. */
+    suspend fun mayRing(freshEvenOnScreen: Boolean = false): Boolean {
+        if (onScreen() && !freshEvenOnScreen) return true
         if (!isDaytime(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) return false
         val who = settledSession(session) ?: return false
         // Nobody can fetch anything for a lost sign-in, and it must not read as working alone.

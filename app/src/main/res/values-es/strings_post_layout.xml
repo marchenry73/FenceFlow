@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="posts_go_show">Dónde van los postes</string>
+    <string name="posts_go_hide">Ocultar dónde van los postes</string>
+    <string name="posts_go_how">Engancha la cinta en la primera letra y marca a lo largo de la línea, al centro de cada poste. Medido sobre el dibujo: comprueba cada longitud en la obra antes de excavar.</string>
+    <string name="posts_go_side">De %1$s a %2$s: %3$s</string>
+    <string name="posts_go_gate_mark">%1$s (portón)</string>
+    <string name="posts_go_short_sections">Secciones cortas: %1$s</string>
+    <string name="posts_go_more_than_ordered">Así lleva %1$d postes. El presupuesto calculó %2$d. Revisa lo que hay en el camión antes de salir.</string>
+    <string name="posts_go_wall">Aquí hay un portón sujeto a una pared: una de sus dos marcas puede ser la pared, no un poste en el suelo.</string>
+</resources>

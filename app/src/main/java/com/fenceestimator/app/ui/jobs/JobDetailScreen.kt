@@ -203,6 +203,8 @@ fun JobDetailScreen(
     onOpenChat: (String) -> Unit,
     /** Another job by id: the copy just made of this one. */
     onOpenJob: (Long) -> Unit,
+    /** Another option of the same quote, taking this screen's place. */
+    onOpenOption: (Long) -> Unit,
     onDeleted: () -> Unit
 ) {
     val app = currentApp()
@@ -899,7 +901,7 @@ fun JobDetailScreen(
                 quoteOptions?.let {
                     QuoteOptionsCard(
                         it, optionJumps.filter { jump -> jump.syncId in optionIds },
-                        onOpen = { jump -> optionIds[jump.syncId]?.let(onOpenJob) }
+                        onOpen = { jump -> optionIds[jump.syncId]?.let(onOpenOption) }
                     )
                     Spacer(Modifier.height(Space.sm))
                 }

@@ -91,7 +91,9 @@ object FileSync {
 
     /** Half a file must not pass for the file: written beside it, then given its name. */
     internal fun writeWhole(place: File, bytes: ByteArray): Boolean {
-        val part = File(place.path + ".part")
+        // Its own name each time: two downloads of one file shared ".part", and the
+        // first to finish gave the real name to what the second was still writing.
+        val part = File(place.path + "." + System.nanoTime() + ".part")
         try {
             part.writeBytes(bytes)
             return part.renameTo(place)

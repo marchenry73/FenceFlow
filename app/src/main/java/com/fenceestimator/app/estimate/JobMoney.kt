@@ -305,6 +305,13 @@ object JobMoney {
         if (job.cancelledAt == null) billable else job.cancellationRetained?.coerceAtLeast(0.0) ?: 0.0
 
     /**
+     * False for a cancelled job whose kept amount nobody has recorded:
+     * [owedAgainst] answers 0 there so nothing is asked for, but 0 is not a
+     * figure to print as "amount kept" or "balance due".
+     */
+    fun balanceKnown(job: Job): Boolean = job.cancelledAt == null || job.cancellationRetained != null
+
+    /**
      * [billableTotal] for a document whose caller may not have the change
      * orders to hand ([changeOrders] null -- the PDF export's callers, until
      * they pass them).

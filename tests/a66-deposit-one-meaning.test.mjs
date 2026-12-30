@@ -344,8 +344,13 @@ test("the transcription is of the Kotlin that is actually in the tree", () => {
   // replaced is gone. stages(), which holds the one line this file leans on
   // (depositReceived = JobMoney.depositSettled(job, billableTotal)), is not in
   // the diff and was re-read.
+  //
+  // JobMoney moved 29 Dec 2026, bb28cc492f38afe5 -> 9ec850f69ed36b79. --numstat
+  // reads 7 added, ZERO REMOVED: balanceKnown(), whether a cancelled job's kept
+  // amount was ever recorded. It is a yes or no, calls none of the functions
+  // transcribed above, and none calls it. All were re-read and still match.
   const pins = {
-    [JOB_MONEY]: "bb28cc492f38afe5",
+    [JOB_MONEY]: "9ec850f69ed36b79",
     [PROJECT_STATUS]: "a688a94835d554f5",
   };
   for (const [path, want] of Object.entries(pins)) {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Where the posts go, on the crew's fence plan (estimate/PostLayout.kt). -->
+    <string name="posts_go_show">Where the posts go</string>
+    <string name="posts_go_hide">Hide where the posts go</string>
+    <string name="posts_go_how">Hook the tape at the first letter and mark along the line, to the middle of each post. Measured off the drawing: check each length on site before you dig.</string>
+    <string name="posts_go_side">%1$s to %2$s: %3$s</string>
+    <string name="posts_go_gate_mark">%1$s (gate)</string>
+    <string name="posts_go_short_sections">Short sections: %1$s</string>
+    <string name="posts_go_more_than_ordered">Set this way it takes %1$d posts. The estimate worked out %2$d. Check what is on the truck before you leave.</string>
+    <string name="posts_go_wall">A gate here fastens to a wall: one of its two marks may be the wall, not a post in the ground.</string>
+</resources>

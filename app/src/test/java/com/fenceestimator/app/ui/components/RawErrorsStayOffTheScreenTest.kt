@@ -77,7 +77,10 @@ class RawErrorsStayOffTheScreenTest {
     }
 
     /** Raw exception text on its way to a screen, in the ways it was written. */
-    private val raw = Regex("""\b(it|e|error|failed|problem|ex|t)\.message\b|exceptionOrNull\(\)\?\.message|\.localizedMessage""")
+    private val raw = Regex(
+        """\b(it|e|error|failed|problem|ex|t|err|exception|throwable|cause|failure)\??\.message\b""" +
+            """|exceptionOrNull\(\)\?\.message|\.localizedMessage|\b(e|ex|err|exception|throwable)\.toString\(\)"""
+    )
 
     /** AdminScreen's `e` is a row of the error log, stored redacted; the log line is logcat only. */
     private val fine = Regex("""AdminScreen\.kt.*\be\.message\b|password reset request failed|"\$\{e::class\.simpleName\} \$\{e\.message\}"\.lowercase\(\)""")
@@ -103,5 +106,8 @@ class RawErrorsStayOffTheScreenTest {
         assertFalse(offenders("X.kt", ".onFailure { m = UiMessage(R.string.a, listOf(it.message.orEmpty())) }").isEmpty())
         assertFalse(offenders("X.kt", "context.getString(R.string.a, result.exceptionOrNull()?.message)").isEmpty())
         assertTrue(offenders("X.kt", "// Never error.message").isEmpty())
+        // The names the first scan did not know (review, 29 Dec).
+        for (shape in listOf("err.message", "exception.message", "cause?.message", "throwable.message", "e.toString()"))
+            assertFalse(shape, offenders("X.kt", "state = state.copy(problem = $shape)").isEmpty())
     }
 }

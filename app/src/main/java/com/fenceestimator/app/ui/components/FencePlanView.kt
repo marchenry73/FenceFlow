@@ -73,6 +73,8 @@ import com.fenceestimator.app.ui.theme.Space
  *   when the run is named here AND the drawing has a real scale (below). With
  *   no scale nothing is labelled no matter what is passed, because the
  *   20-units-per-foot fallback is a layout default and not a measurement.
+ * @param letters the ends and corners the crew's post marks are named by
+ *   ([com.fenceestimator.app.estimate.PostLayout]), each written beside its point.
  */
 @Composable
 fun FencePlanCanvas(
@@ -80,6 +82,7 @@ fun FencePlanCanvas(
     runs: List<FenceRun>,
     markers: List<SiteMarker>,
     labelLengthsForRunIds: Set<Long> = emptySet(),
+    letters: List<Pair<FencePoint, String>> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer()
@@ -287,9 +290,34 @@ fun FencePlanCanvas(
                     drawCircle(colour, radius = 13f, center = at)
                     drawCircle(Color.White, radius = 13f, center = at, style = Stroke(width = 3f))
                 }
+
+                // Last, so no gate or marker covers the name of a corner.
+                letters.forEach { (point, letter) -> drawPointLetter(measurer, place(point), letter) }
             }
         }
     }
+}
+
+/** A corner's letter, up and to the right of it, on the same white plate as a length. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPointLetter(
+    measurer: TextMeasurer,
+    at: Offset,
+    letter: String,
+) {
+    val layout = measurer.measure(
+        text = letter,
+        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PlanColors.fenceLine),
+    )
+    val topLeft = Offset(
+        (at.x + 12f).coerceIn(0f, (size.width - layout.size.width).coerceAtLeast(0f)),
+        (at.y - layout.size.height - 6f).coerceIn(0f, (size.height - layout.size.height).coerceAtLeast(0f)),
+    )
+    drawRect(
+        color = Color.White.copy(alpha = 0.85f),
+        topLeft = Offset(topLeft.x - 2f, topLeft.y),
+        size = Size(layout.size.width + 4f, layout.size.height.toFloat()),
+    )
+    drawText(layout, topLeft = topLeft)
 }
 
 /**

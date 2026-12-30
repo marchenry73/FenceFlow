@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,20 +32,24 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.SiteMarker
 import com.fenceestimator.app.estimate.PlanExtent
+import com.fenceestimator.app.estimate.PostLayout
 import com.fenceestimator.app.estimate.displayMeasure
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
 import com.fenceestimator.app.ui.components.EmptyState
+import com.fenceestimator.app.ui.components.FeetInches
 import com.fenceestimator.app.ui.components.GenericViewModelFactory
 import com.fenceestimator.app.ui.components.currentApp
 import com.fenceestimator.app.ui.components.label
@@ -102,6 +107,7 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
         return
     }
     val currentJob = job!!
+    val layout = remember(currentJob, runs) { PostLayout.of(runs, SurveyViewModel.drawingScale(currentJob)) }
 
     Scaffold(
         topBar = topBar
@@ -136,7 +142,7 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
             // to hang.
             val drawn = runs.filter { PlanExtent.hasSomethingToDraw(it) }
             if (drawn.isNotEmpty()) {
-                item { com.fenceestimator.app.ui.components.FencePlanCanvas(currentJob, drawn, markers) }
+                item { com.fenceestimator.app.ui.components.FencePlanCanvas(currentJob, drawn, markers, letters = layout.letters) }
                 item { com.fenceestimator.app.ui.components.FencePlanLegend(drawn, markers) }
             }
 
@@ -147,7 +153,7 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
                 item { EmptyState(stringResource(R.string.misc_crew_no_runs)) }
             } else {
                 items(runs.size) { index ->
-                    RunCard(currentJob, runs[index])
+                    RunCard(currentJob, runs[index], layout.byRun[runs[index].id])
                 }
             }
 
@@ -178,7 +184,7 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
 
 /** The spec for one run, in the terms a crew works in. No prices. */
 @Composable
-private fun RunCard(job: Job, run: FenceRun) {
+private fun RunCard(job: Job, run: FenceRun, posts: PostLayout.RunLayout?) {
     val context = LocalContext.current
     val points = FenceCodec.decodePoints(run.pointsEncoded)
     val gates = FenceCodec.decodeGates(run.gatesEncoded)
@@ -236,8 +242,58 @@ private fun RunCard(job: Job, run: FenceRun) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (posts != null) PostsOnTheTape(run.id, posts)
         }
     }
+}
+
+/**
+ * Folded away until asked for: most of the crew want the spec, one of them
+ * lays out the holes. Too few posts on the order is said either way, because
+ * the time to know is before the truck leaves.
+ */
+@Composable
+private fun PostsOnTheTape(runId: Long, posts: PostLayout.RunLayout) {
+    var open by rememberSaveable(runId) { mutableStateOf(false) }
+    val tape = { feet: Float -> FeetInches.format(PostLayout.toHalfInch(feet)) }
+
+    if (posts.short) Text(
+        stringResource(R.string.posts_go_more_than_ordered, posts.postsNeeded, posts.postsOrdered),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error
+    )
+    OutlinedButton(
+        onClick = { open = !open },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    ) { Text(stringResource(if (open) R.string.posts_go_hide else R.string.posts_go_show)) }
+    if (!open) return
+
+    Text(
+        stringResource(R.string.posts_go_how),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    posts.sides.forEach { side ->
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(
+                stringResource(R.string.posts_go_side, side.from, side.to, tape(side.feet)),
+                style = MaterialTheme.typography.titleSmall
+            )
+            val marks = side.marks.map { mark ->
+                if (mark.atGate) stringResource(R.string.posts_go_gate_mark, tape(mark.feet)) else tape(mark.feet)
+            }
+            Text(marks.joinToString("  ·  "), style = MaterialTheme.typography.bodyLarge)
+            if (side.shortSections.isNotEmpty()) Text(
+                stringResource(R.string.posts_go_short_sections, side.shortSections.joinToString(", ") { tape(it) }),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+    if (posts.gateOnWall) Text(
+        stringResource(R.string.posts_go_wall),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable

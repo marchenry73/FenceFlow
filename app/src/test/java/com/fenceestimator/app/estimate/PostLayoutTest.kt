@@ -1,0 +1,219 @@
+package com.fenceestimator.app.estimate
+
+import com.fenceestimator.app.data.FenceRun
+import com.fenceestimator.app.data.FenceType
+import com.fenceestimator.app.geometry.FenceCodec
+import com.fenceestimator.app.geometry.FencePoint
+import com.fenceestimator.app.geometry.GateMarker
+import com.fenceestimator.app.geometry.GateMounting
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** The marks the crew makes along the tape. Not seen on a phone. */
+class PostLayoutTest {
+
+    private val scale = 20f
+    private var nextId = 1L
+
+    /** Points and gate centres in feet. */
+    private fun run(
+        points: List<Pair<Int, Int>>,
+        gates: List<GateMarker> = emptyList(),
+        spacing: Float = 8f,
+        type: FenceType = FenceType.VINYL,
+        closed: Boolean = false,
+    ) = FenceRun(
+        id = nextId++, jobId = 1, fenceType = type, postSpacingFt = spacing, panelWidthFt = spacing, closedLoop = closed,
+        pointsEncoded = FenceCodec.encodePoints(points.map { FencePoint(it.first * scale, it.second * scale) }),
+        gatesEncoded = FenceCodec.encodeGates(gates)
+    )
+
+    private fun gate(x: Float, y: Float, width: Float, mounting: GateMounting = GateMounting.LINE) =
+        GateMarker(x * scale, y * scale, width, mounting)
+
+    private fun layout(run: FenceRun) = PostLayout.of(listOf(run), scale).byRun.getValue(run.id)
+    private fun PostLayout.Side.at() = marks.map { PostLayout.toHalfInch(it.feet) }
+
+    @Test
+    fun `a straight side, full sections and then the short one`() {
+        val l = layout(run(listOf(0 to 0, 42 to 0)))
+        val side = l.sides.single()
+        assertEquals("A" to "B", side.from to side.to)
+        assertEquals(listOf(0f, 8f, 16f, 24f, 32f, 40f, 42f), side.at())
+        assertEquals(1, side.shortSections.size)
+        assertEquals(2f, side.shortSections[0], 0.01f)
+        assertEquals(7, l.postsNeeded)
+        assertEquals("the order agrees", 7, l.postsOrdered)
+        assertFalse(l.short)
+    }
+
+    @Test
+    fun `a side that divides evenly has nothing to cut`() {
+        val side = layout(run(listOf(0 to 0, 40 to 0))).sides.single()
+        assertEquals(listOf(0f, 8f, 16f, 24f, 32f, 40f), side.at())
+        assertTrue(side.shortSections.isEmpty())
+    }
+
+    @Test
+    fun `the tape starts again at a corner, and the corner is one post`() {
+        val l = layout(run(listOf(0 to 0, 16 to 0, 16 to 24)))
+        assertEquals(listOf("A" to "B", "B" to "C"), l.sides.map { it.from to it.to })
+        assertEquals(listOf(0f, 8f, 16f), l.sides[0].at())
+        assertEquals(listOf(0f, 8f, 16f, 24f), l.sides[1].at())
+        assertEquals(6, l.postsNeeded)
+        assertEquals(6, l.postsOrdered)
+    }
+
+    @Test
+    fun `a gate keeps its width, and the fence starts again from its far post`() {
+        // Opening from 8 to 12.
+        val l = layout(run(listOf(0 to 0, 28 to 0), listOf(gate(10f, 1f, 4f))))
+        val side = l.sides.single()
+        assertEquals(listOf(0f, 8f, 12f, 20f, 28f), side.at())
+        assertEquals(listOf(false, true, true, false, false), side.marks.map { it.atGate })
+        assertEquals(5, l.postsNeeded)
+        assertEquals(5, l.postsOrdered)
+    }
+
+    @Test
+    fun `a gate off the panel lines takes a post the order did not count, and says so`() {
+        // 20 ft with a 4 ft gate from 6 to 10: 16 ft net is two panels in the
+        // takeoff, but on the ground it is 6 and then 10.
+        val l = layout(run(listOf(0 to 0, 20 to 0), listOf(gate(8f, 0f, 4f))))
+        assertEquals(listOf(0f, 6f, 10f, 18f, 20f), l.sides.single().at())
+        assertEquals(listOf(6f, 2f), l.sides.single().shortSections.map { PostLayout.toHalfInch(it) })
+        assertEquals(5, l.postsNeeded)
+        assertEquals(4, l.postsOrdered)
+        assertTrue(l.short)
+    }
+
+    @Test
+    fun `a wood corner is counted as one length by the order, and the layout says one more`() {
+        // LShapePanelCountTest pins the order's side of this: the owner's rule to change, not this screen's.
+        val l = layout(run(listOf(0 to 0, 35 to 0, 35 to 35), type = FenceType.WOOD))
+        assertEquals(11, l.postsNeeded)
+        assertEquals(10, l.postsOrdered)
+        val vinyl = layout(run(listOf(0 to 0, 35 to 0, 35 to 35)))
+        assertFalse(vinyl.short)
+    }
+
+    @Test
+    fun `a gate dropped by a corner starts at the corner and leaves no sliver`() {
+        // Centred 2.2 ft in: 0.2 ft of fence would be left before it.
+        val near = layout(run(listOf(0 to 0, 20 to 0), listOf(gate(2.2f, 0f, 4f)))).sides.single()
+        assertEquals(listOf(0f, 4f, 12f, 20f), near.at())
+        assertTrue(near.marks[0].atGate)
+        // The far end: the opening is moved, never made wider.
+        val far = layout(run(listOf(0 to 0, 20 to 0), listOf(gate(17.7f, 0f, 4f)))).sides.single()
+        assertEquals(listOf(0f, 8f, 16f, 20f), far.at())
+        assertEquals(listOf(false, false, true, true), far.marks.map { it.atGate })
+    }
+
+    @Test
+    fun `gates side by side share a post, and one wider than its side fills it`() {
+        val two = layout(run(listOf(0 to 0, 24 to 0), listOf(gate(12f, 0f, 4f), gate(16f, 0f, 4f)))).sides.single()
+        assertEquals(listOf(0f, 8f, 10f, 14f, 18f, 24f), two.at())
+        val wide = layout(run(listOf(0 to 0, 10 to 0), listOf(gate(5f, 0f, 16f)))).sides.single()
+        assertEquals(listOf(0f, 10f), wide.at())
+    }
+
+    @Test
+    fun `a loop has no loose end, wherever it was started`() {
+        val square = layout(run(listOf(0 to 0, 16 to 0, 16 to 16, 0 to 16), closed = true))
+        assertEquals(4, square.sides.size)
+        assertEquals("A", square.sides.last().to)
+        assertEquals(8, square.postsNeeded)
+        assertEquals(8, square.postsOrdered)
+        // Begun half way along a side: that side is still one side.
+        val midway = layout(run(listOf(8 to 0, 16 to 0, 16 to 16, 0 to 16, 0 to 0), closed = true))
+        assertEquals(listOf(16f, 16f, 16f, 16f), midway.sides.map { it.feet })
+        assertEquals(8, midway.postsNeeded)
+    }
+
+    @Test
+    fun `the wall a gate latches to is not a post`() {
+        val l = layout(run(listOf(0 to 0, 20 to 0), listOf(gate(18f, 0f, 4f, GateMounting.LATCHES_TO_WALL))))
+        assertEquals(listOf(0f, 8f, 16f, 20f), l.sides.single().at())
+        assertEquals(3, l.postsNeeded)
+        assertTrue(l.gateOnWall)
+        assertFalse(l.short)
+    }
+
+    @Test
+    fun `two joined runs name the post they share alike`() {
+        val back = run(listOf(0 to 0, 16 to 0))
+        val side = run(listOf(16 to 0, 16 to 16))
+        val plan = PostLayout.of(listOf(back, side), scale)
+        assertEquals("B", plan.byRun.getValue(back.id).sides[0].to)
+        assertEquals("B" to "C", plan.byRun.getValue(side.id).sides[0].let { it.from to it.to })
+        assertEquals(listOf("A", "B", "C"), plan.letters.map { it.second })
+        assertEquals(listOf("Z", "AA", "AB"), listOf(25, 26, 27).map { PostLayout.letterFor(it) })
+    }
+
+    @Test
+    fun `no layout is made up where nothing was measured`() {
+        val drawn = run(listOf(0 to 0, 42 to 0))
+        assertTrue("no scale", PostLayout.of(listOf(drawn), null).byRun.isEmpty())
+        val none = listOf(
+            drawn.copy(manualLinearFeet = 60f), drawn.copy(isTeardown = true),
+            drawn.copy(fenceType = FenceType.UNIVERSAL), drawn.copy(postSpacingFt = 0f),
+            drawn.copy(pointsEncoded = ""), run(listOf(5 to 5, 5 to 5), listOf(gate(5f, 5f, 4f)))
+        )
+        for (r in none) assertTrue("$r", PostLayout.of(listOf(r), scale).let { it.byRun.isEmpty() && it.letters.isEmpty() })
+    }
+
+    @Test
+    fun `the marks always end where the side ends and never go backwards`() {
+        val random = java.util.Random(29)
+        repeat(400) {
+            val corners = (0..1 + random.nextInt(4)).map { random.nextInt(120) to random.nextInt(120) }.distinct()
+            if (corners.size < 2) return@repeat
+            val gates = List(random.nextInt(4)) {
+                gate(random.nextFloat() * 120, random.nextFloat() * 120, 3f + random.nextInt(14))
+            }
+            val r = run(corners, gates, spacing = 6f + random.nextInt(3), closed = random.nextBoolean())
+            for (s in PostLayout.of(listOf(r), scale).byRun[r.id]?.sides.orEmpty()) {
+                assertEquals(0f, s.marks.first().feet, 0f)
+                assertEquals(s.feet, s.marks.last().feet, 0.05f)
+                s.marks.zipWithNext { a, b ->
+                    assertTrue("$s", b.feet > a.feet)
+                    if (!(a.atGate && b.atGate)) assertTrue("$s", b.feet - a.feet <= r.postSpacingFt + 0.05f)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a panel fence with no gate never raises the alarm, whatever its shape`() {
+        // The takeoff counts vinyl side by side, as the layout does: a red line here would be a false one.
+        val random = java.util.Random(30)
+        repeat(300) {
+            val corners = (0..1 + random.nextInt(5)).map { random.nextInt(150) to random.nextInt(150) }.distinct()
+            if (corners.size < 2) return@repeat
+            val r = run(corners, spacing = 6f + random.nextInt(3), closed = random.nextBoolean())
+            val l = PostLayout.of(listOf(r), scale).byRun[r.id] ?: return@repeat
+            // The takeoff may count one more (a loop with a near-straight point); never fewer.
+            assertFalse("$corners closed=${r.closedLoop}: ${l.postsNeeded} > ${l.postsOrdered}", l.short)
+        }
+    }
+
+    @Test
+    fun `the crew's plan shows it, in all three languages, and prices nothing`() {
+        val screen = file("java/com/fenceestimator/app/ui/crew/CrewFencePlanScreen.kt")
+        assertTrue("PostLayout.of(runs, SurveyViewModel.drawingScale(currentJob))" in screen)
+        assertTrue("letters = layout.letters" in screen)
+        fun words(dir: String) = Regex("<string name=\"([^\"]+)\">(.*)</string>")
+            .findAll(file("res/$dir/strings_post_layout.xml"))
+            .associate { it.groupValues[1] to Regex("%\\d\\$[sd]").findAll(it.groupValues[2]).map { g -> g.value }.sorted().toList() }
+        val en = words("values")
+        assertEquals(8, en.size)
+        assertEquals(en, words("values-es"))
+        assertEquals(en, words("values-fr"))
+    }
+
+    private fun file(rel: String) =
+        listOf(File("src/main/$rel"), File("app/src/main/$rel")).first { it.isFile }.readText()
+}

@@ -622,9 +622,13 @@ object PdfExporter {
             // A cancelled job owes only what was kept, and the paper says so:
             // it used to ask for the whole fence.
             val owedAgainst = JobMoney.owedAgainst(job, billable)
-            if (job.cancelledAt != null) totalRow(labels.keptAfterCancel, currency.format(owedAgainst))
+            // Cancelled with no kept amount recorded: the paper said "amount
+            // kept $0.00, balance due $0.00", a fact nobody had entered. The
+            // job screen shows no balance then, and neither does this.
+            val balanceKnown = JobMoney.balanceKnown(job)
+            if (job.cancelledAt != null && balanceKnown) totalRow(labels.keptAfterCancel, currency.format(owedAgainst))
             totalRow(labels.amountPaid, currency.format(JobMoney.netPaid(job)))
-            totalRow(
+            if (balanceKnown) totalRow(
                 labels.balanceDue,
                 currency.format(JobMoney.stillOwed(job, owedAgainst)),
                 bold = true

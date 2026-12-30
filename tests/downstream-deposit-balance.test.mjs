@@ -173,7 +173,12 @@ const ok = (label, cond, detail = "") => {
 // one new definition is owedAgainst(): what a balance is measured against once
 // a job is cancelled (the kept amount). It calls none of the names transcribed
 // below, and none of them calls it.
-const JOB_MONEY_FINGERPRINT = "bb28cc492f38afe5";
+//
+// Moved 29 Dec 2026, bb28cc492f38afe5 -> 9ec850f69ed36b79. --numstat reads 7
+// added, ZERO REMOVED: balanceKnown(), whether a cancelled job's kept amount
+// was ever recorded. It answers yes or no and touches none of the names
+// transcribed below, which were re-read against the Kotlin and still match.
+const JOB_MONEY_FINGERPRINT = "9ec850f69ed36b79";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8").split(String.fromCharCode(13)).join(""))
   .digest("hex").slice(0, 16);

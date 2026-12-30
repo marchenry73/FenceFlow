@@ -54,6 +54,17 @@ class CancelledJobMoneyTest {
     }
 
     @Test
+    fun `the invoice prints no kept amount and no balance that nobody recorded`() {
+        assertFalse(JobMoney.balanceKnown(gone.copy(cancellationRetained = null)))
+        assertTrue(JobMoney.balanceKnown(gone))
+        assertTrue(JobMoney.balanceKnown(gone.copy(cancellationRetained = 0.0)))
+        assertTrue(JobMoney.balanceKnown(gone.copy(cancelledAt = null, cancellationRetained = null)))
+        val pdf = File("src/main/java/com/fenceestimator/app/estimate/PdfExporter.kt").readText()
+        assertTrue("job.cancelledAt != null && balanceKnown) totalRow(labels.keptAfterCancel" in pdf)
+        assertTrue("if (balanceKnown) totalRow(\n                labels.balanceDue" in pdf.replace("\r\n", "\n"))
+    }
+
+    @Test
     fun `materials ordered for a cancelled job were still paid for`() {
         assertTrue(gone.cancelledAfterOrdering)
         // Reports adds it beside the won jobs, so it must never be one of them.

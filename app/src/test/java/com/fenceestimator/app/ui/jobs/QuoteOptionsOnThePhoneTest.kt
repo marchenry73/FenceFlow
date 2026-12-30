@@ -139,6 +139,18 @@ class QuoteOptionsOnThePhoneTest {
         assertTrue("only an option this phone holds", "optionJumps.filter { jump -> jump.syncId in optionIds }" in screen)
     }
 
+    @Test
+    fun `an option opens in place of the one on screen, so Back is one step`() {
+        // Good, Better, Good, Better each stacked another job screen (review, 29 Dec).
+        val screen = File(root, "ui/jobs/JobDetailScreen.kt").readText()
+        assertTrue("optionIds[jump.syncId]?.let(onOpenOption)" in screen)
+        val nav = File(root, "MainActivity.kt").readText().replace(Regex("\\s+"), " ")
+        assertTrue(
+            "onOpenOption = { id -> navController.navigate(Routes.jobDetail(id)) " +
+                "{ popUpTo(Routes.JOB_DETAIL) { inclusive = true } } }" in nav
+        )
+    }
+
     // --- The read never becomes a write, and the screen keeps its order. ---
 
     private val root = listOf(File("src/main/java/com/fenceestimator/app"), File("app/src/main/java/com/fenceestimator/app"))

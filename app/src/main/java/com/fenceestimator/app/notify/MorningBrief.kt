@@ -65,7 +65,9 @@ class MorningBrief(
         if (ServiceGate.remembered(context)?.allowed == false) return@withLock
         val who = settledSession(session) ?: return@withLock
         if (who.isGuestDemo || !overrunAlertsFor(who)) return@withLock
-        if (!timing.mayRing()) return@withLock
+        // Fresh figures even with the app open: it says its piece once, and opening
+        // the app at ten past seven would say it from last night's copy.
+        if (!timing.mayRing(freshEvenOnScreen = true)) return@withLock
 
         val jobs = repository.getVisibleJobs()
         val brief = briefOf(jobs, now, workdayHours(), if (who.canSeeMoney) owedOnFinished(jobs) else 0.0)
@@ -130,10 +132,15 @@ class MorningBrief(
     companion object {
         private const val KEY_ON = "on"
         private const val KEY_TOLD = "told_on"
-        /** 910_001 is the weekly summary, 910_002 "signed in on another phone" (DeviceClaimPush). */
-        private const val NOTIFICATION_ID = 910_003
+        /**
+         * Clear of the late-job alerts, which are 900_000 + the job's number
+         * (OverdueWatcher): 910_003 was job 10003's, and either could take
+         * the other's place on the phone.
+         */
+        private const val NOTIFICATION_ID = 1_000_003
         private const val MAX_JOBS = 5
         internal const val WAITING_DAYS = 3
+        internal const val STALE_DAYS = 30
 
         /** This phone's own, never the company's: one person wants it and another does not. */
         private fun prefs(context: Context) = context.getSharedPreferences("morning_brief", Context.MODE_PRIVATE)
@@ -150,12 +157,36 @@ class MorningBrief(
             // The shortcut's rule for "today", but only work the customer agreed to.
             val today = AppShortcuts.todaysJobs(jobs.filter { it.isWon }, now, workdayHours)
                 .sortedWith(compareBy<Job> { it.scheduledDate }.thenBy { it.id })
-            val before = JobSchedule.addDays(now, -WAITING_DAYS)
-            val waiting = jobs.count {
-                it.status == JobStatus.SENT && it.cancelledAt == null && (it.quoteSentAt ?: it.updatedAt) <= before
-            }
+            val waiting = waitingQuotes(jobs, now)
             val real = if (owed >= 1.0) owed else 0.0
             return if (today.isEmpty() && waiting == 0 && real == 0.0) null else Brief(today, waiting, real)
+        }
+
+        /**
+         * The customers still owing an answer, not the rows marked sent.
+         *
+         * Good, Better and Best are three sent jobs for one customer, and when
+         * she approves Better the other two stay "sent" for good: counted by
+         * row, one quote read as three, and an answered one as two waiting
+         * every morning after. The phone does not hold which jobs are options
+         * of each other, so it goes by the customer and address: one count
+         * for each, and none once a job of theirs was agreed after the quote
+         * went out. A quote older than [STALE_DAYS] is no longer news.
+         */
+        internal fun waitingQuotes(jobs: List<Job>, now: Long): Int {
+            val newest = JobSchedule.addDays(now, -WAITING_DAYS)
+            val oldest = JobSchedule.addDays(now, -STALE_DAYS)
+            fun who(job: Job) = (job.customerName.trim() + "|" + job.address.trim()).lowercase()
+            fun sentAt(job: Job) = job.quoteSentAt ?: job.updatedAt
+            val answered = jobs.filter { it.isWon }.groupBy(::who)
+            val waiting = jobs.filter { job ->
+                job.status == JobStatus.SENT && job.cancelledAt == null && sentAt(job) in oldest..newest &&
+                    (who(job) == "|" || answered[who(job)].orEmpty().none { won ->
+                        // A won job that kept no date of its agreement is taken as the answer.
+                        (listOfNotNull(won.quoteApprovedAt, won.signedAt).maxOrNull() ?: Long.MAX_VALUE) >= sentAt(job)
+                    })
+            }
+            return waiting.count { who(it) == "|" } + waiting.filter { who(it) != "|" }.distinctBy(::who).size
         }
     }
 }

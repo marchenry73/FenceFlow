@@ -57,6 +57,32 @@ class MorningBriefTest {
     }
 
     @Test
+    fun `three options are one quote waiting, and none once she agreed to one of them`() {
+        fun option(id: Long, status: JobStatus = JobStatus.SENT) =
+            sent(id, daysAgo(5)).copy(status = status, customerName = "Ana Ruiz", address = "12 Elm St")
+        // Good, Better and Best, all still out: one customer owes an answer.
+        assertEquals(1, brief(option(1), option(2), option(3).copy(customerName = " ana ruiz "))!!.waiting)
+        // She approved Better yesterday; Good and Best stay "sent" for good.
+        val better = option(2, JobStatus.ACCEPTED).copy(quoteApprovedAt = daysAgo(1))
+        assertNull(brief(option(1), better, option(3)))
+        // Signed on the phone instead, or agreed by an app that kept no date.
+        assertNull(brief(option(1), option(2, JobStatus.ACCEPTED).copy(signedAt = daysAgo(1))))
+        assertNull(brief(option(1), option(2, JobStatus.ACCEPTED)))
+        // A job of hers agreed BEFORE this quote went out is another fence: this one still waits.
+        val lastYear = option(9, JobStatus.COMPLETED).copy(quoteApprovedAt = daysAgo(200))
+        assertEquals(1, brief(option(1), lastYear)!!.waiting)
+        // A cancelled job answers nothing, and another customer is counted on her own.
+        val other = sent(7, daysAgo(4)).copy(customerName = "Bo Chen", address = "3 Oak Ave")
+        assertEquals(2, brief(option(1), better.copy(cancelledAt = 1L), other)!!.waiting)
+    }
+
+    @Test
+    fun `a quote nobody answered in a month stops ringing the phone every morning`() {
+        assertNull(brief(sent(1, daysAgo(MorningBrief.STALE_DAYS + 1))))
+        assertEquals(1, brief(sent(1, daysAgo(MorningBrief.STALE_DAYS - 1)))!!.waiting)
+    }
+
+    @Test
     fun `a morning with nothing to say says nothing, and cents of rounding are not a debt`() {
         assertNull(brief())
         assertNull(brief(sent(1, daysAgo(1)), owed = 0.4))
@@ -85,7 +111,12 @@ class MorningBriefTest {
         assertTrue("prefs.getBoolean(KEY_ON, false)" in src)
         assertTrue("if (who.canSeeMoney) owedOnFinished(jobs) else 0.0" in src)
         assertTrue("who.isGuestDemo || !overrunAlertsFor(who)" in src)
-        assertTrue(src.indexOf("timing.mayRing()") in 0 until src.indexOf("repository.getVisibleJobs()"))
+        // Fresh even with the app open: said once, it must not be said from last night's copy.
+        assertTrue(src.indexOf("timing.mayRing(freshEvenOnScreen = true)") in 0 until src.indexOf("repository.getVisibleJobs()"))
+        assertTrue(
+            "if (onScreen() && !freshEvenOnScreen) return true" in
+                file("java/com/fenceestimator/app/notify/BackgroundAlerts.kt")
+        )
         assertTrue("app.morningBrief.checkOnce()" in file("java/com/fenceestimator/app/notify/BackgroundAlerts.kt"))
         assertTrue("morningBrief.start()" in file("java/com/fenceestimator/app/FenceEstimatorApp.kt"))
         for (screen in listOf("SettingsScreen", "PersonalSettingsScreen"))

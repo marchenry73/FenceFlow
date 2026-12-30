@@ -87,6 +87,34 @@ class SignUpRulesTest {
     }
 
     @Test
+    fun `a sign-up the auth server refuses is one plain sentence, never its machine code`() {
+        // The auth client's shape: a code where a database has a sentence.
+        val refused = RestException(
+            "over_email_send_rate_limit", "Auth API error: over_email_send_rate_limit", 429,
+            "email rate limit exceeded\nURL: https://example.supabase.co/auth/v1/signup"
+        )
+        // What the form printed before: the code, twice.
+        assertTrue((SignUpRules.failureMessage(refused).args.single() as String).contains("over_email_send_rate_limit"))
+        assertEquals(UiMessage(R.string.vm_sign_up_failed), SignUpRules.signUpFailure(refused).ui)
+        assertEquals(
+            UiMessage(R.string.vm_no_signal_try_again),
+            SignUpRules.signUpFailure(java.net.UnknownHostException("Unable to resolve host")).ui
+        )
+        val ours = UiMessageException(UiMessage(R.string.acct_password_min_sign_up))
+        assertEquals(ours.ui, SignUpRules.signUpFailure(ours).ui)
+    }
+
+    @Test
+    fun `a setup call waits for the one before it, whatever else frees the buttons`() {
+        val vm = java.io.File("src/main/java/com/fenceestimator/app/ui/account/AccountViewModel.kt").readText()
+        for (call in listOf("createCompany", "claimCompanySetup", "joinCompany")) {
+            assertTrue(call, Regex("fun $call\\([^=]*\\) = setUp\\(").containsMatchIn(vm))
+        }
+        assertTrue("if (setupCallOut) return" in vm)
+        assertTrue("whenDone = { setupCallOut = false }" in vm)
+    }
+
+    @Test
     fun `our own message passes through, no signal says so, nothing to say falls back`() {
         val ours = UiMessage(R.string.vm_team_code_not_valid)
         assertEquals(ours, SignUpRules.failureMessage(UiMessageException(ours)))

@@ -129,7 +129,8 @@ class PlanExtentTest {
         // while the crew's own screen showed no plan at all.
         assertTrue(
             "the crew plan no longer draws through the shared canvas",
-            crew.contains("FencePlanCanvas(currentJob, drawn, markers)")
+            // The letters name the corners for the post marks (29 Dec); the three before them are the picture.
+            crew.contains("FencePlanCanvas(currentJob, drawn, markers, letters = layout.letters)")
         )
 
         val view = source("ui/components/FencePlanView.kt")

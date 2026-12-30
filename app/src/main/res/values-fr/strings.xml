@@ -1885,6 +1885,7 @@
     <string name="vm_signed_in">Connexion réussie</string>
     <string name="vm_account_created">Compte créé</string>
     <string name="vm_account_check_email">Presque terminé. Ouvrez l\'email que nous venons d\'envoyer à %1$s et touchez le lien, puis connectez-vous ici. Si cette adresse avait déjà un compte, connectez-vous avec son mot de passe.</string>
+    <string name="vm_sign_up_failed">Le compte n\'a pas pu être créé. Vérifiez l\'adresse email et le mot de passe, ou réessayez dans quelques minutes.</string>
     <string name="acct_password_min_sign_up">Utilisez au moins 8 caractères.</string>
     <string name="vm_team_code_not_valid">Ce code d\'équipe n\'est pas bon. C\'est le long code de l\'invitation du propriétaire (lettres, chiffres et tirets). Copiez-le à nouveau et collez-le ici.</string>
     <string name="vm_business_created">Entreprise créée</string>

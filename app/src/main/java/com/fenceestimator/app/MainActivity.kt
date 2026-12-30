@@ -1012,6 +1012,10 @@ fun FenceEstimatorNavHost(startDestination: String = Routes.JOBS) {
                 onWriteMail = { to, job -> navController.navigate(Routes.mailWrite(to = to, job = job)) },
                 onMailPhotos = { to, job, photos -> navController.navigate(Routes.mailWrite(to = to, job = job, photos = photos)) },
                 onOpenJob = { id -> navController.navigate(Routes.jobDetail(id)) },
+                // In place of this one: Good to Better and back again is not a pile to walk Back through.
+                onOpenOption = { id ->
+                    navController.navigate(Routes.jobDetail(id)) { popUpTo(Routes.JOB_DETAIL) { inclusive = true } }
+                },
                 onDeleted = { navController.popBackStack(Routes.JOBS, inclusive = false) }
             )
         }

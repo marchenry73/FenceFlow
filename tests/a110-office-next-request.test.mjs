@@ -126,7 +126,12 @@ const office = new Function(
 // (the kept amount). The six helpers transcribed below were re-read against the
 // Kotlin and still match; nextRequestAmount is unchanged, only the total its
 // phone caller hands it for a cancelled job is now the kept amount.
-const JOB_MONEY_FINGERPRINT = "bb28cc492f38afe5";
+//
+// Moved 29 Dec 2026, bb28cc492f38afe5 -> 9ec850f69ed36b79. --numstat reads 7
+// added, ZERO REMOVED: balanceKnown(), whether a cancelled job's kept amount
+// was ever recorded. It answers yes or no, reads no helper transcribed below,
+// and only the invoice calls it. The helpers were re-read and still match.
+const JOB_MONEY_FINGERPRINT = "9ec850f69ed36b79";
 const jobMoneyNow = createHash("sha256")
   .update(readFileSync("app/src/main/java/com/fenceestimator/app/estimate/JobMoney.kt", "utf8")
     .split(String.fromCharCode(13)).join(""))

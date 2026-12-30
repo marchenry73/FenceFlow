@@ -112,7 +112,10 @@ class AccountViewModel(
             _state.value = _state.value.copy(
                 signedInEmail = email,
                 profile = result.getOrNull(),
-                profileFetchFailed = result.isFailure
+                profileFetchFailed = result.isFailure,
+                // Somebody is in (a saved face, another screen): "open the
+                // email" is over, and must not come back at the next sign-out.
+                signUpNotice = null
             )
         }
     }
@@ -155,9 +158,7 @@ class AccountViewModel(
         try {
             SupabaseModule.signUp(email.trim(), password)
         } catch (e: Exception) {
-            throw if (com.fenceestimator.app.cloud.looksLikeNoNetwork(e)) {
-                UiMessageException(UiMessage(R.string.vm_no_signal_try_again))
-            } else e
+            throw SignUpRules.signUpFailure(e)
         }
         val signedIn = runCatching { SupabaseModule.currentUserEmail() }.getOrNull() != null
         _state.value = _state.value.copy(signUpNotice = SignUpRules.signUpNotice(signedIn, email))
@@ -183,12 +184,25 @@ class AccountViewModel(
         _state.value = _state.value.copy(justSignedIn = false)
     }
 
-    fun createCompany(companyName: String, ownerName: String) = run(UiMessage(R.string.vm_business_created)) {
+    /**
+     * One setup call at a time. The screen holds its three buttons on `busy`,
+     * but `busy` is shared: Recalculate totals on the same screen could finish
+     * first, free the buttons, and a second tap made a second company.
+     */
+    private var setupCallOut = false
+
+    private fun setUp(successMessage: UiMessage, block: suspend () -> Unit) {
+        if (setupCallOut) return
+        setupCallOut = true
+        run(successMessage, whenDone = { setupCallOut = false }, block = block)
+    }
+
+    fun createCompany(companyName: String, ownerName: String) = setUp(UiMessage(R.string.vm_business_created)) {
         SupabaseModule.createCompany(companyName.trim(), ownerName.trim())
     }
 
     /** Attaches this account to a company FenceFlowApp set up in advance. */
-    fun claimCompanySetup(setupCode: String, ownerName: String) = run(UiMessage(R.string.vm_you_are_set_up)) {
+    fun claimCompanySetup(setupCode: String, ownerName: String) = setUp(UiMessage(R.string.vm_you_are_set_up)) {
         SupabaseModule.claimCompanySetup(setupCode, ownerName)
     }
 
@@ -196,7 +210,7 @@ class AccountViewModel(
         companyId: String,
         memberName: String,
         requestedRole: com.fenceestimator.app.cloud.UserRole?
-    ) = run(UiMessage(R.string.vm_joined_business)) {
+    ) = setUp(UiMessage(R.string.vm_joined_business)) {
         if (!SignUpRules.looksLikeTeamCode(companyId)) {
             throw UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
         }
@@ -301,6 +315,7 @@ class AccountViewModel(
         successMessage: UiMessage,
         fromSignInForm: Boolean = false,
         quietUnlessSignedIn: Boolean = false,
+        whenDone: () -> Unit = {},
         block: suspend () -> Unit
     ) {
         viewModelScope.launch {
@@ -340,6 +355,7 @@ class AccountViewModel(
                 lastSignInEmail = signedInHere ?: _state.value.lastSignInEmail,
                 justSignedIn = _state.value.justSignedIn || signedInHere != null
             )
+            whenDone()
         }
     }
 }

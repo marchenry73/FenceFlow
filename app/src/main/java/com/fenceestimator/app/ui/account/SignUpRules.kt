@@ -70,6 +70,18 @@ internal object SignUpRules {
         }
 
     /**
+     * A sign-up the auth server refused. Its exception carries a machine code
+     * ("over_email_send_rate_limit") where a database's carries a sentence,
+     * and a rate limit only happens for an address with no account yet, so one
+     * fixed sentence is said for all of them.
+     */
+    fun signUpFailure(error: Throwable): UiMessageException = when {
+        error is UiMessageException -> error
+        looksLikeNoNetwork(error) -> UiMessageException(UiMessage(R.string.vm_no_signal_try_again))
+        else -> UiMessageException(UiMessage(R.string.vm_sign_up_failed))
+    }
+
+    /**
      * What the account screen shows when a call fails. Never `error.message`:
      * postgrest-kt puts the URL and every header (the access token among
      * them) in it. [shownError] keeps the server's own sentence only.
