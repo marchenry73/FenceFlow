@@ -7891,7 +7891,7 @@ async function setAlertMuted(key, muted){
   if (muted) next.add(key); else next.delete(key);
   mutedAlerts = next;
   renderDash();
-  await saveMutedAlerts();
+  await saveMutedAlerts('alertPrefSaveNote', [[key, muted]]);
 }
 
 /* ALL OF THEM AT ONCE, in one write.
@@ -7908,7 +7908,7 @@ async function setAllAlerts(on){
   mutedAlerts = next;
   renderAlertPrefs();
   renderDash();
-  await saveMutedAlerts();
+  await saveMutedAlerts('alertPrefSaveNote', ALERT_DEFS.map(a => [a.key, !on]));
 }
 
 /* The one write of this person's choices. Answers null, or why it failed.
@@ -7933,7 +7933,7 @@ function saveNotifPrefs(columns){
       if (!who || notifPrefsFor !== who || !notifPrefsRead) failed = 'the saved choices could not be read';
       else {
         const { error } = await db.from('notification_prefs').upsert({
-          user_id: who, ...columns(), updated_at: new Date().toISOString()
+          user_id: who, ...(await columns(who)), updated_at: new Date().toISOString()
         }, { onConflict: 'user_id' });
         if (error) failed = error.message || 'refused';
       }
@@ -7946,9 +7946,38 @@ function saveNotifPrefs(columns){
   return turn;
 }
 
-// Says so beside the switches that were pressed when it did not save.
-async function saveMutedAlerts(noteId = 'alertPrefSaveNote'){
-  const failed = await saveNotifPrefs(() => ({ muted_alerts: Array.from(mutedAlerts) }));
+/* Writes only what was pressed (`changes`, [key, muted] pairs) onto the list
+ * as it is stored NOW. The phone writes the same list (AlertPrefs.kt), and the
+ * copy in memory was read when this page loaded: writing it whole put back an
+ * alert switched on from the phone since. A list that cannot be read now is
+ * written from memory, as before. Says so beside the switches that were
+ * pressed when it did not save. */
+let mutedChangesWaiting = [];
+async function saveMutedAlerts(noteId = 'alertPrefSaveNote', changes = []){
+  mutedChangesWaiting.push(changes);
+  const apply = (set, list) => list.forEach(([k, m]) => { if (m) set.add(k); else set.delete(k); });
+  const failed = await saveNotifPrefs(async who => {
+    let stored = null;
+    try {
+      const { data, error } = await db.from('notification_prefs')
+        .select('muted_alerts').eq('user_id', who).maybeSingle();
+      if (!error) stored = new Set(data?.muted_alerts || []);
+    } catch (e) { /* offline: what is in memory is written */ }
+    if (!stored) return { muted_alerts: Array.from(mutedAlerts) };
+    apply(stored, changes);
+    // On screen: the stored list, with the presses still waiting their turn.
+    if (notifPrefsFor === who) {
+      const shown = new Set(stored);
+      mutedChangesWaiting.slice(mutedChangesWaiting.indexOf(changes) + 1).forEach(c => apply(shown, c));
+      const moved = shown.size !== mutedAlerts.size || [...shown].some(k => !mutedAlerts.has(k));
+      mutedAlerts = shown;
+      // Redrawn only when the other device changed something, so a box just
+      // ticked here is not redrawn under the finger.
+      if (moved) { renderDash(); renderAlertPrefs(); renderBriefPrefs(); }
+    }
+    return { muted_alerts: Array.from(stored) };
+  });
+  mutedChangesWaiting.splice(mutedChangesWaiting.indexOf(changes), 1);
   const note = $(noteId);
   if (note) note.textContent = failed ? tr('alertPrefSaveFailed') : '';
 }
@@ -7981,7 +8010,7 @@ function renderBriefPrefs(){
   }).join('') + '</div><span id="briefPrefSaveNote" role="status" style="color:var(--bad);font-size:12px"></span>';
   el.querySelectorAll('input[data-brief-key]').forEach(cb => cb.addEventListener('change', () => {
     cb.closest('label')?.classList.toggle('off', !cb.checked);
-    setBriefPref(cb.dataset.briefKey, cb.checked);
+    return setBriefPref(cb.dataset.briefKey, cb.checked);
   }));
   if (typeof renderMorningEmail === 'function') renderMorningEmail();
 }
@@ -8064,10 +8093,11 @@ async function setBriefPref(key, on){
   const pref = briefPrefList().find(p => p.key === key);
   if (!pref) return;
   const next = new Set(mutedAlerts);
-  if (pref.on(true) === on) next.add(key); else next.delete(key);
+  const muted = pref.on(true) === on;
+  if (muted) next.add(key); else next.delete(key);
   mutedAlerts = next;
   renderDash();
-  await saveMutedAlerts('briefPrefSaveNote');
+  await saveMutedAlerts('briefPrefSaveNote', [[key, muted]]);
 }
 
 function renderAlertPrefs(){

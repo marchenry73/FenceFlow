@@ -51,9 +51,11 @@ function office({ row = SAVED, money = true, lang = "en", items = [], jobs = [] 
   const db = { from: (t) => {
     assert.equal(t, "notification_prefs");
     return {
-      select: () => ({ eq: (k, v) => ({ maybeSingle: async () => {
+      // `hold` delays the page's own read ('*') only; a save reads the stored
+      // list first (a808), and that read is not the one these tests hold back.
+      select: (cols) => ({ eq: (k, v) => ({ maybeSingle: async () => {
         assert.equal(k, "user_id");
-        if (net.hold) await net.hold;
+        if (net.hold && cols === "*") await net.hold;
         return net.readError ? { data: null, error: net.readError } : { data: net.row, error: null };
       } }) }),
       upsert: async (r) => {
