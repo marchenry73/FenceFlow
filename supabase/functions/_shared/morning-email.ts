@@ -19,8 +19,10 @@ export type Lang = "en" | "es" | "fr";
 export const MORNING_JOB_COLUMNS =
   "sync_id, status, customer_name, address, created_at, referral_source, first_contact_at, scheduled_date, " +
   "estimated_duration_hours, assigned_employee_sync_id, cancelled_at, quote_sent_at, quote_last_sent_at, quote_viewed_at, quote_approved_at, signed_at, " +
-  "reapproval_required_at, accepted_total, signed_contract_total, amount_paid";
-export const MORNING_MONEY_COLUMNS = ", contract_total, refunded_amount, deposit_amount";
+  "reapproval_required_at";
+/** Every column with a price in it; only "owed" reads them (under seesMoney). */
+export const MORNING_MONEY_COLUMNS =
+  ", accepted_total, signed_contract_total, amount_paid, contract_total, refunded_amount, deposit_amount";
 
 export interface MorningJob {
   sync_id: string;

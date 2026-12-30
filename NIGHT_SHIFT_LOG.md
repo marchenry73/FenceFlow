@@ -5504,3 +5504,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** first open box of the 30 Dec inventory; the phone's alert switches (29 Dec) made the office's whole-list write a lost-tap fault on every office save.
 - **Strongest argument against:** one more round trip per tick, and the read-then-write still has a window of milliseconds (a real fix is a server-side merge, an SQL function, not worth an rNN for this). a524's fake was changed (hold only the `'*'` read); its properties are unchanged, but it is an edit to a test.
 - **Tests:** a808 7 (canary runs the old save, re-mute reproduced); a524 25 and a114 10 green; whole website suite 6490 / 6358 pass / 0 fail / 130 skipped / 2 todo. Android not re-run: no Kotlin changed, and the Android tests that read dashboard.html read only the alert keys (AlertChoicesTest), unchanged. Not run: a browser.
+
+## 2026-12-30 ~01:45-02:10: the morning email goes once and reads no price it cannot show (a809)
+- **What:** r143 (NOT APPLIED, edited in place): `morning_email_due` = hour window AND `last_day is null or last_day < today` AND the profile is still OWNER/MANAGER of that company. `_shared/morning-email.ts`: the three price columns moved from the base list to `MORNING_MONEY_COLUMNS`.
+- **Why:** the three reader items of the 30 Dec inventory; one is a second letter, one an outside call every ten minutes for nothing, one a read of prices the reader may not see.
+- **Strongest argument against:** `<` instead of "distinct" means a `last_day` written wrongly into the future (a clock fault) silences that person until the date passes; nothing writes one but `greatest()` of real days. The role check is a join on every row at each 10-minute tick (one row per person who switched it on: tiny).
+- **Tests:** a809 4, a802 17 green; red before by reading only. Whole website suite: see the commit. Not run: Postgres, Deno, Android (no Kotlin changed).

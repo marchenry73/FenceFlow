@@ -107,11 +107,20 @@ end $f$;
 revoke all     on function public.set_my_morning_email(boolean, integer, text, text) from public, anon;
 grant  execute on function public.set_my_morning_email(boolean, integer, text, text) to authenticated;
 
--- Due: their hour has come today, not three hours ago, and today's has not gone.
+-- Due: their hour has come today, not three hours ago, and no letter has gone
+-- for today or later. "Later": a switch saved from a browser in a zone behind
+-- the last one keeps the day the letter went there (greatest() above), which is
+-- tomorrow here; "is distinct from" sent a second letter that morning.
+-- And only somebody still the owner or a manager of that company: anybody else
+-- is skipped by the function, and was claimed (and the function called) every
+-- day for nothing. The row stays, so a manager made one again gets it again.
 create or replace function private.morning_email_due(m public.morning_emails)
 returns boolean language sql stable set search_path to '' as $f$
     select extract(hour from (now() at time zone m.timezone)) between m.send_hour and m.send_hour + 2
-       and m.last_day is distinct from (now() at time zone m.timezone)::date
+       and (m.last_day is null or m.last_day < (now() at time zone m.timezone)::date)
+       and exists (select 1 from public.profiles p
+                    where p.id = m.profile_id and p.company_id = m.company_id
+                      and p.role::text in ('OWNER', 'MANAGER'))
 $f$;
 revoke all on function private.morning_email_due(public.morning_emails) from public, anon, authenticated;
 
