@@ -133,7 +133,10 @@ export function perFootPayForJob(jobFeet, workers, rate, completed){
    with every edit, and each move put the same credit into a new week's file.
    So with no shift of theirs the completion dates the credit whenever the job
    has one, before the cutover too. `datedBy` says which of the three it was;
-   'edit' (no shift, no completed_at) is the one date that can still move. */
+   'edit' (no shift, no completed_at) is the one date that can still move.
+   `wasDatedAt` is the edit that dated such a credit before: the week's file
+   made just before the change left it for that later week, so the export
+   names it there (payrollDatedByCompletion) instead of dropping it unsaid. */
 /** One credit per PER_FOOT worker per COMPLETED job: their share and pay,
     dated by the job's completion (the old rule before the cutover, above). */
 export function perFootCredits(jobsIn, shifts, emps, allRuns){
@@ -167,7 +170,12 @@ export function perFootCredits(jobsIn, shifts, emps, allRuns){
         rate, pay: perFootPayForJob(feet, pf.length, rate, true),
         lastShiftEnd: ends.length ? ends[ends.length - 1] : null,
         finishedAt: earnedAt(j.completed_at, ends.length ? ends[ends.length - 1] : null, j.updated_at),
-        datedBy: earnedBy(j.completed_at, ends.length ? ends[ends.length - 1] : null)
+        datedBy: earnedBy(j.completed_at, ends.length ? ends[ends.length - 1] : null),
+        // The date the rule before this one went by (no shift, finished before
+        // the cutover: the last edit). A file made by that rule may have left
+        // the credit for the edit's week, where it no longer is.
+        ...(!ends.length && j.updated_at && Date.parse(j.completed_at) < Date.parse(PAY_BY_COMPLETION_SINCE)
+          ? { wasDatedAt: j.updated_at } : {})
       });
     });
   });

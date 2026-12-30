@@ -95,7 +95,10 @@ class AlertChoices(
                     muted = muted ?: it.muted,
                     // Kept when it was tapped again meanwhile: that tap has its own turn.
                     tapped = if (it.tapped[key] == on) it.tapped - key else it.tapped,
-                    notSaved = muted == null
+                    // Only the next tap takes the word away: another switch's
+                    // save landing after this one failed would wipe it, and
+                    // this switch has gone back with nothing said.
+                    notSaved = it.notSaved || muted == null
                 )
             }
         }

@@ -1094,6 +1094,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     payrollWholeWeeks:'Whole weeks only, starting %s \u2014 overtime is a weekly rule, so part of a week cannot be paid out of it.',
     payrollBlankRate:'Anyone with no rate on file has a blank rate and a blank pay cell, not $0.00.',
     payrollDatedByEdit:'In this file, check it was not paid before: %s. Nobody clocked in on the job and it has no finish day, so its per-foot pay goes by the week the job was last changed, and a later change moves it.',
+    payrollDatedByCompletion:'Not in this file, check it was paid: %s. Nobody clocked in on the job, so its per-foot pay now counts in the week the job was finished, not the week the job was last changed.',
     payrollDatedEarlier:'Not in this file, check it was paid: %s. The date is the week the job was first marked finished. Per-foot pay counts in that week, but the crew member worked on the job again later.',
     payrollEstimateNote:'These are estimates from the approved hours in FenceFlowApp. Nothing is filed and nobody is paid from this file.',
     timesheetHead:'Weekly timesheet',

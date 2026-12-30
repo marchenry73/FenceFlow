@@ -185,7 +185,12 @@ object PostLayout {
             if (last > SAME_MARK_FT && run.postSpacingFt - last > SAME_MARK_FT) {
                 shorts += last
                 // One section on its own has nothing to share its shortness with.
-                if (bays > 1 && spacesEvenly(run.fenceType)) even += EvenPiece(from, to, bays, (to - from) / bays)
+                // Nor is it offered for under an inch a section: on the tape
+                // that read "3 sections of 8'" for a piece of 23' 11 1/2".
+                val each = (to - from) / bays
+                if (bays > 1 && spacesEvenly(run.fenceType) && run.postSpacingFt - each >= EVEN_WORTH_FT) {
+                    even += EvenPiece(from, to, bays, each)
+                }
             }
         }
 
@@ -228,6 +233,8 @@ object PostLayout {
     private const val MIN_PIECE_FT = 0.5f
     /** Half an inch. */
     private const val SAME_MARK_FT = 1f / 24f
+    /** An inch. */
+    private const val EVEN_WORTH_FT = 1f / 12f
     private const val MIN_SPACING_FT = 1f
     private const val MAX_BAYS = 500f
 }

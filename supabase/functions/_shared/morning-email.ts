@@ -160,7 +160,13 @@ export function morningFacts(
     .filter((j) => {
       if (j.status !== "SENT" && j.status !== "DRAFT") return false;
       if (!j.quote_sent_at || agreed(j) || j.reapproval_required_at) return false;
-      const facts = j as unknown as Record<string, unknown>;
+      // By the facts every reader has. The money columns are read only for who
+      // may see money (a809), and "money is on it, so it never runs out" would
+      // list a quote for the owner that the manager beside him never sees.
+      const facts = {
+        status: j.status, quote_approved_at: j.quote_approved_at, signed_at: j.signed_at,
+        reapproval_required_at: j.reapproval_required_at,
+      };
       return !quoteExpiryOf(facts, j, nowMs).expired && waited(j.quote_last_sent_at ?? j.quote_sent_at) >= QUOTE_WAITING_DAYS;
     })
     .map((j) => ({ ...line(j), days: waited(j.quote_last_sent_at ?? j.quote_sent_at), opened: !!j.quote_viewed_at }))

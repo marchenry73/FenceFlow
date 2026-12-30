@@ -41355,10 +41355,24 @@ $('exportPayroll').addEventListener('click',async ()=>{
     const at = new Date(c.finishedAt).getTime();
     return c.datedBy !== 'edit' && at >= window._repExport?.from && at <= window._repExport?.to;
   });
+  // Until a807 a credit nobody clocked on was dated by the job's last edit. A
+  // job finished one week and touched the next (a payment recorded on Monday)
+  // was left out of the first week's file, for the second; dated by completion
+  // now, it is in neither. Named in the edit's week, for four weeks after the
+  // finish: nothing records which files were paid, and a note on every old job
+  // ever edited would be read by nobody.
+  const movedEarlier = footPay.filter(c => c.pay > 0 && c.wasDatedAt && c.datedBy === 'completion'
+    && new Date(c.wasDatedAt) - new Date(c.finishedAt) > 0
+    && new Date(c.wasDatedAt) - new Date(c.finishedAt) <= 28 * 864e5);
+  const creditsNamed = list => list.map(c =>
+    [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
+      + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ');
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
   if (!inWindow.length && !footInWindow.length) {
-    $('payrollNote').textContent = tr('payrollNothing');
+    const asked = at => new Date(at).getTime() >= window._repExport?.from && new Date(at).getTime() <= window._repExport?.to;
+    const left = movedEarlier.filter(c => asked(c.wasDatedAt) && !asked(c.finishedAt));
+    $('payrollNote').textContent = [tr('payrollNothing'), ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
     return;
   }
   // WHAT IT LEFT BEHIND, in numbers. Payroll pays approved hours only --
@@ -41393,6 +41407,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // In this file only because of the day the job was last edited: it may have
   // been in an earlier file under an earlier date.
   const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit');
+  const datedByCompletion = movedEarlier.filter(c => weeks.has(wk(c.wasDatedAt)) && !weeks.has(wk(c.finishedAt)));
   // Overtime comes from company_settings, so this handler has to wait for it.
   // ot.ok === false means the read FAILED, which is not the same fact as "the
   // company has set nothing" -- the note says so rather than quietly
@@ -41413,6 +41428,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
   if (datedByEdit.length) notes.push(tr('payrollDatedByEdit', datedByEdit.map(c =>
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
+  if (datedByCompletion.length) notes.push(tr('payrollDatedByCompletion', creditsNamed(datedByCompletion)));
   // The disclaimer the Pay tab carries (payBody) travels with the file by
   // sitting beside the button that makes it, because it cannot travel INSIDE
   // the file: see below.

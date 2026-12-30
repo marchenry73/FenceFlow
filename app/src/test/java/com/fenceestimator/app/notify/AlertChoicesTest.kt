@@ -66,6 +66,28 @@ class AlertChoicesTest {
     }
 
     @Test
+    fun `a failed save is still said when another switch tapped meanwhile saves`() = runBlocking {
+        val s = Server()
+        s.choices.load()
+        val gate = CompletableDeferred<Unit>()
+        s.hold = gate
+        s.down = true
+        val first = launch(Dispatchers.Unconfined) { s.choices.set("job_overdue", false) }
+        val second = launch(Dispatchers.Unconfined) { s.choices.set("no_deposit", false) }
+        // The first write is waiting at the gate; it fails, then the signal is back for the second.
+        s.hold = CompletableDeferred<Unit>().also { later ->
+            launch(Dispatchers.Unconfined) { first.join(); s.down = false; later.complete(Unit) }
+        }
+        gate.complete(Unit)
+        first.join(); second.join()
+        assertEquals(setOf("no_deposit"), s.row)
+        assertTrue("its switch went back", s.state.isOn("job_overdue"))
+        assertTrue("and the screen still says something was not saved", s.state.notSaved)
+        s.choices.set("job_overdue", false)
+        assertFalse(s.state.notSaved)
+    }
+
+    @Test
     fun `choices that cannot be read are not shown as all on`() = runBlocking {
         val s = Server("job_overdue")
         s.down = true

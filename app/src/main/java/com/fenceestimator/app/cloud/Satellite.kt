@@ -15,14 +15,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -151,9 +146,8 @@ object Satellite {
      * fired its own download of a tile whose first download hadn't even
      * finished yet.
      */
-    private val inFlightLock = Mutex()
-    private val inFlight = HashMap<String, Deferred<Picture?>>()
     private val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = SharedCalls<String, Picture?>(fetchScope)
 
     private fun tileKey(z: Int, x: Int, y: Int) = "$z/$x/$y"
 
@@ -206,29 +200,14 @@ object Satellite {
         // call at every step, and the tile would be read and decoded again
         // each time and never drawn until it stopped.
         withContext(Dispatchers.IO) {
-            store(cacheDir).get(z, x, y)?.let { decode(it) }?.also { tileCache.put(key, it) }
+            val asked = synchronized(this@Satellite) { forgotten }
+            store(cacheDir).get(z, x, y)?.let { decode(it) }?.also {
+                // Not back into memory when [forget] ran while it was being read.
+                synchronized(this@Satellite) { if (asked == forgotten) tileCache.put(key, it) }
+            }
         }?.let { return it }
         if (!online || !SupabaseModule.isConfigured) return null
-
-        val deferred = inFlightLock.withLock {
-            inFlight.getOrPut(key) {
-                fetchScope.async { downloadTile(z, x, y, key, cacheDir) }
-            }
-        }
-        return try {
-            deferred.await()
-        } finally {
-            // Also when this caller was cancelled: a lock that had to be
-            // waited for would throw at once and leave the entry behind.
-            withContext(NonCancellable) {
-                inFlightLock.withLock {
-                    // Only the entry that is still THIS deferred is ours to
-                    // remove -- a slow download that finishes after a newer
-                    // request already replaced it must not clear the newer one.
-                    if (inFlight[key] === deferred) inFlight.remove(key)
-                }
-            }
-        }
+        return inFlight.await(key) { downloadTile(z, x, y, key, cacheDir) }
     }
 
     private fun decode(tile: TileStore.Tile): Picture? =

@@ -1080,6 +1080,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     payrollWholeWeeks:'Solo semanas completas, desde el %s \u2014 el tiempo extra es una regla semanal, as\u00ed que no se puede pagar parte de una semana.',
     payrollBlankRate:'Quien no tenga tarifa registrada queda con la tarifa y el pago en blanco, no en $0.00.',
     payrollDatedByEdit:'Está en este archivo, compruebe que no se pagó antes: %s. Nadie fichó en el trabajo y no tiene día de finalización, así que su pago por pie va por la semana en que el trabajo se modificó por última vez, y un cambio posterior lo mueve.',
+    payrollDatedByCompletion:'No está en este archivo, compruebe que se pagó: %s. Nadie fichó en el trabajo, así que su pago por pie ahora cuenta en la semana en que el trabajo se terminó, no en la semana en que se modificó por última vez.',
     payrollDatedEarlier:'No está en este archivo, compruebe que se pagó: %s. La fecha es la semana en que el trabajo se marcó terminado por primera vez. El pago por pie cuenta en esa semana, pero la persona volvió a trabajar en él después.',
     payrollEstimateNote:'Son estimados a partir de las horas aprobadas en FenceFlowApp. No se declara nada y a nadie se le paga desde este archivo.',
     timesheetHead:'Hoja de horas semanal',

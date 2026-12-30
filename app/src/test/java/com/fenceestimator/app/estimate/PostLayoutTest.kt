@@ -64,6 +64,19 @@ class PostLayoutTest {
     }
 
     @Test
+    fun `even spacing is not offered for under an inch a section`() {
+        // 24 ft at 8' 0 1/4": two full sections and one a half inch short. Evenly
+        // is 3 of 8', which the tape prints the same as the spacing it should beat.
+        val side = layout(run(listOf(0 to 0, 24 to 0), spacing = 8.02f, type = FenceType.WOOD)).sides.single()
+        assertEquals("still a short section to cut", 1, side.shortSections.size)
+        assertEquals(PostLayout.toHalfInch(8.02f), PostLayout.toHalfInch(24f / 3), 0f)
+        assertTrue(side.even.isEmpty())
+        // An inch and a half a section is worth saying.
+        val worth = layout(run(listOf(0 to 0, 47 to 0), spacing = 8f, type = FenceType.WOOD)).sides.single()
+        assertEquals(listOf(6 to PostLayout.toHalfInch(47f / 6)), worth.even.map { it.sections to PostLayout.toHalfInch(it.eachFt) })
+    }
+
+    @Test
     fun `chain link is spaced evenly piece by piece, each side of a gate`() {
         // 30 ft at 10, a 4 ft gate from 12 to 16: 12 then 14 of fence.
         val side = layout(run(listOf(0 to 0, 30 to 0), listOf(gate(14f, 0f, 4f)), spacing = 10f,
