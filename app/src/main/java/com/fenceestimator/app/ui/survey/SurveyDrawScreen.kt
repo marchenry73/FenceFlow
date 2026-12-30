@@ -322,7 +322,7 @@ fun SurveyDrawScreen(
     // away and back); this map is just which of those this SCREEN has
     // already asked for, so the same tile is never requested twice from one
     // sitting at the canvas.
-    val satelliteTiles = remember { mutableStateMapOf<String, Bitmap>() }
+    val satelliteTiles = remember { mutableStateMapOf<String, Satellite.Picture>() }
     val online by app.connectivity.online.collectAsState()
     /** A gate the user tapped, held until they confirm taking it off. */
     var pendingGateRemoval by remember(selectedRunId) {
@@ -531,7 +531,7 @@ fun SurveyDrawScreen(
                     }
                 }
             is SurveyViewModel.SiteLocationResult.Failed -> {
-                satelliteError = result.message
+                satelliteError = context.getString(result.message)
                 satelliteOn = false
             }
         }
@@ -1378,7 +1378,8 @@ fun SurveyDrawScreen(
                     (viewZoom * 10).toInt(), (viewPan.x / 24f).toInt(), (viewPan.y / 24f).toInt()
                 ) {
                     val anchor = satelliteAnchor
-                    if (!satelliteOn || anchor == null || !online ||
+                    // Also with no signal: what this phone already holds is shown.
+                    if (!satelliteOn || anchor == null ||
                         canvasSize.width == 0 || canvasSize.height == 0
                     ) return@LaunchedEffect
                     val transform = viewTransform(
@@ -1392,7 +1393,8 @@ fun SurveyDrawScreen(
                             satelliteTiles[key] = cached
                         } else {
                             launch {
-                                Satellite.fetchTile(anchor.zoom, tx, ty)?.let { satelliteTiles[key] = it }
+                                Satellite.fetchTile(anchor.zoom, tx, ty, context.cacheDir, online)
+                                    ?.let { satelliteTiles[key] = it }
                             }
                         }
                     }
@@ -3139,6 +3141,20 @@ fun SurveyDrawScreen(
                             )
                         }
                     }
+                }
+
+                // Who the picture belongs to: its providers ask for it beside
+                // the map. Under the drawing, not on it, and there from the
+                // moment satellite is on, so the drawing does not jump when
+                // the first tile lands.
+                if (satelliteOn) {
+                    Text(
+                        satelliteTiles.values.map { it.credit }.filter { it.isNotEmpty() }.distinct()
+                            .sorted().joinToString(" | ").ifEmpty { " " },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.sm)
+                    )
                 }
 
             }
@@ -6176,10 +6192,8 @@ private fun visibleSatelliteTiles(anchor: SatelliteAnchor, transform: FitTransfo
  *
  * The grid is always drawn first when there is no photo, satellite tiles
  * layered on top of it rather than instead of it: a tile that hasn't loaded
- * yet (or a phone with no signal at all -- satelliteTiles is simply never
- * populated when offline, see the fetch effect in SurveyDrawScreen) leaves
- * the grid showing through instead of a blank void, which is what "offline
- * shows the grid as today" means in practice.
+ * yet (or, with no signal, one this phone holds no copy of) leaves the grid
+ * showing through instead of a blank void.
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSurveyBackground(
     bmp: Bitmap?,
@@ -6190,7 +6204,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSurveyBackgroun
     pxPerFt: Float,
     satelliteOn: Boolean,
     satelliteAnchor: SatelliteAnchor?,
-    satelliteTiles: Map<String, Bitmap>,
+    satelliteTiles: Map<String, Satellite.Picture>,
     showGridLabels: Boolean = true
 ) {
     if (bmp != null) {
@@ -6211,7 +6225,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSurveyBackgroun
             val topLeftScreen = transform.toCanvas(FencePoint(topLeftContent.x, topLeftContent.y))
             val span = (satelliteAnchor.tileContentSpan() * transform.scale).toInt().coerceAtLeast(1)
             drawImage(
-                image = tileBmp.asImageBitmap(),
+                image = tileBmp.bitmap.asImageBitmap(),
                 dstOffset = androidx.compose.ui.unit.IntOffset(topLeftScreen.x.toInt(), topLeftScreen.y.toInt()),
                 dstSize = IntSize(span, span)
             )
@@ -6253,7 +6267,7 @@ private fun MagnifierLoupe(
     pxPerFt: Float,
     satelliteOn: Boolean,
     satelliteAnchor: SatelliteAnchor?,
-    satelliteTiles: Map<String, Bitmap>,
+    satelliteTiles: Map<String, Satellite.Picture>,
     baseScale: Float,
     segmentFeet: List<Float>,
     /** Every run on the job, so the loupe shows what he is aiming AT. */

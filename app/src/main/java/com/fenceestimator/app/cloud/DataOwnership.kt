@@ -82,6 +82,8 @@ class DataOwnership(
             runCatching { java.io.File(context.filesDir, name).deleteRecursively() }
         }
         runCatching { java.io.File(context.cacheDir, "pdfs").deleteRecursively() }
+        // The customers' properties from above.
+        runCatching { Satellite.forget(context.cacheDir) }
     }
 
     private val companyKey = stringPreferencesKey("local_data_company_id")

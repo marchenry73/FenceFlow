@@ -3489,7 +3489,7 @@ class SurveyViewModel(
     /** What came of trying to place the job on a map. */
     sealed interface SiteLocationResult {
         data class Ready(val lat: Double, val lon: Double) : SiteLocationResult
-        data class Failed(val message: String) : SiteLocationResult
+        data class Failed(@androidx.annotation.StringRes val message: Int) : SiteLocationResult
     }
 
     /**
@@ -3505,12 +3505,12 @@ class SurveyViewModel(
      */
     suspend fun ensureSiteLocation(): SiteLocationResult {
         val current = job.value ?: repository.getJob(jobId)
-            ?: return SiteLocationResult.Failed("This job hasn't finished loading yet.")
+            ?: return SiteLocationResult.Failed(com.fenceestimator.app.R.string.sat_place_not_ready)
         val lat = current.siteLat
         val lon = current.siteLon
         if (lat != null && lon != null) return SiteLocationResult.Ready(lat, lon)
         if (current.address.isBlank()) {
-            return SiteLocationResult.Failed("This job has no address yet, so there is nowhere to look.")
+            return SiteLocationResult.Failed(com.fenceestimator.app.R.string.sat_place_no_address)
         }
         return when (val geocoded = com.fenceestimator.app.cloud.Satellite.geocode(current.address)) {
             is com.fenceestimator.app.cloud.Satellite.GeocodeResult.Ok -> {

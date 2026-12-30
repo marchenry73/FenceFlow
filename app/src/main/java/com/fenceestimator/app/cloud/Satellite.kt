@@ -3,25 +3,30 @@ package com.fenceestimator.app.cloud
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.annotation.StringRes
 import com.fenceestimator.app.BuildConfig
+import com.fenceestimator.app.R
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
 import java.net.URLEncoder
 
 /*
@@ -111,8 +116,21 @@ object SatelliteMath {
 }
 
 /**
+ * What to say for quote-map's refusal to place an address. Its own sentence
+ * is English only; and only a miss (or an address too short to try) is the
+ * address's fault. Out here so a test can ask it without Android's LruCache.
+ */
+@StringRes
+internal fun placeRefused(status: Int): Int = when (status) {
+    400, 404 -> R.string.sat_place_not_found
+    429 -> R.string.sat_place_busy
+    else -> R.string.sat_place_try_again
+}
+
+/**
  * Fetches the two things quote-map serves -- geocoding and imagery tiles --
- * and caches the tiles in memory. Both endpoints are keyless and public (see
+ * and keeps the tiles in memory and, for as long as they allow, in a
+ * [TileStore]. Both endpoints are keyless and public (see
  * quote-map's own header comment and its `verify_jwt = false` entry in
  * supabase/config.toml), exactly as the dashboard calls them with a bare
  * `fetch`/`<img src>` and no Authorization header, so this does the same.
@@ -124,7 +142,7 @@ object Satellite {
      *  under the memory a few dozen decoded 256x256 JPEGs actually cost. */
     private const val TILE_CACHE_SIZE = 160
 
-    private val tileCache = object : LruCache<String, Bitmap>(TILE_CACHE_SIZE) {}
+    private val tileCache = object : LruCache<String, Picture>(TILE_CACHE_SIZE) {}
 
     /**
      * Coalesces concurrent requests for the same tile. A pinch-zoom gesture
@@ -134,7 +152,7 @@ object Satellite {
      * finished yet.
      */
     private val inFlightLock = Mutex()
-    private val inFlight = HashMap<String, Deferred<Bitmap?>>()
+    private val inFlight = HashMap<String, Deferred<Picture?>>()
     private val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun tileKey(z: Int, x: Int, y: Int) = "$z/$x/$y"
@@ -149,24 +167,45 @@ object Satellite {
         }
     }
 
+    /** A decoded tile, and who the picture must be credited to. */
+    class Picture(val bitmap: Bitmap, val credit: String)
+
+    private var tileStore: TileStore? = null
+
+    @Synchronized
+    private fun store(cacheDir: File): TileStore =
+        tileStore ?: TileStore(File(cacheDir, TileStore.DIR)).also { tileStore = it }
+
+    /** Drops every tile, from memory and from the phone, and stops the downloads that would bring one back. */
+    fun forget(cacheDir: File) {
+        fetchScope.coroutineContext.cancelChildren()
+        tileCache.evictAll()
+        store(cacheDir).clear()
+    }
+
     /** A tile already sitting in memory, if any -- never touches the network. */
-    fun cachedTile(z: Int, x: Int, y: Int): Bitmap? = tileCache.get(tileKey(z, x, y))
+    fun cachedTile(z: Int, x: Int, y: Int): Picture? = tileCache.get(tileKey(z, x, y))
 
     /**
-     * Fetches one 256x256 imagery tile through quote-map's `action=tile`,
-     * caching it in memory so panning back over the same ground never
-     * re-downloads it. Returns null on any failure (offline, no imagery,
-     * decode failure) -- callers fall back to drawing the grid, exactly as
-     * the spec for this feature requires.
+     * One 256x256 imagery tile: from memory, then from the phone's own
+     * [TileStore], and only then through quote-map's `action=tile`. With no
+     * signal it stops before that last step, so a property looked at earlier
+     * today still has its picture. Returns null on any failure (no copy, no
+     * imagery, decode failure) -- callers fall back to drawing the grid,
+     * exactly as the spec for this feature requires.
      */
-    suspend fun fetchTile(z: Int, x: Int, y: Int): Bitmap? {
+    suspend fun fetchTile(z: Int, x: Int, y: Int, cacheDir: File, online: Boolean): Picture? {
         cachedTile(z, x, y)?.let { return it }
-        if (!SupabaseModule.isConfigured) return null
         val key = tileKey(z, x, y)
+        withContext(Dispatchers.IO) { store(cacheDir).get(z, x, y)?.let { decode(it) } }?.let {
+            tileCache.put(key, it)
+            return it
+        }
+        if (!online || !SupabaseModule.isConfigured) return null
 
         val deferred = inFlightLock.withLock {
             inFlight.getOrPut(key) {
-                fetchScope.async { downloadTile(z, x, y, key) }
+                fetchScope.async { downloadTile(z, x, y, key, cacheDir) }
             }
         }
         return try {
@@ -181,7 +220,10 @@ object Satellite {
         }
     }
 
-    private suspend fun downloadTile(z: Int, x: Int, y: Int, key: String): Bitmap? =
+    private fun decode(tile: TileStore.Tile): Picture? =
+        BitmapFactory.decodeByteArray(tile.bytes, 0, tile.bytes.size)?.let { Picture(it, tile.credit) }
+
+    private suspend fun downloadTile(z: Int, x: Int, y: Int, key: String, cacheDir: File): Picture? =
         withContext(Dispatchers.IO) {
             try {
                 // The key says "this is FenceFlowApp", which is what
@@ -192,10 +234,17 @@ object Satellite {
                     "?action=tile&z=$z&y=$y&x=$x&apikey=${BuildConfig.SUPABASE_KEY}"
                 val response = client.get(url)
                 if (!response.status.isSuccess()) return@withContext null
-                val bytes: ByteArray = response.body()
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@withContext null
-                tileCache.put(key, bitmap)
-                bitmap
+                val tile = TileStore.Tile(
+                    response.body(), TileStore.creditFrom(response.headers["X-Imagery-Attribution"])
+                )
+                val picture = decode(tile) ?: return@withContext null
+                // [forget] may have run while this was on its way.
+                ensureActive()
+                tileCache.put(key, picture)
+                store(cacheDir).put(
+                    z, x, y, tile, TileStore.freshFor(response.headers["Cache-Control"], response.headers["Age"])
+                )
+                picture
             } catch (e: Exception) {
                 null
             }
@@ -203,15 +252,14 @@ object Satellite {
 
     sealed interface GeocodeResult {
         data class Ok(val lat: Double, val lon: Double, val matched: String) : GeocodeResult
-        data class Failed(val reason: String) : GeocodeResult
+        data class Failed(@StringRes val reason: Int) : GeocodeResult
     }
 
     @Serializable
     private data class GeocodeResponse(
         val lat: Double? = null,
         val lon: Double? = null,
-        val matched: String = "",
-        val error: String? = null
+        val matched: String = ""
     )
 
     /**
@@ -222,27 +270,23 @@ object Satellite {
      */
     suspend fun geocode(address: String): GeocodeResult = withContext(Dispatchers.IO) {
         if (!SupabaseModule.isConfigured) {
-            return@withContext GeocodeResult.Failed("Cloud isn't set up on this build.")
+            return@withContext GeocodeResult.Failed(R.string.sat_place_try_again)
         }
         val trimmed = address.trim()
-        if (trimmed.length < 8) {
-            return@withContext GeocodeResult.Failed("This job has no address yet, so there is nowhere to look.")
-        }
+        if (trimmed.isEmpty()) return@withContext GeocodeResult.Failed(R.string.sat_place_no_address)
+        if (trimmed.length < 8) return@withContext GeocodeResult.Failed(R.string.sat_place_not_found)
         try {
             val url = "${BuildConfig.SUPABASE_URL}/functions/v1/quote-map?action=geocode&address=" +
                 URLEncoder.encode(trimmed, "UTF-8")
             val response = client.get(url)
             val text = response.bodyAsText()
             val parsed = runCatching { json.decodeFromString(GeocodeResponse.serializer(), text) }.getOrNull()
-            when {
-                parsed?.lat != null && parsed.lon != null -> GeocodeResult.Ok(parsed.lat, parsed.lon, parsed.matched)
-                parsed?.error != null -> GeocodeResult.Failed(parsed.error)
-                else -> GeocodeResult.Failed("Could not place that address. It usually needs the city and ZIP.")
-            }
-        } catch (e: HttpRequestTimeoutException) {
-            GeocodeResult.Failed("Timed out looking up that address.")
+            if (parsed?.lat != null && parsed.lon != null) GeocodeResult.Ok(parsed.lat, parsed.lon, parsed.matched)
+            else GeocodeResult.Failed(placeRefused(response.status.value))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            GeocodeResult.Failed("Could not check that address just now.")
+            GeocodeResult.Failed(R.string.sat_place_try_again)
         }
     }
 }

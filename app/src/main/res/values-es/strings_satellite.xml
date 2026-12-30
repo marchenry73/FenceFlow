@@ -20,9 +20,17 @@
 
     <!-- Shown while satellite is on but the phone has no connection. The
          grid still draws underneath (it always does, as the base layer) so
-         tracing is never actually blocked; this just says why the imagery
-         itself isn't there. -->
-    <string name="sat_offline_note">No hay señal por ahora, así que se muestra la cuadrícula en lugar de la foto. Puedes seguir dibujando; la imagen vuelve a aparecer en cuanto el teléfono se reconecte.</string>
+         tracing is never actually blocked, and what this phone loaded
+         lately is still drawn (TileStore); this says why the rest of the
+         imagery isn't there. -->
+    <string name="sat_offline_note">No hay señal por ahora. La foto se ve solo donde este teléfono la cargó hace poco; en el resto se muestra la cuadrícula. Puedes seguir dibujando; lo demás aparece en cuanto el teléfono se reconecte.</string>
+
+    <!-- Why satellite went back off: the property could not be placed. -->
+    <string name="sat_place_no_address">Este trabajo todavía no tiene dirección, así que no hay dónde buscar.</string>
+    <string name="sat_place_not_found">No se encontró esa dirección en el mapa. Normalmente hacen falta la ciudad y el código postal.</string>
+    <string name="sat_place_busy">Demasiadas consultas al mapa en este momento. Espera un minuto e inténtalo de nuevo.</string>
+    <string name="sat_place_try_again">No se pudo buscar esa dirección en este momento. Inténtalo de nuevo cuando tengas buena señal.</string>
+    <string name="sat_place_not_ready">Este trabajo todavía se está cargando. Inténtalo de nuevo en un momento.</string>
 
     <!-- Shown in LayersDialog once the grid has been zoomed out past what
          satellite imagery can fully cover at this job's own site latitude

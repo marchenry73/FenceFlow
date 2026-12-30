@@ -20,9 +20,17 @@
 
     <!-- Shown while satellite is on but the phone has no connection. The
          grid still draws underneath (it always does, as the base layer) so
-         tracing is never actually blocked; this just says why the imagery
-         itself isn't there. -->
-    <string name="sat_offline_note">No signal right now, so the grid is showing instead of the photo. Tracing still works; imagery fills back in once the phone reconnects.</string>
+         tracing is never actually blocked, and what this phone loaded
+         lately is still drawn (TileStore); this says why the rest of the
+         imagery isn't there. -->
+    <string name="sat_offline_note">No signal right now. The photo shows only where this phone loaded it recently, and the grid shows everywhere else. Tracing still works; the rest fills in once the phone reconnects.</string>
+
+    <!-- Why satellite went back off: the property could not be placed. -->
+    <string name="sat_place_no_address">This job has no address yet, so there is nowhere to look.</string>
+    <string name="sat_place_not_found">Could not find that address on the map. It usually needs the city and ZIP.</string>
+    <string name="sat_place_busy">Too many map requests just now. Wait a minute and try again.</string>
+    <string name="sat_place_try_again">Could not look up that address just now. Try again when you have good signal.</string>
+    <string name="sat_place_not_ready">This job is still loading. Try again in a moment.</string>
 
     <!-- Shown in LayersDialog once the grid has been zoomed out past what
          satellite imagery can fully cover at this job's own site latitude
