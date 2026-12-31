@@ -2,17 +2,28 @@
 
 The other half (the phone, `app/`) works in its own copy. What is open for both is in NIGHT_SHIFT.md; this file says what this half did with it. Nothing here is live.
 
-**Next free: test a817 (up to a849), SQL r146.**
+**Next free: test a818 (up to a849), SQL r147.**
 
 ## OWNER: the order for going live (reviewed twice 30 Dec; try every SQL file on the copy first)
 
 1. SQL r125 to r136, r138, r139, in number order. (r137 waits until every phone has the next app build.)
 2. Deploy the functions: stripe-webhook and square-webhook together, then payment-receipt, morning-email (JWT check off, as `supabase/config.toml` has it), guest-trial, stripe-connect, then quote-view, lead-intake, create-payment-link, send-follow-ups, attention-sweep, mail-send, mail-connect, invite-crew, hoa-letter. Do NOT set `STRIPE_CONNECT_WEBHOOK_SECRET`. Do not change `GUEST_TRIAL_PEPPER`.
-3. SQL r140 (missed receipts) and r143 (morning email), then r141, r144, r145 (these three need nothing else).
+3. SQL r140 (missed receipts) and r143 (morning email), then r141, r144, r145, r146 (these four need nothing else).
 4. Push the website. Reload any office tab left open.
 5. SQL r142, LAST. It is the only file with a hard order: the page that is live today stops showing "Withdrawn approvals" once r142 has run, the new page works before and after it.
 
-On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All six may be run twice. If one stops with "lock timeout", nothing changed: run it again. r140 and r143 end with a list of checks, now with one for pg_net: every row must say true.
+On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All seven may be run twice. If one stops with "lock timeout", nothing changed: run it again. r140 and r143 end with a list of checks, now with one for pg_net: every row must say true.
+
+## Done 30 Dec (18:40 cycle)
+
+**A company outside New York gets its own clock** (LIVE by this branch's code and SQL; a817, r146 NOT APPLIED). The time zone defaults to New York and nothing asked.
+- [x] A Los Angeles owner who switched follow-ups on without touching the time zone box: "no emails before 8:00" ended at 5 in the morning there. A company that never saved now starts on this computer's zone. Website push only.
+- [x] The alerts (the sweep that runs with the office closed) keep a zone of their own that no screen shows and the page never sent, so quiet hours ran on New York for everybody. It goes with the alerts switch now, and follows the time zone box when that is saved. Website push only.
+- [x] A company that already has a zone that is not this computer's reads so under the box (en/es/fr). Nothing is changed for it.
+- [x] A company that never opened Automation: receipts and approval letters were dated by New York. The office leaves its computer's zone there once, every switch off (r146). It never touches a row that exists. This is the "receipt's date" line left open by the 16:15 cycle.
+- [x] A zone the list lacks (Detroit, Boise) showed an empty box; it is added to the list.
+- [x] Found beside it: when the follow-up settings could not be read, Save wrote the defaults over them (everything off). It refuses now and says why.
+- Limits: a company that only uses the phone still gets New York (see "For the phone worker"). The first owner or manager to open the office decides, so one on a trip gives the wrong zone; the line under the box says so later, but a plan without the Automation tab does not show it. The right-to-cancel deadline has its own zone setting (r61) and was left alone.
 
 ## Done 30 Dec (16:15 cycle: independent review of today's three commits)
 
@@ -104,6 +115,7 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## For the phone worker
 
+- When r146 is live: an owner or manager signing in could call `note_company_time_zone(p_timezone)` once with the phone's zone (`ZoneId.systemDefault().id`). It does nothing when the company has a settings row. Without it a phone-only company's receipts stay dated by New York.
 - The office now notes down what each payroll file held (r145: `payroll_filed()` and `note_payroll_file(p_weeks, p_shifts, p_credits)`, both SEE_PAY). The phone's file is not noted, so the office can say "in no payroll file made here yet" about pay that a phone file had. When r145 is live, the phone should send the same after sharing its file (shape corrected 30 Dec 16:15, it is what `website/js/lib/payroll-filed.mjs` `fileHeld` sends): Sundays as dates; shifts `{k: "<shift sync id>:<employee sync id>", w: Sunday, h: true if paid by the hour, f: paid hours (hourly only)}`; per-foot pay `{k: "<employee sync id>:<job sync id>", w, f: feet share, p: pay}`, none with pay 0. A shift or pay without `k` or `w` is refused whole (22023).
 - The phone's sign-up says only "Account created" when a confirmation is needed, takes 6-character passwords where the website wants 8, shows a raw database error for a mistyped team code, and its three setup buttons are not held while busy.
 - The phone may show the same "Paid in full" on a manager's save until r139 is live; nothing to change in the app for it.
@@ -112,6 +124,7 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## See it on screen
 
+- Time zone: the Automation tab, pick a Timezone that is not this computer's, Save. Look for the line under the box, "Quiet hours and the dates on receipts go by … but this computer is on …". Pick the right one, Save: the line goes. Check 360px and dark mode.
 - Automation tick boxes: the Automation tab, "Sales follow-up emails" and "Automation rules". Each box should sit right before its words, not far to one side. Check at 360px and in dark mode; this was changed by reading the stylesheet, nobody has looked.
 - Payroll, "in an earlier file" (only after r145 is on the copy): export last week; reopen a finished per-foot job; export last week again; mark the job finished; export this week. Look for "In an earlier payroll file, but not in the newest one made for its week: <name>, <job>, $…" and no "In no payroll file" for it.
 - Payroll, hours corrected (after r145): export last week, then change one approved shift of that week from 8 to 10 hours and export this week. Look for "<name>, 8.00 h → 10.00 h (<Sunday>)".
@@ -133,6 +146,10 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## Log
 
+**30 Dec, 18:40 cycle (the company's own clock).** Clean tree at 14386023.
+- a817: 11 pass. Page gates 28/28 on the final page. WHOLE SUITE ON THE FINAL TREE: NOT FINISHED when this was written (19:52). If this line still stands, the work is uncommitted: run the suite first, then commit.
+- Not checked: no browser, no Postgres (r146 never ran), no phone. a817 was not run against the old page.
+- Strongest argument against: the office's computer is only a guess at where the company works, and r146 stores that guess without asking.
 **30 Dec, 16:15 cycle (independent review).** Clean tree at 9e4f2d8c. Three fresh agents read today's three commits (reading only; two of them could not run git and read the files as they stand), I read their findings against the code and fixed what held.
 - Whole suite under the sandbox, on the changed tree: 6550 tests, 6417 pass, 1 fail, 130 skipped, 2 todo (17 min). The one failure was a807's stand-in for the page's payroll function, which lacked the new `again`; the same stand-in in a250, a803, a811 got it too (no check changed), and those four plus a813 to a816 were run again: pass. Then the whole suite again on the committed tree (0fa0ff62): 6550 tests, 6418 pass, 0 fail, 130 skipped, 2 todo (23 min). Page gates 28/28. No Kotlin was touched, so Gradle was not run.
 - A baseline run of `run-offline-tests.mjs` on the untouched tree was stopped after 30 minutes, unfinished, to leave time for the fixes; nothing had failed in it up to then.

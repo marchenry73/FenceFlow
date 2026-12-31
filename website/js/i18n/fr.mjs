@@ -1896,6 +1896,7 @@ jobsQboRefundsMsg:'De l’argent a aussi été rendu (%s dans le registre). Il e
     fuDelayHours:'après (heures)', fuDelayDays:'après (jours)', fuDelayDaysBefore:'avant (jours, 1-7)',
     fuQuietStart:'Début des heures de silence (local)', fuQuietEnd:'Fin des heures de silence (local)',
     fuTimezone:'Fuseau horaire', fuDailyCap:'Plafond quotidien (tous types confondus)', fuKindJobDoneReview:'Avis client (après le chantier)', fuReviewUrl:'Lien pour les avis (pour la demande)', fuReviewUrlHint:'Où la demande envoie le client. Sans ce lien, aucune demande ne peut être envoyée.', fuReviewNoLink:'Les demandes sont activées, mais le lien manque : rien ne sera envoyé avant que vous le colliez ici.',
+    fuClockDiffers:'Les heures de silence et les dates des reçus suivent l’heure de %s, mais cet ordinateur est réglé sur %s. Si votre entreprise ne travaille pas à la première, choisissez le bon fuseau horaire et enregistrez.',
     fuSaveBtn:'Enregistrer', fuSavedMsg:'Paramètres de relance enregistrés.',
     fuPreviewHead:'Ce qui serait envoyé maintenant',
     fuPreviewBody:'Lecture seule. Calculé à partir des mêmes règles que la fonction d\'envoi, y compris les heures de silence et le plafond quotidien, pour voir l\'effet avant d\'activer quoi que ce soit. Ceci n\'envoie jamais de courriel par lui-même.',

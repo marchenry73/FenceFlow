@@ -1910,6 +1910,7 @@ jobsQboRefundsMsg:'Money was also given back (%s in the ledger). It is in quickb
     fuDelayHours:'after (hours)', fuDelayDays:'after (days)', fuDelayDaysBefore:'before (days, 1-7)',
     fuQuietStart:'Quiet hours start (local)', fuQuietEnd:'Quiet hours end (local)',
     fuTimezone:'Timezone', fuDailyCap:'Daily cap (all kinds combined)', fuKindJobDoneReview:'Review request (after the job is done)', fuReviewUrl:'Review link (for the review request)', fuReviewUrlHint:'Where the review request sends the customer. Without it, no review request can be sent.', fuReviewNoLink:'Review requests are on, but there is no link -- nothing will be sent until you paste one here.',
+    fuClockDiffers:'Quiet hours and the dates on receipts go by %s, but this computer is on %s. If your company does not work on the first one, pick the right timezone and save.',
     fuSaveBtn:'Save', fuSavedMsg:'Follow-up settings saved.',
     fuPreviewHead:'What would send right now',
     fuPreviewBody:'Read-only. Computed from the same rules the sending function uses, including quiet hours and the daily cap, so you can see the effect before switching anything on. This never sends an email by itself.',

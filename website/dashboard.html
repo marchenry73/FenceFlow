@@ -3213,6 +3213,7 @@
           <div><label data-t="fuDailyCap" for="fu_daily_cap">Daily cap (all kinds combined)</label>
             <input id="fu_daily_cap" type="number" min="1" step="1"></div>
         </div>
+        <div class="sub bad" id="fuClockNote" style="display:none"></div>
         <div>
           <label data-t="fuReviewUrl" for="fu_review_url">Review link (for the review request)</label>
           <input id="fu_review_url" type="url" placeholder="https://g.page/r/..." autocomplete="off">
@@ -6366,6 +6367,7 @@ import {
   FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp, countSentToday,
   isQuietHour, approximateUtcOffsetHours, balanceWrittenLately, installReminderKeys,
 } from './js/lib/follow-ups.mjs';
+import { browserZone, companyZone, clocksDiffer } from './js/lib/company-clock.mjs';
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
   quoteForReply, forwardBlock, replySubject, replyRecipients, parseAddressList, addressBook, suggestAddresses, pickAddress, addressLabel, listLabel,
@@ -8515,11 +8517,19 @@ function renderAttention(){
     control from being offered to someone it would refuse. */
 async function setAttentionEnabled(on){
   if (!canEdit()) return;
-  const { error } = await db.rpc('set_attention_sweep_enabled', { p_enabled: on });
+  const { error } = await db.rpc('set_attention_sweep_enabled', attentionSwitchArgs(on));
   if (error) { msg('attnMsg', error.message, 'err'); return; }
   await loadAttentionState();
   renderAttention();
   msg('attnMsg', on ? tr('attnTurnedOn') : tr('attnTurnedOff'), 'ok');
+}
+
+/** The alerts keep a time zone of their own that no screen shows, and it was
+    never sent: every company's quiet hours ran on New York. It goes with the
+    switch now; not known, it is left out and the stored one stays. */
+function attentionSwitchArgs(on){
+  const zone = companyZone(followUpSettings, followUpSettingsReadFailed);
+  return zone ? { p_enabled: on, p_timezone: zone } : { p_enabled: on };
 }
 
 async function clearAttentionFinding(id){
@@ -8667,7 +8677,9 @@ async function loadFollowUpSettings(){
   followUpSettingsReadFailed = false;
   try {
     const { data, error } = await db.from('follow_up_settings').select('*').maybeSingle();
-    if (!error) followUpSettings = data || { ...FOLLOW_UP_DEFAULT_SETTINGS };
+    // Never saved: this computer's zone is the better guess than New York.
+    if (!error) followUpSettings = data || { ...FOLLOW_UP_DEFAULT_SETTINGS,
+      timezone: browserZone() || FOLLOW_UP_DEFAULT_SETTINGS.timezone };
     else followUpSettingsReadFailed = true;
   } catch (e) { followUpSettingsReadFailed = true; }
   // The fallback stays: a panel drawn from defaults beats a half-drawn one.
@@ -8675,6 +8687,51 @@ async function loadFollowUpSettings(){
   // read renders as the confident sentence "Follow-ups are off. Nothing below
   // will send" about a company that may be sending right now.
   if (!followUpSettings) followUpSettings = { ...FOLLOW_UP_DEFAULT_SETTINGS };
+}
+
+/** A company with no settings row: its receipts and signed papers are dated by
+    New York. Leaves this computer's zone there, once, with everything off
+    (r146; the function never touches a row that exists). Never throws. */
+async function noteCompanyZone(){
+  try {
+    if (!canEdit() || followUpSettingsReadFailed || followUpSettings?.company_id) return;
+    const zone = browserZone();
+    if (zone) await db.rpc('note_company_time_zone', { p_timezone: zone });
+  } catch (e) { console.warn('noteCompanyZone failed:', e); }
+}
+
+/** The time zone box: a zone the list does not have is added to it (it showed
+    empty), and a stored zone that is not this computer's is said out loud.
+    Drawn after renderFollowUps, which fills the box. */
+function renderCompanyClock(){
+  const sel = $('fu_timezone'), note = $('fuClockNote');
+  if (!sel || !note || !followUpSettings) return;
+  const stored = followUpSettings.timezone, here = browserZone();
+  for (const zone of [stored, here]) {
+    if (zone && ![...sel.options].some(o => o.value === zone)) sel.appendChild(new Option(zone, zone));
+  }
+  sel.value = stored;
+  const off = !!followUpSettings.company_id && canEdit() && clocksDiffer(stored, here);
+  if (off) setT(note, 'fuClockDiffers', stored, here);
+  note.style.display = off ? '' : 'none';
+}
+
+/** Save, and take the alerts' own time zone along when it is not the same. */
+async function saveFollowUpsAndClock(){
+  const before = followUpSettings;
+  await saveFollowUpSettings();
+  // Refused: nothing was read again, and what he picked stays in the box.
+  if (followUpSettings === before) return;
+  renderCompanyClock();
+  if (followUpSettingsReadFailed || !followUpSettings?.company_id) return;
+  // Read again first: the switch goes back as it is now, not as this tab saw it.
+  await loadAttentionState();
+  renderAttention();
+  if (!attentionSettings || attentionSettings.timezone === followUpSettings.timezone) return;
+  const { error } = await db.rpc('set_attention_sweep_enabled', attentionSwitchArgs(!!attentionSettings.enabled));
+  if (error) { msg('fuMsg', error.message, 'err'); return; }
+  await loadAttentionState();
+  renderAttention();
 }
 
 async function loadFollowUpLog(){
@@ -8899,6 +8956,8 @@ function renderFollowUps(){
     what was typed. */
 async function saveFollowUpSettings(){
   if (!canEdit()) return;
+  // The boxes hold the defaults then: saving them would switch everything off.
+  if (followUpSettingsReadFailed) { msg('fuMsg', tr('fuCouldNotAsk'), 'err'); return; }
   const s = followUpSettings || { ...FOLLOW_UP_DEFAULT_SETTINGS };
   const p = {
     enabled: !!$('fu_enabled')?.checked,
@@ -11872,6 +11931,8 @@ async function loadAll(){
   }
   await loadRunOutQuotes();
   renderFollowUps();
+  renderCompanyClock();
+  noteCompanyZone();
   // Settings and Billing each load and report their own failures now (see
   // loadSettings and loadBilling), so a throw in one cannot swallow the
   // other the way it could when this whole tail was one unguarded chain.
@@ -40614,7 +40675,7 @@ $('authSignOutLink').addEventListener('click',async e=>{
 });
 $('refresh').addEventListener('click',loadAll);
 $('automationRunNow').addEventListener('click', () => evaluateAutomationRules(false));
-$('fuSaveBtn')?.addEventListener('click', saveFollowUpSettings);
+$('fuSaveBtn')?.addEventListener('click', saveFollowUpsAndClock);
 $('closeJob').addEventListener('click',()=>$('jobOverlay').classList.remove('on'));
 $('closeEmp').addEventListener('click',()=>$('empOverlay').classList.remove('on'));
 // Only boxes changed here: an older job with an odd figure must still save a note.

@@ -1896,6 +1896,7 @@ jobsQboRefundsMsg:'También se devolvió dinero (%s en el registro). Está en qu
     fuDelayHours:'después de (horas)', fuDelayDays:'después de (días)', fuDelayDaysBefore:'antes (días, 1-7)',
     fuQuietStart:'Inicio de horas silenciosas (local)', fuQuietEnd:'Fin de horas silenciosas (local)',
     fuTimezone:'Zona horaria', fuDailyCap:'Tope diario (todos los tipos combinados)', fuKindJobDoneReview:'Solicitud de reseña (al terminar el trabajo)', fuReviewUrl:'Enlace de reseñas (para la solicitud)', fuReviewUrlHint:'A dónde se envía al cliente. Sin esto no se puede enviar ninguna solicitud.', fuReviewNoLink:'Las solicitudes de reseña están activadas, pero falta el enlace: no se enviará nada hasta que lo pegues aquí.',
+    fuClockDiffers:'Las horas silenciosas y las fechas de los recibos siguen la hora de %s, pero esta computadora está en %s. Si tu empresa no trabaja con la primera, elige la zona horaria correcta y guarda.',
     fuSaveBtn:'Guardar', fuSavedMsg:'Configuración de seguimiento guardada.',
     fuPreviewHead:'Qué se enviaría ahora mismo',
     fuPreviewBody:'Solo lectura. Calculado con las mismas reglas que usa la función de envío, incluyendo horas silenciosas y el tope diario, para ver el efecto antes de activar nada. Esto nunca envía un correo por sí mismo.',
