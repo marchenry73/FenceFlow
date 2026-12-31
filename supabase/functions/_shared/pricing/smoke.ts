@@ -384,6 +384,13 @@ const itemsOf = (out: ReturnType<typeof priceJob>) => out.items.map((i) => [i.so
 //   read one fewer END_POST and one more entry than they did. VINYL is in
 //   BRACED_GATE_TYPES and STIFFENED_GATE_TYPES, so this case keeps its braces
 //   and stiffeners where case2's wood gate lost them in 2026.10.7.
+//   POSTS SINCE ENGINE 2026.12.31 (counted piece by piece, the owner's yes of
+//   31 Dec 2026): the two gates cut the legs into 21, 21, 19 and 19 ft. Each
+//   piece needs 4 bays of at most 6 ft (3.5 and 3.17 rounded up), so 3 line
+//   posts each: line = 4 x 3 = 12, not the 10 that one division over the 80 ft
+//   gave; total 12 + 1 + 2 + 5 = 20, caps 20, bags 15 + 3.5 + 1 = 19.5 -> 20.
+//   Where the paragraph above says 14 + 1 - 2, 10 and 18, it is the old count.
+//   Panels do not move.
 {
   const out = priceJob(input(
     job({ calibration_pixels_per_foot: 20, labor_rate_per_ft: 10 }),
@@ -396,29 +403,30 @@ const itemsOf = (out: ReturnType<typeof priceJob>) => out.items.map((i) => [i.so
     segments: [{ from_index: 0, to_index: 1, length_ft: 50 }, { from_index: 1, to_index: 2, length_ft: 50 }],
     vertices: [{ index: 0, kind: "END", turn_degrees: 0 }, { index: 1, kind: "CORNER", turn_degrees: 90 }, { index: 2, kind: "END", turn_degrees: 0 }],
   });
-  check("case3 posts", out.runs[0].posts, { line: 10, corner: 1, end: 2, gate: 5, terminal: 8, total: 18 });
+  check("case3 posts", out.runs[0].posts, { line: 12, corner: 1, end: 2, gate: 5, terminal: 8, total: 20 });
   // 29, not 28, and one entry later for the concrete line: stale since engine
   // 2026.10.4/2026.10.9 (see the case2 entries note). A LINE_TO_WALL gate's
   // three posts used to be a single END_POST 3 entry; they are now GATE_POST 1
   // (the hinge side) + END_POST 2 (the latch side, where the fence connects,
   // and the one where the run terminates at the wall a second time). One entry
   // became two. The COUNT of posts, caps and bags is unchanged -- "case3 posts"
-  // above still reads gate: 5, total: 18, and POST_CAP is still 18.
+  // above still reads gate: 5 (total and POST_CAP were 18 then, 20 since
+  // 2026.12.31).
   check("case3 entry count", out.runs[0].entries.length, 29);
-  check("case3 last entry is the one concrete line", entriesOf(out)[28], ["CONCRETE_BAG", 18, null, null]);
+  check("case3 last entry is the one concrete line", entriesOf(out)[28], ["CONCRETE_BAG", 20, null, null]);
   // END_POST is 5, not 6, and for the same reason: the fence's own 2, plus the
   // LINE_TO_WALL gate's 2 (was 3), plus the WALL gate's latch post. The sixth
   // is now a GATE_POST entry, which this CATALOG cannot price -- pinned below.
   check("case3 items", itemsOf(out), [
-    [0, "PANEL", 14, 52.35, null, true], [1, "LINE_POST", 10, 16.56, null, true], [2, "CORNER_POST", 1, 16.56, null, true],
-    [3, "END_POST", 5, 16.56, null, true], [4, "POST_CAP", 18, 0.74, null, true], [5, "GATE_PANEL", 1, 290, null, true],
+    [0, "PANEL", 14, 52.35, null, true], [1, "LINE_POST", 12, 16.56, null, true], [2, "CORNER_POST", 1, 16.56, null, true],
+    [3, "END_POST", 5, 16.56, null, true], [4, "POST_CAP", 20, 0.74, null, true], [5, "GATE_PANEL", 1, 290, null, true],
     [6, "HINGE_SET", 4, 32.25, null, true], [7, "LATCH", 2, 25.87, null, true], [8, "HANDLE", 2, 5, null, true],
     [9, "BRACE", 4, 6.5, null, true], [10, "TRIM", 8, 2, null, true], [11, "STIFFENER", 2, 52.75, null, true],
     // GATE_POST at 12, borrowed from the END_POST row at its price. Everything
     // after it shifts by one.
     [12, "GATE_POST", 1, 16.56, null, true],
     [13, "GATE_PANEL", 1, 290, null, true], [14, "BLANK_POST", 1, 16.56, null, true], [15, "HOLE_PLUG", 4, 0.15, null, true],
-    [16, "CONCRETE_BAG", 18, 4.75, null, true],
+    [16, "CONCRETE_BAG", 20, 4.75, null, true],
   ]);
   check("case3 colour narrowing picked White", out.items[0].description, "Panel 6 White");
   // 13, not 12: the borrowed GATE_POST line sits in front of the second gate.
@@ -434,8 +442,8 @@ const itemsOf = (out: ReturnType<typeof priceJob>) => out.items.map((i) => [i.so
   // The extra 16.56 is the gate post, billed off the end-post row. Kept in the
   // order the engine builds the lines so the sum reproduces its double
   // exactly -- do not re-order them to tidy the arithmetic.
-  const materials = 14 * 52.35 + 10 * 16.56 + 1 * 16.56 + 5 * 16.56 + 18 * 0.74 + 290 + 4 * 32.25 + 2 * 25.87 + 2 * 5
-    + 4 * 6.5 + 8 * 2 + 2 * 52.75 + 16.56 + 290 + 16.56 + 4 * 0.15 + 18 * 4.75;
+  const materials = 14 * 52.35 + 12 * 16.56 + 1 * 16.56 + 5 * 16.56 + 20 * 0.74 + 290 + 4 * 32.25 + 2 * 25.87 + 2 * 5
+    + 4 * 6.5 + 8 * 2 + 2 * 52.75 + 16.56 + 290 + 16.56 + 4 * 0.15 + 20 * 4.75;
   check("case3 materials", out.totals.materials_subtotal, materials);
   // The GATE_POST this run now asks for, and the post it bills nothing for.
   // Same open decision as case2 -- see the long note there.
@@ -453,7 +461,9 @@ const itemsOf = (out: ReturnType<typeof priceJob>) => out.items.map((i) => [i.so
   // GATE_POST row since engine 2026.10.9 (4 Oct 2026, commit "One gate, one
   // gate post") and this file's CATALOG stocks none, so it bills nothing here.
   // 16.56 of material + 1.1592 of tax = the 17.72 that 3340.74 - 3323.02 is.
-  check("case3 grand total", out.totals.grand_total, 3340.74);
+  // Since 2026.12.31: two more posts (33.12), caps (1.48) and bags (9.50) are
+  // 44.10 of material and 3.087 of tax: 3340.74 + 47.19 = 3387.93.
+  check("case3 grand total", out.totals.grand_total, 3387.93);
 }
 
 // Case 3b: the same drawing with the calibration missing. FIXED: this used
