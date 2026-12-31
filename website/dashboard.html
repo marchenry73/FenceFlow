@@ -6257,8 +6257,8 @@
           <option value="ORNAMENTAL_IRON" data-t="fenceTypeOrnamentalIron">Ornamental iron</option>
           <option value="COMPOSITE" data-t="fenceTypeComposite">Composite</option><option value="SPLIT_RAIL" data-t="fenceTypeSplitRail">Split rail</option>
         </select></div>
-        <div><label data-t="tplFieldHeight" for="satHeight">Height (ft)</label><input id="satHeight" type="number" step="0.5" value="6"></div>
-        <div><label data-t="satSpacingLbl" for="satSpacing">Posts every (ft)</label><input id="satSpacing" type="number" step="0.5" value="8"></div>
+        <div><label data-t="tplFieldHeight" for="satHeight">Height (ft)</label><input id="satHeight" type="number" step="0.5" min="0" value="6"></div>
+        <div><label data-t="satSpacingLbl" for="satSpacing">Posts every (ft)</label><input id="satSpacing" type="number" step="0.5" min="0" value="8"></div>
       </div>
       <!-- The wizard swaps this to "Use this trace" (openSatelliteForWizard),
            data-t and text together, and wizReturnFromSatellite swaps it back. -->
@@ -26877,6 +26877,14 @@ async function saveSatelliteRun(){
   if(!canEdit()) return;
   // "4ft" in Height reads as empty and was saved as 6.
   if (typeof notANumber === 'function' && notANumber(['satHeight', 'satSpacing'], 'satMsg')) return;
+  // "-6" is no empty box: num('-6') || 6 is -6, and a fence 6 ft below the
+  // ground or posts -8 ft apart was saved and priced. a813.
+  const below = ['satHeight', 'satSpacing'].map(id => $(id)).find(el => num(el.value) < 0);
+  if (below) {
+    msg('satMsg', tr('numBelowZeroErr', numberBoxLabel(below)), 'err');
+    below.focus?.();
+    return;
+  }
   const j = SAT.job;
   $('satSave').disabled = true;
   msg('satMsg', tr('satSaving'), 'working');
@@ -31090,7 +31098,7 @@ function wizStepRunsHtml(){
       <label for="wz_run_label">${esc(tr('wizRunNameLbl'))}</label><input id="wz_run_label" placeholder="${esc(tr('wizRunNamePh'))}" value="${esc(cr.label)}">
       <div class="wiz-row2">
         <div><label for="wz_run_feet">${esc(tr('wizRunFeetLbl'))}</label><input id="wz_run_feet" type="number" step="0.5" value="${esc(cr.manual_linear_feet)}" ${cr.points?'disabled':''}></div>
-        <div><label for="wz_run_corners">${esc(tr('wizRunCornersLbl'))}</label><input id="wz_run_corners" type="number" step="1" value="${cr.manual_corner_count||0}" ${cr.points?'disabled':''}></div>
+        <div><label for="wz_run_corners">${esc(tr('wizRunCornersLbl'))}</label><input id="wz_run_corners" type="number" step="1" min="0" value="${cr.manual_corner_count||0}" ${cr.points?'disabled':''}></div>
       </div>
       <label style="display:flex;align-items:center;gap:6px;margin-top:6px">
         <input type="checkbox" id="wz_run_loop" ${cr.closed_loop?'checked':''} style="width:auto" ${cr.points?'disabled':''}> ${esc(tr('wizClosedLoopLbl'))}
@@ -31248,6 +31256,12 @@ async function wizAddRun(){
   const typedFeet = num(cr.manual_linear_feet);
   if(!cr.points && typedFeet<=0){
     msg('wizRunMsg', tr('wizRunNeedsFeet'), 'err');
+    return;
+  }
+  // A corner count below zero took posts off the count. a813.
+  if(!cr.points && num(cr.manual_corner_count) < 0){
+    msg('wizRunMsg', tr('numBelowZeroErr', numberBoxLabel($('wz_run_corners'))), 'err');
+    $('wz_run_corners')?.focus?.();
     return;
   }
   // A gate 0 ft wide was saved and priced as no gate at all.
