@@ -6869,15 +6869,27 @@ function buildBoxesRefused(p, where){
   if (notANumber(buildBoxIds(p), where)) return true;
   const type = $(p + '_fence_type')?.value;
   // Only what this type is counted by: a chain link has no panel to be wide.
+  // The rail boxes are on screen only for the types built on rails, and the
+  // takeoff multiplies by them: 0 rails was a wood fence quoted with none (the
+  // phone refuses it, RunTypeChange.specProblem). Saved rounded, so 0.4 is 0. a814.
+  const rails = [p + '_wood_rails', p + '_split_rails'];
   const needed = [type === 'CHAIN_LINK' ? 'fabric_h' : 'panel_h', wizLockedSpacing(type) ? 'panel_w' : 'spacing']
-    .map(k => p + '_' + k);
+    .map(k => p + '_' + k).concat(rails);
   for (const id of buildBoxIds(p)) {
     const el = $(id);
     if (!el || el.disabled) continue;
-    const v = num(el.value);
+    const v = rails.includes(id) ? Math.round(num(el.value)) : num(el.value);
     if (v > 0 || (v === 0 && !needed.includes(id))) continue;
     msg(where, tr(v < 0 ? 'numBelowZeroErr' : 'numAboveZeroErr', numberBoxLabel(el)), 'err');
     el.focus?.();
+    return true;
+  }
+  // A picket 0 wide with no gap is ordered at 24 a foot (the engine's 0.5 in
+  // floor); a gap alone is a picket count the phone allows too.
+  const pw = $(p + '_picket_w'), gap = $(p + '_picket_gap');
+  if (pw && !pw.disabled && num(pw.value) + num(gap?.value) <= 0) {
+    msg(where, tr('numAboveZeroErr', numberBoxLabel(pw)), 'err');
+    pw.focus?.();
     return true;
   }
   return false;

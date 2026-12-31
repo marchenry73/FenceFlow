@@ -2,9 +2,9 @@
 
 ## START HERE (kept current; last written 31 Dec, night shift)
 
-- **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a814 (office), a850 (phone), SQL r145, phone database 65.**
+- **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a815 (office), a850 (phone), SQL r145, phone database 65.**
 - Nothing on this branch is live. LIVE is still origin/main f688e2ec (website, functions, SQL to r124; app 1.1656 for the owner's company, 1.1573 for the rest). r125 to r144 are NOT APPLIED and wait for the owner.
-- **Next item for a fresh cycle:** the first open box of section 1 in "Inventory 2026-12-31" below (a wood or split-rail build saved with 0 rails), then the rest of that section in order.
+- **Next item for a fresh cycle:** the first open box of section 1 in "Inventory 2026-12-31" below (guest-trial's cap, judged acceptable: a database-side counter would be new SQL r145), then the rest of that section in order.
 - Do not edit website files while a whole-suite run or Gradle is going: tonight's first run overlapped my edits and had to be made again.
 
 ## Inventory 2026-12-31 (read this first; the 30 to 27 Dec sections below still hold where this one says nothing)
@@ -21,7 +21,7 @@
 **1. Broken, or a risk** (worst first)
 - [x] **A corrected address kept the old house in the office, and a geocoder that was down was told as "no such address"** (both LIVE by main's code; the two "For the office worker" lines of 30 Dec). Fixed 31 Dec (a812, 16): see the log. Needs a quote-map deploy and a website push; not seen in a browser.
 - [x] (reader, certain; LIVE) **The satellite tool saves a negative height or post spacing** (`saveSatelliteRun`: `num('-6') || 6` is -6; the takeoff's `unitsToCover` gives 0 sections for spacing <= 0, so the fence was quoted with no posts or panels). Fixed 31 Dec (a813, 6, canary runs the old save): refused with `numBelowZeroErr`, `min="0"` on the boxes. The wizard's Corners box refuses below zero too (the engine already clamped it to 0 with `coerceAtLeast`, so that one was a stored figure only). Needs a website push; not seen in a browser.
-- [ ] (reader, unsure; LIVE) A wood or split-rail build saved with the Rails box emptied is priced with no rails (`buildBoxesRefused` lets 0 through as "a zero that means something"; `takeoff.ts` ~604 multiplies by it). Check the phone's rule first. S.
+- [x] (reader; LIVE, confirmed by reading `takeoff.ts` 604/621) A wood or split-rail build saved with the Rails box emptied was priced with no rails. The phone refuses it (`RunTypeChange.specProblem`). Fixed 31 Dec (a814, 6, canary runs a799's old rule): `buildBoxesRefused` needs rails >= 1 after the save's own rounding (0.4 was 0), and a picket 0 wide with no gap (24 a foot by the engine's 0.5 in floor) is refused too, as on the phone; a gap alone still passes. Covers the setup wizard, the New client wizard and the template window. Needs a website push; not seen in a browser. Not done: a template already stored with 0 rails is not found and flagged; it is refused at its next save.
 - [ ] (reader; branch only, a798) guest-trial's 300-an-hour cap can be held full by a script, so every real new phone gets the short offline demo; the cap is check-then-insert (a burst passes); the sender is the first `x-forwarded-for` hop, which a caller may be able to type (not checked on the platform); a count that times out refuses nobody. Judged acceptable for a demo table; the durable fix is a database-side counter. M.
 - [ ] **OWNER, dated: `PAY_BY_COMPLETION_SINCE` is Sunday 3 Jan 2027, three days off.** Unchanged from 30 Dec: it must be the Sunday the release goes out, and the two holes of pay by completion are open.
 - Carried, unchanged: everything open in the 30, 29 and 28 Dec sections (r125 / r126 are the owner's items 1 and 2 and are live faults until run; r127; r18's join door; `map3d_start()`; the takeoff's post count and the change-order price: owner's trade rules).

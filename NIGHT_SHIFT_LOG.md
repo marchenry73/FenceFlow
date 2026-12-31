@@ -5578,3 +5578,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** LIVE. `num('-6') || 6` is -6; `unitsToCover` gives 0 sections for a spacing <= 0, so a run saved from the satellite tool with "-8" was quoted with no posts or panels. Corners: the engine clamps to 0 (`coerceAtLeast`), so only the stored figure was wrong.
 - **Strongest argument against:** a typed 0 is still turned into the default silently instead of being refused (kept: an emptied box meaning "the usual" is older behaviour and a367/a536 rely on the defaults).
 - **Tests:** a813, 6 (runs the real save and `wizAddRun`; its canary runs the old save and writes -6 / -8). Whole website suite: 6528 tests, 6396 pass, 0 fail, 130 skipped, 2 todo (exit 0). No Kotlin changed, so Gradle not rerun. Not seen in a browser.
+
+## 2026-12-31 night, cycle 2b: a build on rails is never saved with no rails (a814)
+- **What:** `buildBoxesRefused` counts the Rails boxes (wood, split rail) as needed, read rounded as the save stores them; a picket width plus gap of 0 is refused on Picket width. Same sentences as a799 (`numAboveZeroErr` / `numBelowZeroErr`).
+- **Why:** LIVE. The takeoff multiplies sections by the rail count, so an emptied Rails box quoted a wood or split-rail fence without rails; the phone already refused all three cases.
+- **Strongest argument against:** a company that once saved a template with 0 rails on purpose (rails bought elsewhere?) is now stopped at its next save. The phone has refused that for long, so the two now agree; a real "no rails" job is better done with a suppressed role.
+- **Tests:** a814, 6 (the real function; canary runs the rule without these lines; a test pins the phone's three rules so the two cannot drift silently). a799 still 11/11. Whole website suite: 6534 tests, 6402 pass, 0 fail, 130 skipped, 2 todo (exit 0). No Kotlin changed. Not seen in a browser.
