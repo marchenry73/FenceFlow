@@ -325,8 +325,8 @@ console.log("\n2. PENDING -- the join arithmetic (fence-level sums; docs/JOINING
   const runs = twoStraight(true); runs[0].gates_encoded = "300:0:4:LINE:IN";
   const unjoined = twoStraight(false); unjoined[0].gates_encoded = "300:0:4:LINE:IN";
   const base = fence(price(unjoined)); const f = fence(price(runs));
-  pending("P7", "a gate in one of the joined runs: the join still saves exactly one post (gate run 7 + 4 = 11 unjoined -> 10), gate posts untouched",
-    base.total === 11 && f.total === 10 && f.gate === 2, "11 -> 10 posts, 2 gate posts", `${base.total} -> ${f.total} posts, ${f.gate} gate posts`);
+  pending("P7", "a gate in one of the joined runs: the join still saves exactly one post (gate run 8 + 4 = 12 unjoined -> 11: the gate leaves two 13 ft pieces, three sections each), gate posts untouched",
+    base.total === 12 && f.total === 11 && f.gate === 2, "12 -> 11 posts, 2 gate posts", `${base.total} -> ${f.total} posts, ${f.gate} gate posts`);
 }
 {
   // Caps and concrete follow the post count (Q3). 1 bag per post, no waste.

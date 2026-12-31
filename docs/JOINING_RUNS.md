@@ -232,6 +232,8 @@ that no longer applies. This document picks the first: the owner's decision stan
 ```
 gatePosts = 2 per gate (3 for LINE_TO_WALL)
 bays      = ceil(netFt / postSpacingFt)               netFt = footage minus gate openings
+            since engine 2026.12.31, for a drawn run: the same sum taken for each piece between corners,
+            ends and gates, then added up (one length, as before, for typed footage)
 estimate  = bays + 1 - gateCount   (open: endCount 2)   |   bays - gateCount   (closed: endCount 0)
 line      = max(estimate - corners - ends, 0)
 total     = line + corners + ends + gatePosts
@@ -332,8 +334,8 @@ dependency in 7.4.
 
 ### 2.5 Edges
 
-* **Gates** sit inside one run and are unaffected: a gated run's 7 posts plus a 4-post neighbour is
-  11 unjoined and 10 joined (P7), with the gate's two posts untouched.
+* **Gates** sit inside one run and are unaffected: a gated run's 8 posts plus a 4-post neighbour is
+  12 unjoined and 11 joined (P7; one more each since engine 2026.12.31), with the gate's two posts untouched.
 * **The clamp.** `line = max(estimate - corners - ends, 0)` keeps `ends` at 2 for an open run even
   when ends are shared, so no join can drive a run's line posts negative, and a run with no
   joints computes exactly as before. A one-bay run with both ends shared and neither owned bills 0.
