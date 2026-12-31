@@ -51,8 +51,9 @@ Deno.serve(async (req) => {
   // refuses every card for a company with an account of its own, because Stripe
   // tells that account, not stripe-webhook, when it is paid. So finishing this
   // switched a company's working card button off. Set this secret only together
-  // with the webhook for connected accounts and that branch.
-  if (!Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET")) {
+  // with the webhook for connected accounts and that branch. A value of only
+  // spaces or a line end (a blank paste) is not set.
+  if (!(Deno.env.get("STRIPE_CONNECT_WEBHOOK_SECRET") ?? "").trim()) {
     if (action === "callback") return Response.redirect(`${site}/dashboard.html?stripe=failed`, 302);
     return json({
       error: "Connecting your own Stripe account is not ready yet. " +
