@@ -6400,6 +6400,7 @@ import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
+import { addressMoved, placeOfAddress, PLACE_RETRY_MS } from './js/lib/job-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock, newQuoteToken, renewQuoteLink } from './js/lib/quote-lock.mjs';
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
@@ -15574,6 +15575,42 @@ async function geocodeMissingJobs(){
     }catch(e){ failed++; break; }   // the network is gone: stop asking, and report it
   }
   return { placed, unmatched, failed, tried: missing.length };
+}
+
+/* THE PLACE GOES WITH THE ADDRESS (js/lib/job-place.mjs). Called by a save that
+   may carry an address, just before its write. A job that was on the map and
+   gets another address kept the old house: its pin here, the property the
+   satellite tool opens to trace, and the point clock-ins are measured from.
+   Now the new address is looked up and the answer goes in with it, in the one
+   write. Not found, or nobody to ask: 0/0, so the old house is gone either
+   way. A lookup that could not be made is tried again while the page is open;
+   after that, opening the satellite tool on the job asks once more. */
+async function placeFollowsAddress(job, patch){
+  if(!addressMoved(job, patch)) return;
+  const at = await placeOfAddress(patch.address, askPlace);
+  patch.site_lat = at.lat; patch.site_lon = at.lon;
+  if(at.failed) placeAgainLater(job.id, patch.address, 0);
+}
+/* Six seconds at most: Save waits for this. */
+function askPlace(address){
+  return fetch(SUPA_URL+'/functions/v1/quote-map?action=geocode&address='
+    +encodeURIComponent(address), { signal: AbortSignal.timeout(6000) });
+}
+function placeAgainLater(jobId, address, nth){
+  if(nth >= PLACE_RETRY_MS.length) return;
+  setTimeout(async () => {
+    const at = await placeOfAddress(address, askPlace);
+    if(at.failed) return placeAgainLater(jobId, address, nth + 1);
+    if(!at.found) return;
+    try{
+      // Only onto the address that was asked about, and only while nothing
+      // else has placed the job since.
+      const { data } = await db.from('jobs').update({ site_lat: at.lat, site_lon: at.lon })
+        .eq('id', jobId).eq('address', address).eq('site_lat', 0).eq('site_lon', 0).select('id');
+      const j = (data || []).length ? jobs.find(x => String(x.id) === String(jobId)) : null;
+      if(j){ j.site_lat = at.lat; j.site_lon = at.lon; }
+    }catch(e){ console.warn('placeAgainLater:', e); }
+  }, PLACE_RETRY_MS[nth]);
 }
 
 /* One geocoding pass at a time: a second tap on Map while the first pass is
@@ -29553,7 +29590,11 @@ async function saveJob(){
       body: [tr('jobClashBody'), '', ...theirs, '', tr('jobClashAsk')].join('\n'),
       confirmLabel: tr('jobClashYes'), danger: true,
     });
-    if (!stop) res = await db.from('jobs').update(patch).eq('id',savedId).select('id,sync_id,updated_at');
+    if (!stop) {
+      // After the question above, which asks about the sheet's own boxes only.
+      if (typeof placeFollowsAddress === 'function') await placeFollowsAddress(savedJob, patch);
+      res = await db.from('jobs').update(patch).eq('id',savedId).select('id,sync_id,updated_at');
+    }
   }
   catch (e) { res = { error: { message: String(e?.message || e) } }; }
   finally { saveBtn.disabled = false; }
@@ -30321,6 +30362,9 @@ async function wizSaveEdited(patch, boxes, nextStep){
   if (wiz !== started) return false;   // closed while we were asking
   if (nextStep) send.wizard_step = nextStep;
   if (!Object.keys(send).length) return true;
+  // Another address: the place on the map goes with it (js/lib/job-place.mjs).
+  if (typeof placeFollowsAddress === 'function') await placeFollowsAddress(started.job, send);
+  if (wiz !== started) return false;   // closed while the address was looked up
   const { error } = await wizPatchJob(send);
   if (error) { msg('wizMsg', error.message, 'err'); return false; }
   return true;
@@ -30544,7 +30588,7 @@ function wizWireWho(){
           e.preventDefault(); $('wz_address').value=g.matched; el.textContent=tr('wizAddrUpdated');
         });
       } else {
-        el.textContent=g.error||tr('addrNotPlaced');
+        el.textContent=r.status===429||r.status>=500 ? tr('addrCheckFailed') : g.error||tr('addrNotPlaced');
       }
     }catch(e){ el.textContent=tr('addrCheckFailed'); }
   });
@@ -40891,7 +40935,8 @@ $('j_addr_verify').addEventListener('click', async ()=>{
     } else {
       // The geocoder answers in its own English; the reader gets the fix.
       if(j.error) console.warn('Address check:', j.error);
-      el.textContent=tr('addrNotPlaced');
+      // Busy or down is about the lookup, not about what was typed.
+      el.textContent=tr(r.status===429||r.status>=500 ? 'addrCheckFailed' : 'addrNotPlaced');
     }
   }catch(e){ el.textContent=tr('addrCheckFailed'); }
 });

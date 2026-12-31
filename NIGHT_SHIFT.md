@@ -1,10 +1,44 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## START HERE (kept current; last written 30 Dec ~19:50 by the phone worker; its newest work is the "Phone worker 30 Dec day" section)
+## START HERE (kept current; last written 31 Dec, night shift)
 
-- **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a812 (office), a850 (phone), SQL r145, phone database 65.**
+- **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a813 (office), a850 (phone), SQL r145, phone database 65.**
 - Nothing on this branch is live. LIVE is still origin/main f688e2ec (website, functions, SQL to r124; app 1.1656 for the owner's company, 1.1573 for the rest). r125 to r144 are NOT APPLIED and wait for the owner.
-- **Next item for a fresh cycle:** the next open box of "Ideas 2026-12-30" below (only the office crew sheet's post marks is left there, and it is the office worker's; the phone needs fresh ideas). First act: the whole website suite, not run after the 19:50 change (only the 26 files that read the two changed Kotlin files were). (The two carried 28 Dec items named here before were already built on 29 Dec by the office half: a793 `firstTelling`, a794 `mayStillUseMail`; checked in the code 30 Dec, boxes ticked.) Nothing in priorities 1-3 is open without the owner except the small "Left" notes.
+- **Next item for a fresh cycle:** the first open box of section 1 in "Inventory 2026-12-31" below (the satellite tool saves a negative height or spacing), then the rest of that section in order.
+- Do not edit website files while a whole-suite run or Gradle is going: tonight's first run overlapped my edits and had to be made again.
+
+## Inventory 2026-12-31 (read this first; the 30 to 27 Dec sections below still hold where this one says nothing)
+
+**State at the start** (c0e0c1ba, branch night-shift-2026-12-31, tree clean). The runner's checkpoint held one finished phone change (the drawing's tear-down switch asks who may edit jobs), read by me: sound. LIVE is unchanged since 21 Dec (handoff file's newest section is 21 Dec 4:35pm; history file unchanged since 12 Dec, ideas file since 20 Dec, by their dates).
+
+**Measured tonight**
+- Website, whole suite under the sandbox, started on the clean tree: 6506 tests, 6374 pass, 0 fail, 130 skipped, 2 todo (exit 0, 14 min). My a812 edits began about halfway through it, so it is not a clean "before"; the run after the change is the one that counts (see the log entry).
+- On the final tree: website 6522 tests, 6390 pass, 0 fail, 130 skipped, 2 todo (exit 0); page gates 28/28; Android `./gradlew testDebugUnitTest` BUILD SUCCESSFUL in 8m 12s (no Kotlin changed tonight).
+- Not run: Android lint (never finished on this PC), a browser, a phone or emulator, Deno's type check, any SQL, any live service.
+
+**How it was taken**: the notes, the handoff and the git log read by me. One fresh reader went through the whole history file and the ideas file again and checked each candidate in the code; a second read the four changes whose code no reviewer had opened (a798, a799, a804, a805). Both by reading only. What is ticked I confirmed in the code and fixed with a test; the rest is as the readers reported.
+
+**1. Broken, or a risk** (worst first)
+- [x] **A corrected address kept the old house in the office, and a geocoder that was down was told as "no such address"** (both LIVE by main's code; the two "For the office worker" lines of 30 Dec). Fixed 31 Dec (a812, 16): see the log. Needs a quote-map deploy and a website push; not seen in a browser.
+- [ ] (reader, certain; LIVE) **The satellite tool saves a negative height or post spacing** (`saveSatelliteRun`, dashboard ~26880: `num('-6') || 6` is -6, the boxes have no `min`; a799 covered text only). Same for a negative corner count on the wizard's Runs step (`wz_run_corners`; not checked whether `create_run_from_template` refuses it). S.
+- [ ] (reader, unsure; LIVE) A wood or split-rail build saved with the Rails box emptied is priced with no rails (`buildBoxesRefused` lets 0 through as "a zero that means something"; `takeoff.ts` ~604 multiplies by it). Check the phone's rule first. S.
+- [ ] (reader; branch only, a798) guest-trial's 300-an-hour cap can be held full by a script, so every real new phone gets the short offline demo; the cap is check-then-insert (a burst passes); the sender is the first `x-forwarded-for` hop, which a caller may be able to type (not checked on the platform); a count that times out refuses nobody. Judged acceptable for a demo table; the durable fix is a database-side counter. M.
+- [ ] **OWNER, dated: `PAY_BY_COMPLETION_SINCE` is Sunday 3 Jan 2027, three days off.** Unchanged from 30 Dec: it must be the Sunday the release goes out, and the two holes of pay by completion are open.
+- Carried, unchanged: everything open in the 30, 29 and 28 Dec sections (r125 / r126 are the owner's items 1 and 2 and are live faults until run; r127; r18's join door; `map3d_start()`; the takeoff's post count and the change-order price: owner's trade rules).
+
+**2. Asked for, not finished** (the 21 Dec order and the product plan are built and wait for r125 / r126, the deploys, a website push and an app build)
+- (reader, new, medium) **The deposit rule.** He asked more than once for the deposit to be the materials cost rounded up to the next ten. The code rounds materials up to the next 100 and adds 100, for every company (`ruleDeposit`, JobMoney.kt ~435; twin in `_shared/quote-deposit.ts`). The history's long messages are cut short, so a later instruction may exist. OWNER to say; a company setting would be S-M in both engines.
+- (reader, new, medium) **Device key dead end.** A tablet asked him for a device key and he did not know where to get one. The phone says only "ask your office for the code"; nothing tells an owner where in the office the key is made. S (words on the phone, en/es/fr).
+- (reader, new, low) **"Gate post" wording.** He said several times a gate post is an end post with a stiffener; the takeoff still prints a "Gate posts (end post + Econo Stiffener)" line and the estimate summary says "gate posts". Words: S; merging the lines: M, both engines.
+- (reader, recorded before, not in the newer lists) texting a client company from the staff console as a free draft; a card-fee notice on the quote (owner's choice, 16 Dec); crew quoting a neighbour is an enquiry without a price; the office still shows two 811 dates he leaned towards dropping; clock in only on the booked day (owner to confirm).
+- (reader, could not judge by reading) His December remark that the office map was blank fits the geocoder fault fixed tonight (jobs marked 0/0 for good while a lookup was down), but nothing proves it. Jobs already marked are placed again when their address is saved differently or the satellite tool is opened on them.
+- Still open as before: papers kept in the cloud, an order prompt at acceptance, a tools list per job, tips in payroll, the saved-card switch, office expenses / commission / inspection dates, staff admin 1-4, five more languages, the office crew sheet's post marks.
+
+**Patched rather than fixed**: (new) a place that could not be looked up at the save is tried three more times while the page stays open, not durably (see the log's argument against).
+
+**3. Reliability and tests**: as 28 to 30 Dec. (new) payment-receipt's language lookup has no timeout of its own (a hung read delays the receipt); a whitespace-only `STRIPE_CONNECT_WEBHOOK_SECRET` counts as set.
+
+**4. Polish**: as 23-24 Dec.
 
 ## Phone worker 30 Dec day: independent review of last night's phone commits (a fresh reader, reading only)
 
@@ -21,7 +55,7 @@ Even spacing, option buttons, shared tile downloads, alert switches and the sign
 - [x] **The order letter no longer says "accepted and ready to schedule" on a job not yet won** (seen on the test phone 30 Dec): `BusinessProfile.orderTemplateFor`, only when the template is exactly our default (en or es; line ends and outer blanks aside); SupplierOrderByTextTest +1. French has no default of its own (it gets the English one), as before.
 - [x] **The drawing's "Charge for the teardown" switch was live for somebody who may see prices but not edit jobs** (LIVE by origin/main's code; the window's own switch was greyed): greyed there too, and `setTeardownCharge` refuses by itself (TeardownWindowTest +1).
 - Left: the job page's tear-down line can flash red for a moment before the totals are read. The first-open-day rule knows no holidays: OWNER to say (not built).
-- **Office has the same address fault** (dashboard never clears `site_lat`/`site_lon` when the address is edited): written under "For the office worker" in MORNING_REPORT.md.
+- [x] **Office has the same address fault** (dashboard never clears `site_lat`/`site_lon` when the address is edited): fixed 31 Dec, a812.
 
 ## Independent review 30 Dec ~03:30-04:45 of tonight's six commits (72397ab0 to ea7b6458)
 

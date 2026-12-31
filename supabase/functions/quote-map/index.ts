@@ -317,6 +317,26 @@ function callerIp(req: Request): string {
   return fwd.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
 }
 
+/**
+ * One geocoder, asked once. `answered` is false when it said nothing usable
+ * about the address: it could not be reached, was busy (429) or broken (5xx,
+ * also as an error code inside a 200, which is how Esri reports one), or sent
+ * something that is not JSON. A 4xx with a JSON body is the geocoder refusing
+ * this address, which is an answer.
+ */
+async function askGeocoder(url: string): Promise<{ body: any; answered: boolean }> {
+  try {
+    const r = await fetch(url);
+    const body = await r.json().catch(() => null);
+    const busy = (code: number) => code === 429 || code >= 500;
+    const answered = body !== null && typeof body === "object" && !busy(r.status) &&
+      !busy(Number(body.error?.code) || 0);
+    return { body, answered };
+  } catch (_) {
+    return { body: null, answered: false };
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const url = new URL(req.url);
@@ -366,12 +386,11 @@ Deno.serve(async (req) => {
   if (action === "geocode") {
     const address = (url.searchParams.get("address") ?? "").trim().slice(0, 200);
     if (address.length < 8) return json({ error: "Address too short to place." }, 400);
-    const r = await fetch(
+    const census = await askGeocoder(
       "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress" +
       `?address=${encodeURIComponent(address)}&benchmark=Public_AR_Current&format=json`,
     );
-    const body = await r.json().catch(() => null);
-    const m = body?.result?.addressMatches?.[0];
+    const m = census.body?.result?.addressMatches?.[0];
     if (m?.coordinates) {
       return json({ lat: m.coordinates.y, lon: m.coordinates.x, matched: m.matchedAddress ?? "" });
     }
@@ -381,13 +400,21 @@ Deno.serve(async (req) => {
     // this feature met was a Riverview FL street the Census had never heard
     // of. Esri's public geocoder carries new streets first; anonymous
     // single-line lookups are permitted on this endpoint.
-    const e = await fetch(
+    const esri = await askGeocoder(
       "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates" +
       `?f=json&maxLocations=1&countryCode=USA&singleLine=${encodeURIComponent(address)}`,
-    ).then((r) => r.json()).catch(() => null);
-    const c = e?.candidates?.[0];
+    );
+    const c = esri.body?.candidates?.[0];
     if (c?.location && Number(c.score) >= 80) {
       return json({ lat: c.location.y, lon: c.location.x, matched: c.address ?? "" });
+    }
+
+    // "No such place" is only true when both were asked and both answered. The
+    // office and the phone keep a 404 as a fact about the address (the office
+    // for good, as 0/0), so one geocoder being down or busy must not be told
+    // as one: a 502 is asked again.
+    if (!census.answered || !esri.answered) {
+      return json({ error: "The address lookup is not answering just now. Try again in a minute." }, 502);
     }
 
     // A miss usually means the job's address has no city or ZIP -- say so,
