@@ -2,7 +2,8 @@
 
 ## START HERE (kept current; last written 31 Dec, night shift)
 
-- **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a817 (office), a850 (phone), SQL r145, phone database 65.**
+- **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a820 (office), a850 (phone), SQL r145, phone database 65.**
+- Cycle 5 (31 Dec ~05:10-06:20): a817 (blank Connect webhook secret), a818 (send-follow-ups' language lookup, 4 s), a819 (Option column in the jobs export, the first idea below). Section 3 of the 31 Dec inventory now holds nothing open. **Next item for a fresh cycle:** "Ideas 2026-12-31" idea 2 (the post marks on the office's work order; a plan is written there).
 - Cycle 4 (31 Dec ~05:00): independent review of a812 to a815 (me and one fresh reader). Two faults fixed (a816, DeviceKeyWhereTest +1): the device key line told an owner he is never asked (false since r60); a lookup that failed at a save is now owed across page loads (`ff_place_owed`, `placeOwedJobs`, asked when the map opens). a813, a814, a815 read and found sound. Left: the owed account is per browser; send-follow-ups' language lookup still has no time limit.
 - Nothing on this branch is live. LIVE is still origin/main f688e2ec (website, functions, SQL to r124; app 1.1656 for the owner's company, 1.1573 for the rest). r125 to r144 are NOT APPLIED and wait for the owner.
 - **Next item for a fresh cycle:** sections 1 and 2 of "Inventory 2026-12-31" hold only owner items and the guest-trial cap (decided below: left as is). Next: section 3's last open line (a whitespace-only Connect webhook secret), then "Ideas 2026-12-31" (none written yet).
@@ -38,7 +39,13 @@
 
 **Patched rather than fixed**: (new) a place that could not be looked up at the save is tried three more times while the page stays open, not durably (see the log's argument against). Cycle 4 (a816): now owed in that browser until answered, asked at each opening of the map; still not across browsers.
 
-**3. Reliability and tests**: as 28 to 30 Dec. (new) [x] payment-receipt's language lookup has no timeout of its own (a hung read delays the receipt): DONE 31 Dec, cycle 3 (a815): 4 s, then English. Not done: send-follow-ups' twin lookup has no limit either (a batch job, less urgent). [ ] A whitespace-only `STRIPE_CONNECT_WEBHOOK_SECRET` counts as set.
+**3. Reliability and tests**: as 28 to 30 Dec. (new) [x] payment-receipt's language lookup has no timeout of its own (a hung read delays the receipt): DONE 31 Dec, cycle 3 (a815): 4 s, then English. [x] send-follow-ups' twin lookup: DONE 31 Dec, cycle 5 (a818, 4): same 4 s, then English; a throw is English too. It mattered more than "a batch job" suggested: the lookup comes after the letter's log row is claimed, so a hang lost that letter for good and held the rest of the run. [x] A whitespace-only `STRIPE_CONNECT_WEBHOOK_SECRET` counted as set: DONE 31 Dec, cycle 5 (a817, 5): trimmed. Other functions' `!Deno.env.get(...)` checks were not swept for the same thing.
+
+## Ideas 2026-12-31 (no web search made; the 22-29 Dec competitor notes stand)
+- [x] **The jobs export names a Good/Better/Best option** (office, anyone keeping a sales spreadsheet; S; a759's "Left"): DONE (a819, 5). The last column is "Option" ("Better (chosen)", "Good (not chosen)", "One of 3 options"), only when an exported job is in a group, so a company with no options gets the same file as before (a684 unchanged). English like the other headers. Needs a website push; not seen in a browser.
+- [ ] **Where the posts go on the office's work order** (crews handed a printed sheet; M; carried from 30 Dec). Plan: `website/js/lib/post-layout.mjs`, a port of the phone's `PostLayout.of` (marks, short sections, the even offer), with the geometry copied from `_shared/pricing/geometry.ts` (analyze, segmentIndexFor, closestPointOnSegment; f32 as there) since the site cannot import .ts. A parity test runs the same drawings through both, the way PostLayoutTest pins the engine. `workOrderHtml` gets a "Where the posts go" table per side (A to B: 0', 8', 16'...; gate marks starred; "short: 3' 4\""); en/es/fr. It needs the runs' `points_encoded`, `gates_encoded` and the job's scale on the work order's read. No price changes.
+- [ ] **The jobs list's search finds an option's name** (office; S): typing "Better" finds nothing today; `jobHasText` could look in `jobOptionMarks`.
+- [ ] **A sweep for blank secrets** (reliability; S): a817's trim, applied to every `if (!Deno.env.get(...))` gate that guards money or mail, with one test per function that has a harness.
 
 **4. Polish**: as 23-24 Dec.
 

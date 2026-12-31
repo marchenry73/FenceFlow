@@ -108,6 +108,16 @@ export function optionMarkWords(mark) {
   return { key: named ? 'jobOptionNamed' : 'jobOptionOf', arg, tone: '' };
 }
 
+/** The jobs export's Option cell, in English like its headers: "Better",
+    "Better (chosen)", "Better (not chosen)", or "One of 3 options" with no
+    name. '' for a job in no group. Without it a Good/Better/Best quote read
+    in a spreadsheet as three quotes, and its pipeline three times too big. */
+export function optionCsvCell(mark) {
+  if (!mark) return '';
+  const name = mark.label !== '' ? mark.label : `One of ${mark.size} options`;
+  return name + (mark.chosen ? ' (chosen)' : mark.otherChosen ? ' (not chosen)' : '');
+}
+
 /** The office's read of the grouped jobs: { rows } or { error }. Never throws;
     a missing column (r123 not applied) is { rows: [] }. */
 export async function readOptionGroups(paged, db) {

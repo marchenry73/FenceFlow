@@ -6394,7 +6394,7 @@ import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
 import { copiedBuild, copiedJobColumns, copyRows } from './js/lib/job-copy.mjs';
 import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } from './js/lib/job-options.mjs';
-import { readOptionGroups, optionMarks, optionMarkWords } from './js/lib/job-options.mjs';
+import { readOptionGroups, optionMarks, optionMarkWords, optionCsvCell } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
@@ -15361,19 +15361,24 @@ $('jobSelClear').addEventListener('click', ()=>{ jobSel.clear(); renderJobs(); }
 /* The first five columns stay first and in this order: somebody may have a
    spreadsheet that reads them by position. Price and what is owed only for a
    role that sees them on the page. Status stays what it was on a cancelled
-   job, so the day it was cancelled has its own column. */
-function jobsCsv(list, on){
+   job, so the day it was cancelled has its own column. Option (Good / Better
+   / Best, `marks` = jobOptionMarks) comes last, and only when a listed job is
+   one, so a company with no options exports what it always did. */
+function jobsCsv(list, on, marks = new Map()){
   const seeMoney = canSeeMoney();
+  const markOf = j => marks.get(String(j.id));
+  const withOption = list.some(j => markOf(j));
   return [
     ['Customer','Address','Status','Scheduled','Paid','Cancelled','Phone','Email','Crew','Created']
-      .concat(seeMoney ? ['Price','Still owed'] : [], 'Notes'),
+      .concat(seeMoney ? ['Price','Still owed'] : [], 'Notes', withOption ? ['Option'] : []),
     list.map(j => [
       j.customer_name||'', j.address||'', j.status||'', on(j.scheduled_date), netPaid(j).toFixed(2),
       on(j.cancelled_at), j.phone||'', j.email||'',
       jobCrewList(j, jobAssignments, workerBySync).map(e => e.name||'').filter(Boolean).join(', '),
       on(j.created_at),
       ...(seeMoney ? [(contractTotalOf(j)||0).toFixed(2), jobOwedOf(j).toFixed(2)] : []),
-      j.notes||''
+      j.notes||'',
+      ...(withOption ? [optionCsvCell(markOf(j))] : [])
     ])
   ];
 }
@@ -15381,7 +15386,7 @@ $('jobBatchCsv').addEventListener('click', ()=>{
   const picked = selectedJobs();
   if(!picked.length) return;
   downloadCsv('fenceflow-jobs.csv',
-    ...jobsCsv(picked, v => v ? d(v).toLocaleDateString() : ''));
+    ...jobsCsv(picked, v => v ? d(v).toLocaleDateString() : '', jobOptionMarks));
   msg('jobsMsg', tr(picked.length===1?'jobExportedSing':'jobExportedPlur', picked.length), 'ok');
 });
 
