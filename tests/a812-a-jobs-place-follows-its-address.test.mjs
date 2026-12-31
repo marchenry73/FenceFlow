@@ -110,13 +110,15 @@ function office({ job, typed, geocode, saveSrc = grab("wizSaveEdited") }) {
     return r;
   };
   const names = ["wiz", "$", "db", "jobs", "fetch", "SUPA_URL", "setTimeout", "AbortSignal", "console", "tr", "ask", "msg", "num", "loadAll",
-    "wizRefreshJob", "addressMoved", "placeOfAddress", "PLACE_RETRY_MS"];
+    "wizRefreshJob", "addressMoved", "placeOfAddress", "PLACE_RETRY_MS", "owePlace", "localStorage"];
   const fns = new Function(...names,
-    [saveSrc, grab("wizPatchJob"), grab("placeFollowsAddress"), grab("askPlace"), grab("placeAgainLater")].join("\n")
+    [saveSrc, grab("wizPatchJob"), grab("placeFollowsAddress"), grab("placeStore"), grab("askPlace"), grab("placeAgainLater")].join("\n")
     + "\nreturn { wizSaveEdited };")(
     wiz, (id) => els[id], db, jobs, fetchStub, "https://x", (fn, ms) => timers.push({ fn, ms }), { timeout: () => undefined },
     { warn() {} }, (k) => k, async () => true, () => {}, Number, async () => {}, () => {},
-    addressMoved, placeOfAddress, PLACE_RETRY_MS);
+    addressMoved, placeOfAddress, PLACE_RETRY_MS,
+    // a816's account of the lookups still owed; its own tests are there.
+    () => {}, {});
   const save = () => fns.wizSaveEdited({ address: els.wz_address.value.trim() }, { address: "wz_address" }, 0);
   return { save, row, writes, asked, timers, jobs };
 }

@@ -191,7 +191,7 @@
     <string name="svc_use_this_phone_failed">No se pudo conectar con FenceFlowApp para cambiar de teléfono. Revisa la conexión e inténtalo de nuevo.</string>
     <string name="svc_device_key_required">Este teléfono necesita una clave de dispositivo para iniciar sesión aquí. Pide el código a tu oficina e ingrésalo abajo.</string>
     <string name="svc_device_key_invalid">Esa clave no funcionó: puede ser incorrecta, ya usada o haber expirado. Pide una nueva a tu oficina.</string>
-    <string name="svc_device_key_where">¿Aún no tienes clave? El dueño o un gerente la crea en la oficina en fenceflowapp.com: pestaña Equipo, luego Claves de producto. Al dueño nunca se le pide una.</string>
+    <string name="svc_device_key_where">¿Aún no tienes clave? El dueño o un gerente la crea en la oficina en fenceflowapp.com, desde cualquier navegador: pestaña Equipo, luego Claves de producto. El dueño también necesita una al cambiar de teléfono.</string>
     <string name="svc_device_key_label">Clave del dispositivo</string>
     <string name="svc_device_key_submit">Enviar clave</string>
     <string name="svc_device_key_submitting">Comprobando clave…</string>

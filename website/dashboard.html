@@ -3406,9 +3406,9 @@
            A key is what lets a second phone claim a login once a company
            requires one. claim_device reads that requirement out of
            company_settings and treats it as off when it is absent, so a key
-           can be issued and held before any company ever switches it on. It
-           also never asks an OWNER for a key: the person who issues them must
-           not be the person locked out.
+           can be issued and held before any company ever switches it on.
+           Since r60 it asks an OWNER for a key too; the way back in for the
+           person who issues them is this page, from any browser.
 
            mint_device_key, revoke_device_key and list_device_keys each refuse
            anyone who is not OWNER or MANAGER inside the function body, so
@@ -6401,6 +6401,7 @@ import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
 import { addressMoved, placeOfAddress, PLACE_RETRY_MS } from './js/lib/job-place.mjs';
+import { placesOwed, owePlace, placeStillOwed } from './js/lib/job-place.mjs';
 import { clockLocationLive, readClockLocation, mayChangeClockLocation, radiusTyped, writeClockLocation } from './js/lib/clock-setting.mjs';
 import { mayClearQuoteLock, quoteLockShown, readQuoteLock, unlockAvailable, clearQuoteLock, newQuoteToken, renewQuoteLink } from './js/lib/quote-lock.mjs';
 import { crewHoldShown, crewHoldLetter, mayMarkCrewHoldTold, readCrewHold, markCrewHoldTold, toldStampIso,
@@ -15601,28 +15602,69 @@ async function placeFollowsAddress(job, patch){
   if(!addressMoved(job, patch)) return;
   const at = await placeOfAddress(patch.address, askPlace);
   patch.site_lat = at.lat; patch.site_lon = at.lon;
+  // Owed until somebody answers, also after this tab is gone (placeOwedJobs).
+  owePlace(placeStore(), job.id, at.failed);
   if(at.failed) placeAgainLater(job.id, patch.address, 0);
 }
-/* Six seconds at most: Save waits for this. */
+/* Where the owed lookups are kept; null where the browser refuses even the
+   asking (the account then holds nothing, and a save is not stopped for it). */
+function placeStore(){
+  try{ return localStorage; }catch(e){ return null; }
+}
+/* Six seconds at most: Save waits for this. A browser too old to have the
+   time limit asks without one, rather than never asking at all. */
 function askPlace(address){
   return fetch(SUPA_URL+'/functions/v1/quote-map?action=geocode&address='
-    +encodeURIComponent(address), { signal: AbortSignal.timeout(6000) });
+    +encodeURIComponent(address), AbortSignal.timeout ? { signal: AbortSignal.timeout(6000) } : {});
 }
 function placeAgainLater(jobId, address, nth){
   if(nth >= PLACE_RETRY_MS.length) return;
   setTimeout(async () => {
     const at = await placeOfAddress(address, askPlace);
     if(at.failed) return placeAgainLater(jobId, address, nth + 1);
-    if(!at.found) return;
+    const here = () => jobs.find(x => String(x.id) === String(jobId));
+    if(!at.found){
+      // "No such place" settles it, unless the job has another address by now:
+      // that save keeps its own account.
+      if(here()?.address === address) owePlace(placeStore(), jobId, false);
+      return;
+    }
     try{
       // Only onto the address that was asked about, and only while nothing
       // else has placed the job since.
       const { data } = await db.from('jobs').update({ site_lat: at.lat, site_lon: at.lon })
         .eq('id', jobId).eq('address', address).eq('site_lat', 0).eq('site_lon', 0).select('id');
-      const j = (data || []).length ? jobs.find(x => String(x.id) === String(jobId)) : null;
+      if(!(data || []).length) return;   // not written: still owed, or no longer this address's to place
+      owePlace(placeStore(), jobId, false);
+      const j = here();
       if(j){ j.site_lat = at.lat; j.site_lon = at.lon; }
     }catch(e){ console.warn('placeAgainLater:', e); }
   }, PLACE_RETRY_MS[nth]);
+}
+
+/* THE LOOKUPS A SAVE STILL OWES, asked again when the map is opened: the
+   tries above end with the tab. Each owed job still at 0/0 is asked about
+   once per pass; an answer either way settles it, no answer leaves it owed.
+   A job that has a place by now (a phone found it) is settled unasked. */
+async function placeOwedJobs(){
+  const store = placeStore(), owed = placesOwed(store);
+  for(const id of owed){
+    const j = jobs.find(x => String(x.id) === id);
+    if(!j) continue;                       // not on this page (another login, or not loaded): kept
+    if(!placeStillOwed(j, owed)){ owePlace(store, id, false); continue; }
+    const address = j.address;
+    const at = await placeOfAddress(address, askPlace);
+    if(at.failed) break;                   // nobody to ask: the rest wait too
+    if(at.found){
+      try{
+        const { data } = await db.from('jobs').update({ site_lat: at.lat, site_lon: at.lon })
+          .eq('id', j.id).eq('address', address).eq('site_lat', 0).eq('site_lon', 0).select('id');
+        if(!(data || []).length) continue; // not written: asked again next time
+        j.site_lat = at.lat; j.site_lon = at.lon;
+      }catch(e){ console.warn('placeOwedJobs:', e); continue; }
+    }
+    owePlace(store, id, false);
+  }
 }
 
 /* One geocoding pass at a time: a second tap on Map while the first pass is
@@ -15636,7 +15678,11 @@ async function renderJobsMap(){
   const seq=++mapDrawSeq;
   $('mapBox').style.display='';
   $('mapNote').textContent=tr('mapPlacingJobs');
-  if(!mapGeoInFlight) mapGeoInFlight=geocodeMissingJobs().finally(()=>{ mapGeoInFlight=null; });
+  if(!mapGeoInFlight) mapGeoInFlight=geocodeMissingJobs().then(async geo=>{
+    // Then the lookups a save still owes; its trouble is not the map's.
+    if(typeof placeOwedJobs==='function') await placeOwedJobs().catch(e=>console.warn('placeOwedJobs:',e));
+    return geo;
+  }).finally(()=>{ mapGeoInFlight=null; });
   const geo=await mapGeoInFlight;
   if(seq!==mapDrawSeq) return;
   const pins=jobs.filter(j=>j.site_lat&&j.site_lon);
