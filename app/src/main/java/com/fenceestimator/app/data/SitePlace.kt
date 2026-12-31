@@ -10,6 +10,19 @@ val Job.hasPlace: Boolean get() = ClockLocation.isPlace(siteLat, siteLon)
 
 fun Job.placedAddress(): PlacedAddress? = if (hasPlace) PlacedAddress(address, siteLat!!, siteLon!!) else null
 
+/** Taken off the map ([withAddress]) or never found, and still at this very address. */
+fun Job.waitsForPlace(at: String): Boolean = address == at && siteLat != null && !hasPlace
+
+/**
+ * May be looked up with nobody asking, when the job is merely opened. The
+ * lookup's answer is an edit like any other and stamps the job newest, so not:
+ * a finished job (an old one is paid by the date of its last edit), nor one
+ * whose own edit has not gone up yet (the stamp would carry this phone's older
+ * copy over what the office saved since; it is asked again after the sync).
+ */
+fun Job.mayBePlacedUnasked(): Boolean =
+    address.isNotBlank() && waitsForPlace(address) && status != JobStatus.COMPLETED && !jobHoldsUnpushedEdit(this)
+
 /**
  * The job with its address typed over.
  *

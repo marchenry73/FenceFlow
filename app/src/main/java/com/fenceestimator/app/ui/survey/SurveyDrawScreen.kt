@@ -1035,15 +1035,26 @@ fun SurveyDrawScreen(
                 // that vanished while the charge stayed on would hide live money
                 // from the only person who can turn it off.
                 val teardownJob = job
+                // Part of the condition: switched off inside its own window, on a
+                // job with no old fence drawn, the window would vanish mid-tap.
+                var teardownOpen by rememberSaveable { mutableStateOf(false) }
                 if (session.canSeeMoney && teardownJob != null &&
-                    (runs.any { it.isTeardown } || teardownJob.teardownEnabled)
+                    (runs.any { it.isTeardown } || teardownJob.teardownEnabled || teardownOpen)
                 ) {
+                    val teardownTotals by viewModel.totals.collectAsState()
                     TeardownChargeRow(
                         chargeOn = teardownJob.teardownEnabled,
                         hasTeardownRun = runs.any { it.isTeardown },
                         enabled = editable,
+                        amount = teardownTotals?.teardownCost,
+                        onAmounts = { teardownOpen = true },
                         onChargeChange = { viewModel.setTeardownCharge(it) }
                     )
+                    teardownTotals?.takeIf { teardownOpen }?.let { totals ->
+                        com.fenceestimator.app.ui.jobs.TeardownDialog(
+                            teardownJob, runs, totals, session.canEditJobs, viewModel::editTeardown
+                        ) { teardownOpen = false }
+                    }
                 }
                 // WHAT KIND OF FENCE EACH SIDE IS, on the drawing screen.
                 //
@@ -4102,15 +4113,17 @@ private fun RepriceFailedBanner() {
  *
  * The off state says what off costs, because that is the exact mistake this
  * control exists to catch: a fully drawn teardown that charges nothing. The on
- * state says where the amounts come from, so nobody reads this switch as having
- * set a price -- it decides whether the teardown is charged, and the rates and
- * the haul fee are still typed on the job sheet.
+ * state says what it adds, and the button beside it opens the rates, the haul
+ * fee and the typed length: the same window the job's Pricing card opens.
  */
 @Composable
 private fun TeardownChargeRow(
     chargeOn: Boolean,
     hasTeardownRun: Boolean,
     enabled: Boolean = true,
+    /** What the teardown adds to the job now; null until it has been worked out. */
+    amount: Double?,
+    onAmounts: () -> Unit,
     onChargeChange: (Boolean) -> Unit
 ) {
     Column(
@@ -4131,18 +4144,23 @@ private fun TeardownChargeRow(
             // close.
             Switch(checked = chargeOn, onCheckedChange = onChargeChange, enabled = enabled)
         }
-        if (chargeOn) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.draw_teardown_charge_on),
+                when {
+                    !chargeOn -> if (hasTeardownRun) stringResource(R.string.draw_teardown_charge_off) else ""
+                    amount == null -> ""
+                    // On with no rate typed is the same free teardown as off.
+                    amount <= 0.0 -> stringResource(R.string.draw_teardown_charge_nothing)
+                    else -> stringResource(
+                        R.string.draw_teardown_charge_on, com.fenceestimator.app.ui.components.Money.format(amount)
+                    )
+                },
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (chargeOn && (amount == null || amount > 0.0)) MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f)
             )
-        } else if (hasTeardownRun) {
-            Text(
-                stringResource(R.string.draw_teardown_charge_off),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
+            TextButton(onClick = onAmounts) { Text(stringResource(R.string.jd_teardown_amounts)) }
         }
     }
 }

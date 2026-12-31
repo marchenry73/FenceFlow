@@ -409,6 +409,78 @@ internal fun PricingFields(job: Job, editable: Boolean, viewModel: JobDetailView
             enabled = editable, modifier = Modifier.weight(1f)
         ) { viewModel.update { j -> j.copy(laborFlatFee = it.toDouble()) } }
     }
+    GateRateField(job, editable, viewModel)
+}
+
+/** The job's gate rate. It used to sit at the bottom of the teardown section, where nobody looked for it. */
+@Composable
+private fun GateRateField(job: Job, editable: Boolean, viewModel: JobDetailViewModel) {
+    DraftNumberField(
+        stableKey = job.id, label = stringResource(R.string.jd_gate_rate),
+        initialValue = job.gateRatePerFt.toFloat(),
+        enabled = editable, modifier = Modifier.fillMaxWidth()
+    ) { viewModel.update { j -> j.copy(gateRatePerFt = it.toDouble()) } }
+    Text(
+        stringResource(
+            R.string.jd_gate_note,
+            "%.0f".format(job.gateRatePerFt),
+            "%.0f".format(job.gateRatePerFt * 5)
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+/**
+ * What taking the old fence out adds to this job, in one line under Pricing.
+ *
+ * The section this replaces took a card of its own on the job page, for
+ * something that is drawn on the drawing. Its fields are all in
+ * [TeardownDialog], which the drawing opens too; this line stays because an old
+ * fence can be charged by a typed length with nothing drawn, and because a
+ * charge nobody can see here is one nobody remembers to take off.
+ */
+@Composable
+internal fun TeardownLine(job: Job, runs: List<FenceRun>, viewModel: JobDetailViewModel, onOpen: () -> Unit) {
+    val totals by viewModel.contractTotal.collectAsState()
+    val drawnForFree = !job.teardownEnabled && runs.any { it.isTeardown }
+    // On with no fee, rate or length is the same free teardown as off.
+    val chargesNothing = job.teardownEnabled && totals.teardownCost <= 0.0
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            when {
+                chargesNothing -> stringResource(R.string.draw_teardown_charge_nothing)
+                job.teardownEnabled -> stringResource(R.string.jd_teardown_line_on, Money.format(totals.teardownCost))
+                drawnForFree -> stringResource(R.string.draw_teardown_charge_off)
+                else -> stringResource(R.string.jd_teardown_line_off)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (drawnForFree || chargesNothing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onOpen) { Text(stringResource(R.string.jd_teardown_amounts)) }
+    }
+}
+
+/**
+ * Every teardown field in one window, opened from the job's Pricing card and
+ * from the drawing. Each box saves as it is typed, so the only button closes it.
+ */
+@Composable
+internal fun TeardownDialog(
+    job: Job, runs: List<FenceRun>, totals: EstimateEngine.Totals, editable: Boolean,
+    update: ((Job) -> Job) -> Unit, onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.jd_section_teardown)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TeardownFields(job, runs, totals, editable, update)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_done)) } }
+    )
 }
 
 
@@ -484,21 +556,23 @@ internal fun TierFields(job: Job, tiers: List<PricingTier>, editable: Boolean, v
 }
 
 
-/** Read-only without EDIT_JOBS, same reason as [PricingFields]. */
+/**
+ * Read-only without EDIT_JOBS, same reason as [PricingFields].
+ *
+ * [totals] are the live ones, for the one figure this section could never show:
+ * the footage the teardown charge is actually being applied to. Taken from the
+ * same computation the estimate is summed from, so a number named here cannot
+ * drift away from the number being charged.
+ */
 @Composable
-internal fun TeardownFields(job: Job, runs: List<FenceRun>, editable: Boolean, viewModel: JobDetailViewModel) {
-    // The live totals, for the one figure this section could never show: the
-    // footage the teardown charge is actually being applied to. Taken from
-    // the same computation the estimate is summed from, so a number named
-    // here cannot drift away from the number being charged.
-    val totals by viewModel.contractTotal.collectAsState()
+internal fun TeardownFields(
+    job: Job, runs: List<FenceRun>, totals: EstimateEngine.Totals, editable: Boolean, update: ((Job) -> Job) -> Unit
+) {
     // A run drawn and flagged as the old fence coming out bills nothing on
-    // its own -- Include teardown below is a second, separate switch, and
-    // nothing else on the survey screen or this one points at it. Without
+    // its own -- Include teardown below is a second, separate switch. Without
     // this warning a perfectly drawn teardown run just sits there excluded
     // from the new fence's footage, quietly billing zero for removing the
-    // old one, until whoever quoted the job happens to scroll down here and
-    // notice the switch is off.
+    // old one, until whoever quoted the job notices the switch is off.
     if (runs.any { it.isTeardown } && !job.teardownEnabled) {
         Card(
             Modifier.fillMaxWidth(),
@@ -518,7 +592,7 @@ internal fun TeardownFields(job: Job, runs: List<FenceRun>, editable: Boolean, v
         Switch(
             checked = job.teardownEnabled,
             enabled = editable,
-            onCheckedChange = { viewModel.update { j -> j.copy(teardownEnabled = it) } }
+            onCheckedChange = { update { j -> j.copy(teardownEnabled = it) } }
         )
     }
     // What this switch does to the money, which is the whole of its effect:
@@ -598,16 +672,16 @@ internal fun TeardownFields(job: Job, runs: List<FenceRun>, editable: Boolean, v
             DraftNumberField(
                 stableKey = job.id, label = stringResource(R.string.jd_teardown_flat_fee), initialValue = job.teardownFlatFee.toFloat(),
                 enabled = editable, modifier = Modifier.weight(1f)
-            ) { viewModel.update { j -> j.copy(teardownFlatFee = it.toDouble()) } }
+            ) { update { j -> j.copy(teardownFlatFee = it.toDouble()) } }
             DraftNumberField(
                 stableKey = job.id, label = stringResource(R.string.jd_teardown_per_ft), initialValue = job.teardownRatePerFt.toFloat(),
                 enabled = editable, modifier = Modifier.weight(1f)
-            ) { viewModel.update { j -> j.copy(teardownRatePerFt = it.toDouble()) } }
+            ) { update { j -> j.copy(teardownRatePerFt = it.toDouble()) } }
         }
         DraftNumberField(
             stableKey = job.id, label = stringResource(R.string.jd_haul_fee), initialValue = job.trashHaulFee.toFloat(),
             enabled = editable, modifier = Modifier.fillMaxWidth()
-        ) { viewModel.update { j -> j.copy(trashHaulFee = it.toDouble()) } }
+        ) { update { j -> j.copy(trashHaulFee = it.toDouble()) } }
         // The old fence is not always the new fence. Typed rather than drawn:
         // the owner knows it is 80 ft without tracing it, and a separate
         // drawing layer was more ceremony than the answer deserves.
@@ -621,7 +695,7 @@ internal fun TeardownFields(job: Job, runs: List<FenceRun>, editable: Boolean, v
             stableKey = job.id, label = stringResource(R.string.jd_teardown_length_override),
             initialValue = job.teardownFeet.toFloat(),
             enabled = editable, modifier = Modifier.fillMaxWidth()
-        ) { viewModel.update { j -> j.copy(teardownFeet = it.toDouble()) } }
+        ) { update { j -> j.copy(teardownFeet = it.toDouble()) } }
         Text(
             stringResource(R.string.jd_teardown_override_note),
             style = MaterialTheme.typography.bodySmall,
@@ -698,23 +772,6 @@ internal fun TeardownFields(job: Job, runs: List<FenceRun>, editable: Boolean, v
             }
         }
     }
-
-    Spacer(Modifier.height(12.dp))
-    Text(stringResource(R.string.jd_gates), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-    DraftNumberField(
-        stableKey = job.id, label = stringResource(R.string.jd_gate_rate),
-        initialValue = job.gateRatePerFt.toFloat(),
-        enabled = editable, modifier = Modifier.fillMaxWidth()
-    ) { viewModel.update { j -> j.copy(gateRatePerFt = it.toDouble()) } }
-    Text(
-        stringResource(
-            R.string.jd_gate_note,
-            "%.0f".format(job.gateRatePerFt),
-            "%.0f".format(job.gateRatePerFt * 5)
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
 }
 
 

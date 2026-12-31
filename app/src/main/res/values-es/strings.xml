@@ -1721,7 +1721,7 @@
 
     <!-- Translation pass: remaining screens -->
     <string name="warn_low_kept">Solo el %1$s%% de este precio se queda contigo después de los materiales (%2$s): de ahí tienen que salir los sueldos de la cuadrilla y tu ganancia.</string>
-    <string name="warn_teardown_drawn_not_billed">La cerca vieja está dibujada en este trabajo pero no se está cobrando el retiro. Activa “Incluir retiro de la cerca vieja” en la pantalla del trabajo, o esos pies se quitan gratis.</string>
+    <string name="warn_teardown_drawn_not_billed">La cerca vieja está dibujada en este trabajo pero no se está cobrando el retiro. Activa “Cobrar por el retiro” en la pantalla de dibujo, o esos pies se quitan gratis.</string>
     <string name="warn_fronting_material">Has cobrado $%1$s pero los materiales cuestan $%2$s: estás adelantando $%3$s del material del cliente.</string>
     <string name="warn_deposit_short">El anticipo ($%1$s) no cubre el costo estimado de los materiales ($%2$s). Estarías comprando su cerca con tu propio dinero.</string>
     <string name="warn_still_to_collect">Falta por cobrar: $%1$s de $%2$s.</string>
@@ -2228,7 +2228,11 @@
     <string name="draw_add_run_copy">Copiar este lado</string>
     <string name="draw_run_teardown_badge">Retiro</string>
     <string name="draw_teardown_charge">Cobrar por el retiro</string>
-    <string name="draw_teardown_charge_on">Se calcula con las tarifas de retiro de la hoja del trabajo, a lo largo de la cerca vieja dibujada aquí, salvo que allí se haya escrito una longitud de retiro.</string>
+    <string name="draw_teardown_charge_on">%1$s, antes del recargo y del descuento.</string>
+    <string name="draw_teardown_charge_nothing">Activado, pero todavía no cobra nada. Revisa las tarifas y el largo.</string>
+    <string name="jd_teardown_line_on">Retiro de la cerca vieja: %1$s</string>
+    <string name="jd_teardown_line_off">Retiro de la cerca vieja: no se cobra</string>
+    <string name="jd_teardown_amounts">Tarifas</string>
     <string name="draw_teardown_charge_off">Hay una cerca vieja dibujada pero no se está cobrando nada por retirarla.</string>
     <string name="jd_teardown_run_not_billed">Hay un tramo de retiro dibujado en este trabajo, pero “Incluir retiro de la cerca vieja” está desactivado más abajo -- no se está cobrando nada por quitar la cerca vieja hasta que lo actives.</string>
     <string name="jd_new_signature_confirm_title">Confirma el total antes de firmar</string>

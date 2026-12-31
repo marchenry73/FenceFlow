@@ -277,7 +277,15 @@ fun JobDetailScreen(
     // Up here and not in its card, which is thrown away each time it scrolls off.
     val documents = rememberJobDocuments(currentJob.syncId)
 
+    val onlineNow by app.connectivity.online.collectAsState()
+    // Again after each sync: a job whose own edit has not gone up is left alone until then.
+    LaunchedEffect(jobId, onlineNow, session.canEditJobs, currentJob.lastSyncedAt) {
+        if (onlineNow && session.canEditJobs) viewModel.placeIfLost()
+    }
+
     var showAddRunDialog by remember { mutableStateOf(false) }
+    // Here and not in the Pricing card, which forgets it is open when it scrolls off.
+    var teardownOpen by rememberSaveable(jobId) { mutableStateOf(false) }
     // Two flags, not one, and neither is `signingOrder` (ChangeOrdersSection's
     // own state for signing a single change order). A change-order signature
     // and this main-job re-sign write to different places -- one change order,
@@ -402,7 +410,7 @@ fun JobDetailScreen(
             add(SECTION_PROGRESS); add("customer"); add("mail"); add("saved-notice"); add("actions")
             if (session.canSeeMoney) { add(SECTION_SEND_QUOTE); add("email-quote") }
             add("crew-and-inventory"); add("runs")
-            if (session.canSeeMoney) { add("pricing"); add("tier"); add("teardown") }
+            if (session.canSeeMoney) { add("pricing"); add("tier") }
             add(SECTION_SCHEDULE)
             if (session.canSeeMoney) add("order")
             add(SECTION_LOCATE)
@@ -1680,9 +1688,11 @@ fun JobDetailScreen(
                 // CustomerFields and HoaFields already draw, and it costs crew
                 // nothing: crew lacks SEE_MONEY too, so they never reached this
                 // section before and still don't.
-                if (shows("pricing")) item(key = "pricing") { JobSectionCard(title = stringResource(R.string.section_pricing), icon = Icons.Filled.AttachMoney) { PricingFields(currentJob, session.canEditJobs, viewModel) } }
+                if (shows("pricing")) item(key = "pricing") { JobSectionCard(title = stringResource(R.string.section_pricing), icon = Icons.Filled.AttachMoney) {
+                    PricingFields(currentJob, session.canEditJobs, viewModel)
+                    TeardownLine(currentJob, runs, viewModel) { teardownOpen = true }
+                } }
                 if (shows("tier")) item(key = "tier") { JobSectionCard(title = stringResource(R.string.jd_section_tier), icon = Icons.Filled.Sell) { TierFields(currentJob, pricingTiers, session.canEditJobs, viewModel) } }
-                if (shows("teardown")) item(key = "teardown") { JobSectionCard(title = stringResource(R.string.jd_section_teardown), icon = Icons.Filled.Construction) { TeardownFields(currentJob, runs, session.canEditJobs, viewModel) } }
             }
             if (shows(SECTION_SCHEDULE)) item(key = SECTION_SCHEDULE) {
                 JobSectionCard(title = stringResource(R.string.section_schedule_crew), icon = Icons.Filled.Event) {
@@ -2182,6 +2192,11 @@ fun JobDetailScreen(
                 }
             }
         )
+    }
+
+    if (teardownOpen && session.canSeeMoney) {
+        val totals by viewModel.contractTotal.collectAsState()
+        TeardownDialog(currentJob, runs, totals, session.canEditJobs, viewModel::update) { teardownOpen = false }
     }
 
     if (showAddRunDialog) {

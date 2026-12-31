@@ -1778,7 +1778,7 @@
 
     <!-- Translation pass: remaining screens -->
     <string name="warn_low_kept">Only %1$s%% of this price stays with you after materials (%2$s) -- crew wages and your profit both have to come out of that.</string>
-    <string name="warn_teardown_drawn_not_billed">The old fence is drawn on this job but no teardown is being charged for. Turn on “Include teardown of existing fence” on the job screen, or that footage comes out for free.</string>
+    <string name="warn_teardown_drawn_not_billed">The old fence is drawn on this job but no teardown is being charged for. Turn on “Charge for the teardown” on the drawing screen, or that footage comes out for free.</string>
     <string name="warn_fronting_material">You have collected $%1$s but the materials cost $%2$s -- you are fronting $%3$s of the customer\'s material.</string>
     <string name="warn_deposit_short">Deposit ($%1$s) doesn\'t cover the estimated material cost ($%2$s). You would be buying their fence with your own money.</string>
     <string name="warn_still_to_collect">Still to collect: $%1$s of $%2$s.</string>
@@ -2304,7 +2304,11 @@
     <string name="draw_add_run_copy">Copy this side</string>
     <string name="draw_run_teardown_badge">Teardown</string>
     <string name="draw_teardown_charge">Charge for the teardown</string>
-    <string name="draw_teardown_charge_on">Priced at the teardown rates on the job sheet, along the old fence drawn here unless a teardown length is typed there.</string>
+    <string name="draw_teardown_charge_on">%1$s, before markup and discount.</string>
+    <string name="draw_teardown_charge_nothing">On, but it charges nothing yet. Check the fees and the length.</string>
+    <string name="jd_teardown_line_on">Old fence removal: %1$s</string>
+    <string name="jd_teardown_line_off">Old fence removal: not charged</string>
+    <string name="jd_teardown_amounts">Fees and rates</string>
     <string name="draw_teardown_charge_off">An old fence is drawn but nothing is being charged to take it out.</string>
     <string name="jd_teardown_run_not_billed">A teardown run is drawn on this job, but “Include teardown of existing fence” below is off -- nothing is being billed for removing the old fence until you turn it on.</string>
     <string name="jd_new_signature_confirm_title">Confirm the total before signing</string>

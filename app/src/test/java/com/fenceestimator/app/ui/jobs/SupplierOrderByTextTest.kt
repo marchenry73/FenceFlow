@@ -1,5 +1,7 @@
 package com.fenceestimator.app.ui.jobs
 
+import com.fenceestimator.app.data.AppLanguage
+import com.fenceestimator.app.data.BusinessProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,6 +58,27 @@ class SupplierOrderByTextTest {
         assertTrue(order.contains("IntentHelpers.openSmsDraft(context, selected.phone, composeOrder())"))
         // No price can get in by this door either: the letter's only figures are the sheet's.
         assertTrue(order.contains("total = askPrice"))
+    }
+
+    @Test
+    fun `a quote still out is not called accepted, and a letter the company typed is left alone`() {
+        for (language in AppLanguage.values()) {
+            val ours = BusinessProfile.defaultOrderTemplate(language)
+            val said = if (language == AppLanguage.SPANISH) "aceptado" else "accepted"
+            assertTrue(said in ours)
+            assertEquals("a won job: as written", ours, BusinessProfile.orderTemplateFor(ours, won = true))
+            val out = BusinessProfile.orderTemplateFor(ours, won = false)
+            assertFalse("$language still says $said", said in out)
+            // Only those words went: every blank to fill and the colon are still there.
+            assertEquals(ours.replace(Regex(", [^:]*$said[^:]*:"), ":"), out)
+            // The office's box saves Windows line ends; still our letter.
+            assertEquals(out, BusinessProfile.orderTemplateFor(ours.replace("\n", "\r\n") + "\n", won = false))
+            // One word changed by the company: theirs, sent as typed.
+            val theirs = ours.replace("{businessName}", "Sample Fence Co.")
+            assertEquals(theirs, BusinessProfile.orderTemplateFor(theirs, won = false))
+        }
+        val order = src("ui/jobs/JobDetailBuildSections.kt")
+        assertTrue("template = BusinessProfile.orderTemplateFor(profile.orderEmailTemplate, job.isWon)," in order)
     }
 
     @Test

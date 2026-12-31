@@ -71,7 +71,6 @@ internal val SECTION_TABS: Map<String, JobTab> = mapOf(
     "email-quote" to JobTab.QUOTE,
     "pricing" to JobTab.QUOTE,
     "tier" to JobTab.QUOTE,
-    "teardown" to JobTab.QUOTE,
 
     // Build -- the fence itself and everything needed to put it up.
     "crew-and-inventory" to JobTab.BUILD,

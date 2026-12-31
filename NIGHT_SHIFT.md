@@ -1,6 +1,6 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## START HERE (kept current; last written 30 Dec ~04:45, after the independent review)
+## START HERE (kept current; last written 30 Dec ~19:00 by the phone worker; its newest work is the "Phone worker 30 Dec day" section)
 
 - **One folder.** This shift does the phone AND the office; the office's own open list is `NIGHT_SHIFT_OFFICE.md`. **Next free: test a812 (office), a850 (phone), SQL r145, phone database 65.**
 - Nothing on this branch is live. LIVE is still origin/main f688e2ec (website, functions, SQL to r124; app 1.1656 for the owner's company, 1.1573 for the rest). r125 to r144 are NOT APPLIED and wait for the owner.
@@ -15,6 +15,11 @@ Even spacing, option buttons, shared tile downloads, alert switches and the sign
 - [x] **Rotating the phone with Satellite on put the grid back to 400 ft and emptied Undo** (LIVE): `satelliteSettled`.
 - [x] The drawing screen kept every tile until it closed (`satelliteTilesToDrop`); a dead spot could print the server's name (`shownError` answers with the caller's sentence).
 - [x] Three older "Left" notes: a tile that failed is asked twice more (5 s, 20 s); the morning summary's switch is per login; alerts due together share one fetch (`SharedAnswer`) and a waiting quote email goes first.
+- [x] **The tear-down card is off the job page** (the owner asked twice; the 27 Dec "Patched rather than fixed" note): its fields are one window (`TeardownDialog`), opened from the drawing ("Fees and rates" beside "Charge for the teardown", which now says what it adds, in red when that is nothing) and from one line under the job's Pricing. The gate rate, which sat at the bottom of that card, is in Pricing. An earlier shift had refused this because the drawing had no rates; now it has. TeardownWindowTest, d5 re-aimed (the gate rate's box moved). Needs an app build; not seen on a phone.
+- [x] **Second fresh reader (30 Dec ~16:40) on 6a887306 and the tear-down window; four faults, all mine or the cut-off cycle's, all fixed before going anywhere:** an address corrected with no signal stayed off the map for ever (`placeIfLost`: at every opening of the job and when signal returns; "not found" is asked once per app run); the drawing said the teardown "adds" a figure that markup and discount still change ("before markup and discount" now); the window hung off a card that scrolls away; "no rate is set" was also said when only the length was missing.
+- [x] **Third fresh reader (30 Dec ~18:30) on the tear-down window, `placeIfLost` and 6a887306; nothing live, all fixed with a test:** (1) a tear-down length typed on the drawing could lose its last digit: the drawing's `followComputedDuration` and `setTeardownCharge` still wrote a whole row read earlier (`editJob` now; QuickEditsAllStickTest +3 entries); (2) `placeIfLost` stamped the job newest with nobody editing: not for a COMPLETED job (edit-dated per-foot pay) nor one holding an unpushed edit, asked again after each sync (`Job.mayBePlacedUnasked`, SitePlaceTest +1); (3) `editTeardown` had no EDIT_JOBS check of its own; (4) the job page's line read "$0.00" in plain colour when on and charging nothing. Read and found sound: the payroll notes, `setGridExtent`, `withAddress`, `satelliteSettled`, strings in all three languages, the dialog's state.
+- [x] **The order letter no longer says "accepted and ready to schedule" on a job not yet won** (seen on the test phone 30 Dec): `BusinessProfile.orderTemplateFor`, only when the template is exactly our default (en or es; line ends and outer blanks aside); SupplierOrderByTextTest +1. French has no default of its own (it gets the English one), as before.
+- Left: on the drawing, the "Charge for the teardown" switch itself is live for somebody with SEE_MONEY and no EDIT_JOBS (older than today; the same switch in the window is greyed for them). The job page's tear-down line can flash red for a moment before the totals are read. The first-open-day rule knows no holidays: OWNER to say (not built).
 - **Office has the same address fault** (dashboard never clears `site_lat`/`site_lon` when the address is edited): written under "For the office worker" in MORNING_REPORT.md.
 
 ## Independent review 30 Dec ~03:30-04:45 of tonight's six commits (72397ab0 to ea7b6458)
@@ -220,7 +225,7 @@ Read by me (the whole diff) and by two fresh readers (reading only). None of it 
 - The ideas checklist further down has stale boxes: office 6 (by crew: done, a725), quote page 1 (trust block: done, a715) and 3 (what you agree to: done, a716) are built.
 
 **Patched rather than fixed / differs from the wish** (new ones only; the rest as 23-24 Dec)
-- (new) He asked twice (Sep, Oct) to take the tear-down card off the job screen since it is in the drawing; it is still drawn (`JobDetailScreen.kt` ~1672). Plan rule: hide behind a setting, never delete. Small; needs the emulator look.
+- (DONE 30 Dec, see "Phone worker 30 Dec day") He asked twice (Sep, Oct) to take the tear-down card off the job screen since it is in the drawing.
 - (new) The "separate test copy of everything" he asked for is a sandbox company inside the live database plus a /dev/ website; the second project was never made (`DEV_ENVIRONMENT.md`).
 - (new) `strings_join_offer.xml` still holds a stale "too far apart" line though the limit was removed.
 

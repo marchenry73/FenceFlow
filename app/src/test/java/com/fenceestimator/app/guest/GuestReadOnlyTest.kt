@@ -590,7 +590,7 @@ class GuestReadOnlyTest {
      */
     private val surveyDirectGuardFunnel = listOf(
         "importImage", "applyCalibration", "addSiteMarker", "deleteSiteMarker", "addGate", "addRun",
-        "setTeardownCharge", "moveSiteMarker", "ensureGridCalibration", "setGridExtent",
+        "setTeardownCharge", "editTeardown", "moveSiteMarker", "ensureGridCalibration", "setGridExtent",
         "resetGridCalibration", "setGridLineSpacingFt", "clearSurveyImage",
         // Undo and Redo stopped using the editRun funnel when the per-run
         // history became one timeline: a step may be a WHOLE-DRAWING move,

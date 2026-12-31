@@ -72,7 +72,6 @@ class SectionOrderMatchesEmissionTest {
         // Price.
         Section("pricing", "session.canSeeMoney"),
         Section("tier", "session.canSeeMoney"),
-        Section("teardown", "session.canSeeMoney"),
         // Getting it built.
         Section("schedule", null),
         Section("order", "session.canSeeMoney"),

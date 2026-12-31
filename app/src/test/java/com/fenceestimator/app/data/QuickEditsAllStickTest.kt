@@ -42,6 +42,11 @@ class QuickEditsAllStickTest {
             "ui/crew/CrewJobViewModel.kt" to "fun captureFinalSignOff(",
             "ui/crew/CrewJobViewModel.kt" to "fun markJobComplete(",
             "ui/estimate/EstimateViewModel.kt" to "fun applySupplierPrices(",
+            // The teardown window types money on the drawing: the hours follow
+            // each digit, and wrote the row from before that digit back.
+            "ui/survey/SurveyViewModel.kt" to "suspend fun followComputedDuration(",
+            "ui/survey/SurveyViewModel.kt" to "fun setTeardownCharge(",
+            "ui/survey/SurveyViewModel.kt" to "fun editTeardown(",
             "ui/survey/SurveyViewModel.kt" to "suspend fun ensureSiteLocation(",
             "ui/survey/SurveyViewModel.kt" to "fun applyCalibration(",
             "ui/survey/SurveyViewModel.kt" to "fun ensureGridCalibration(",

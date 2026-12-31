@@ -116,10 +116,16 @@ console.log("\n4. display only -- the engines still own the arithmetic:");
 ok("the charge shown is the engine's teardownCost, not a sum worked out here",
   region.includes("totals.teardownCost") && !/val\s+teardownCost\s*=/.test(region));
 const writes = [...region.matchAll(/j\.copy\((\w+) =/g)].map(m => m[1]).sort();
-ok("the region writes exactly the five teardown fields plus the gate rate it also hosts: " +
+ok("the region writes exactly the five teardown fields: " +
   writes.join(","),
   writes.join(",") === ["teardownEnabled", "teardownFlatFee", "teardownRatePerFt",
-    "trashHaulFee", "teardownFeet", "gateRatePerFt"].sort().join(","));
+    "trashHaulFee", "teardownFeet"].sort().join(","));
+// 30 Dec 2026: the section became a window. The gate rate it used to host sits
+// under Pricing, and must still have a box there.
+ok("the gate rate kept its box, under Pricing",
+  /GateRateField\(job, editable, viewModel\)/.test(
+    screen.slice(declIndex(screen, "PricingFields"), nextDeclIndex(screen, declIndex(screen, "PricingFields") + 10))) &&
+  screen.split("j.copy(gateRatePerFt = it.toDouble())").length === 2);
 ok("the drawn footage is the engine's own function, not re-measured here",
   region.includes("EstimateEngine.teardownLinearFeet(job, runs)"));
 

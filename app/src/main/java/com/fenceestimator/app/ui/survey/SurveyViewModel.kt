@@ -49,6 +49,7 @@ import com.fenceestimator.app.estimate.DrawingScale
 import com.fenceestimator.app.estimate.GridBackdropPlan
 import com.fenceestimator.app.estimate.PhotoFit
 import com.fenceestimator.app.estimate.DurationEstimator
+import com.fenceestimator.app.estimate.EstimateEngine
 import com.fenceestimator.app.estimate.RunningPrice
 import com.fenceestimator.app.estimate.TakeoffRefresher
 import com.fenceestimator.app.ui.runs.RunTypeChange
@@ -176,6 +177,18 @@ class SurveyViewModel(
         currentJob?.let { RunningPrice.of(it, currentRuns, items, orders) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    /** The job's live figures, for what the teardown comes to. Null until read. */
+    val totals: StateFlow<EstimateEngine.Totals?> = combine(
+        repository.observeJob(jobId),
+        repository.observeFenceRuns(jobId),
+        repository.observeLineItems(jobId),
+        repository.observeChangeOrders(jobId)
+    ) { currentJob, currentRuns, items, orders ->
+        currentJob?.let {
+            EstimateEngine.computeTotals(it, items, EstimateEngine.linearFeet(it, currentRuns), orders, currentRuns)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     private val _repriceFailed = MutableStateFlow(false)
 
     /**
@@ -301,7 +314,14 @@ class SurveyViewModel(
                 mayWrite = mayWrite,
             )
             baseline = step.baseline
-            step.write?.let { repository.updateJob(current.copy(estimatedDurationHours = it)) }
+            // Onto the row as it is now: a teardown length typed in the window
+            // moves the hours at every digit, and the copy read above would
+            // put the digit before back, and charge by it.
+            step.write?.let { hoursNow ->
+                repository.editJob(jobId) { now ->
+                    if (now.durationManuallySet) null else now.copy(estimatedDurationHours = hoursNow)
+                }
+            }
         }
     }
 
@@ -2882,10 +2902,30 @@ class SurveyViewModel(
         if (viewerIsGuestDemo()) return
         if (!viewerMaySeeMoney()) return
         viewModelScope.launch {
-            val current = repository.getJob(jobId) ?: return@launch
-            if (current.teardownEnabled == enabled) return@launch
-            repository.updateJob(current.copy(teardownEnabled = enabled))
+            repository.editJob(jobId) { now ->
+                if (now.teardownEnabled == enabled) null else now.copy(teardownEnabled = enabled)
+            }
         }
+    }
+
+    /**
+     * The teardown window's boxes, opened from the drawing: the same window and
+     * the same job fields as under the job's Pricing. Refuses for the same two
+     * reasons as [setTeardownCharge], in the same order, and without EDIT_JOBS
+     * as the job page's boxes do: here too the greyed box is not the only lock.
+     */
+    fun editTeardown(change: (Job) -> Job) {
+        if (viewerIsGuestDemo()) return
+        if (!viewerMaySeeMoney()) return
+        if (!viewerMayEditJobs()) return
+        viewModelScope.launch { repository.editJob(jobId, change) }
+    }
+
+    private fun viewerMayEditJobs(): Boolean {
+        val session = (appContext.applicationContext as? com.fenceestimator.app.FenceEstimatorApp)
+            ?.session?.state?.value
+            ?: return false
+        return session.canEditJobs
     }
 
     /**

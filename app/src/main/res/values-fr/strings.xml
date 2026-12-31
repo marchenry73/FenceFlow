@@ -1721,7 +1721,7 @@
 
     <!-- Translation pass: remaining screens -->
     <string name="warn_low_kept">Seulement %1$s%% de ce prix vous reste après les matériaux (%2$s) : les salaires de l\'équipe et votre bénéfice doivent tous deux en sortir.</string>
-    <string name="warn_teardown_drawn_not_billed">L\'ancienne clôture est dessinée pour ce chantier mais aucune démolition n\'est facturée. Activez « Inclure la démolition de la clôture existante » sur l\'écran du chantier, sinon ces pieds partent gratuitement.</string>
+    <string name="warn_teardown_drawn_not_billed">L\'ancienne clôture est dessinée pour ce chantier mais aucune démolition n\'est facturée. Activez « Facturer la démolition » sur l\'écran du plan, sinon ces pieds partent gratuitement.</string>
     <string name="warn_fronting_material">Vous avez encaissé %1$s $ mais les matériaux coûtent %2$s $ : vous avancez %3$s $ de matériaux pour le client.</string>
     <string name="warn_deposit_short">L\'acompte (%1$s $) ne couvre pas le coût estimé des matériaux (%2$s $). Vous achèteriez leur clôture avec votre propre argent.</string>
     <string name="warn_still_to_collect">Reste à encaisser : %1$s $ sur %2$s $.</string>
@@ -2228,7 +2228,11 @@
     <string name="draw_add_run_copy">Copier ce côté</string>
     <string name="draw_run_teardown_badge">Démolition</string>
     <string name="draw_teardown_charge">Facturer la démolition</string>
-    <string name="draw_teardown_charge_on">Chiffré aux tarifs de démolition de la fiche de chantier, le long de l\'ancienne clôture dessinée ici, sauf si une longueur de démolition y est saisie.</string>
+    <string name="draw_teardown_charge_on">%1$s, avant majoration et remise.</string>
+    <string name="draw_teardown_charge_nothing">Activé, mais ne facture encore rien. Vérifiez les tarifs et la longueur.</string>
+    <string name="jd_teardown_line_on">Démolition de l\'ancienne clôture : %1$s</string>
+    <string name="jd_teardown_line_off">Démolition de l\'ancienne clôture : non facturée</string>
+    <string name="jd_teardown_amounts">Forfait et tarifs</string>
     <string name="draw_teardown_charge_off">Une ancienne clôture est dessinée mais rien n\'est facturé pour l\'enlever.</string>
     <string name="jd_teardown_run_not_billed">Un tronçon de démolition est dessiné pour ce chantier, mais « Inclure la démolition de la clôture existante » est désactivé ci-dessous -- rien n\'est facturé pour le retrait de l\'ancienne clôture tant que vous ne l\'activez pas.</string>
     <string name="jd_new_signature_confirm_title">Confirmez le total avant de signer</string>

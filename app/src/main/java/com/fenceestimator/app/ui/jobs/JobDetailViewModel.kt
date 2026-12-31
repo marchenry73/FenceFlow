@@ -24,8 +24,9 @@ import com.fenceestimator.app.cloud.SupabaseModule
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FieldChange
 import com.fenceestimator.app.data.PlacedAddress
-import com.fenceestimator.app.data.hasPlace
+import com.fenceestimator.app.data.mayBePlacedUnasked
 import com.fenceestimator.app.data.placedAddress
+import com.fenceestimator.app.data.waitsForPlace
 import com.fenceestimator.app.data.signedFor
 import com.fenceestimator.app.data.signedWith
 import com.fenceestimator.app.data.withAddress
@@ -393,12 +394,32 @@ class JobDetailViewModel(
         }
         placing = (placeScope ?: viewModelScope).launch {
             delay(ADDRESS_SETTLED_MS)
-            fun waits(now: Job) = now.address == text && now.siteLat != null && !now.hasPlace
-            if (repository.getJob(jobId)?.let(::waits) != true) return@launch
-            val found = Satellite.geocode(text) as? Satellite.GeocodeResult.Ok ?: return@launch
-            repository.editJob(jobId) { now ->
-                if (waits(now)) now.copy(siteLat = found.lat, siteLon = found.lon) else null
+            if (repository.getJob(jobId)?.waitsForPlace(text) == true) place(text)
+        }
+    }
+
+    /**
+     * Looks up a job that has an address and is off the map. An address
+     * corrected with no signal is 0/0 with nobody to ask again: the office reads
+     * 0/0 as "looked for and not found". Asked at every opening, when the
+     * signal comes back and after each sync ([mayBePlacedUnasked] says when
+     * not), but an address the lookup really does not know only once while the
+     * app runs.
+     */
+    suspend fun placeIfLost() {
+        if (session.state.value.isGuestDemo) return
+        val now = repository.getJob(jobId) ?: return
+        if (!now.mayBePlacedUnasked() || now.address in notOnTheMap) return
+        place(now.address)
+    }
+
+    private suspend fun place(address: String) {
+        when (val answer = Satellite.geocode(address)) {
+            is Satellite.GeocodeResult.Ok -> repository.editJob(jobId) { now ->
+                if (now.waitsForPlace(address)) now.copy(siteLat = answer.lat, siteLon = answer.lon) else null
             }
+            is Satellite.GeocodeResult.Failed ->
+                if (answer.reason == R.string.sat_place_not_found) notOnTheMap += address
         }
     }
 
@@ -1261,6 +1282,9 @@ class JobDetailViewModel(
     private companion object {
         /** Every letter saves the address; the map is asked once the typing stops. */
         const val ADDRESS_SETTLED_MS = 2_000L
+
+        /** Addresses the lookup answered "not found" for since the app started ([placeIfLost]). */
+        val notOnTheMap: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         val EMPTY_TOTALS = EstimateEngine.Totals(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     }
 }

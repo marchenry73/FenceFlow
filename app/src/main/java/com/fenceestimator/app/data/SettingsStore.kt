@@ -44,13 +44,17 @@ enum class AppLanguage(val tag: String, val displayName: String, val rtl: Boolea
     FRENCH("fr", "Français")
 }
 
+/** Only true of a job the customer has said yes to; see [BusinessProfile.orderTemplateFor]. */
+private const val ORDER_ACCEPTED_WORDS = ", accepted and ready to schedule"
+private const val ORDER_ACCEPTED_WORDS_ES = ", aceptado y listo para programar"
+
 private const val DEFAULT_ORDER_TEMPLATE =
-    "Hi,\n\nPlease supply the materials below for the following job, accepted and ready to schedule:\n\n" +
+    "Hi,\n\nPlease supply the materials below for the following job$ORDER_ACCEPTED_WORDS:\n\n" +
         "Customer: {customerName}\nAddress: {address}\n\n{lineItems}\n\nTotal: {total}\n\n" +
         "Please confirm availability and lead time.\n\nThanks,\n{businessName}"
 
 private const val DEFAULT_ORDER_TEMPLATE_ES =
-    "Hola,\n\nPor favor suministren los materiales a continuación para el siguiente trabajo, aceptado y listo para programar:\n\n" +
+    "Hola,\n\nPor favor suministren los materiales a continuación para el siguiente trabajo$ORDER_ACCEPTED_WORDS_ES:\n\n" +
         "Cliente: {customerName}\nDirección: {address}\n\n{lineItems}\n\nTotal: {total}\n\n" +
         "Por favor confirmen disponibilidad y tiempo de entrega.\n\nGracias,\n{businessName}"
 
@@ -332,6 +336,23 @@ data class BusinessProfile(
     companion object {
         fun defaultContractTerms() = DEFAULT_CONTRACT_TERMS
         fun defaultOrderTemplate(language: AppLanguage) = if (language == AppLanguage.SPANISH) DEFAULT_ORDER_TEMPLATE_ES else DEFAULT_ORDER_TEMPLATE
+
+        /**
+         * The order letter's template for this job. The letter we wrote calls
+         * the job "accepted and ready to schedule", which a supplier asked for
+         * a price on a quote still out with the customer should not be told.
+         * Only our own wording is changed: a letter the company has typed over,
+         * by one letter, is theirs and goes out as written.
+         */
+        fun orderTemplateFor(template: String, won: Boolean): String {
+            if (won) return template
+            val typed = template.replace("\r\n", "\n").trim()
+            return when (typed) {
+                DEFAULT_ORDER_TEMPLATE -> typed.replace(ORDER_ACCEPTED_WORDS, "")
+                DEFAULT_ORDER_TEMPLATE_ES -> typed.replace(ORDER_ACCEPTED_WORDS_ES, "")
+                else -> template
+            }
+        }
         fun defaultHoaTemplate(language: AppLanguage) = if (language == AppLanguage.SPANISH) DEFAULT_HOA_TEMPLATE_ES else DEFAULT_HOA_TEMPLATE
         fun defaultReviewTemplate(language: AppLanguage) = if (language == AppLanguage.SPANISH) DEFAULT_REVIEW_TEMPLATE_ES else DEFAULT_REVIEW_TEMPLATE
     }

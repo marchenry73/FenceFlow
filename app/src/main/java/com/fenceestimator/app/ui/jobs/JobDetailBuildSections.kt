@@ -124,6 +124,7 @@ import com.fenceestimator.app.data.Job
 import com.fenceestimator.app.data.JobPhoto
 import com.fenceestimator.app.data.JobStatus
 import com.fenceestimator.app.data.Manufacturer
+import com.fenceestimator.app.data.isWon
 import com.fenceestimator.app.cloud.PaymentsApi
 import com.fenceestimator.app.cloud.HoaLetterApi
 import com.fenceestimator.app.cloud.HoaLetterSend
@@ -749,7 +750,7 @@ internal fun OrderFields(
             }
         }
         TemplateFiller.fillOrderTemplate(
-            template = profile.orderEmailTemplate,
+            template = BusinessProfile.orderTemplateFor(profile.orderEmailTemplate, job.isWon),
             customerName = job.customerName,
             address = job.address,
             lineItems = what.joinToString("\n"),
