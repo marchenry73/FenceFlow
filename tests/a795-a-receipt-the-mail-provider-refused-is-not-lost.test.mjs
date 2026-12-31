@@ -48,7 +48,9 @@ async function ask(answers) {
     customerReplyTo: async () => ({ mode: "company_email", replyTo: "office@example.com" }),
     createClient: () => db,
     Deno: { env: { get: (k) => ENV[k] }, serve: (h) => { handler = h; } },
-    setTimeout: (fn, ms) => { waits.push(ms); fn(); },
+    // The waits between posts. a815's limit on the language lookup is set
+    // before the first post, so it is not one of them.
+    setTimeout: (fn, ms) => { if (keys.length) waits.push(ms); fn(); },
     AbortSignal: { timeout: () => undefined },
     console: { error() {}, log() {} },
     fetch: async (_url, init) => {

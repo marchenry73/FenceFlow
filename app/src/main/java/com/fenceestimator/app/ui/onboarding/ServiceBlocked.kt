@@ -388,6 +388,14 @@ private fun SignedInElsewhere(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        // "Ask your office" was a dead end for an owner who did not know where
+        // the office makes one; this names the office's own tab and panel
+        // (DeviceKeyWhereTest holds the words to the office's).
+        Text(
+            stringResource(R.string.svc_device_key_where),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         OutlinedTextField(
             value = keyCode,
             onValueChange = { keyCode = it },

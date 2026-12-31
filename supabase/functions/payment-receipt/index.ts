@@ -87,9 +87,29 @@ const pickLang = (v: unknown): Lang =>
 /** The language the customer reads: the one she approved in, else the one she
  *  last read her quote page in (r130), else English. send-follow-ups'
  *  customerLang asks the same two tables in the same order. Never throws: a
- *  receipt in English is still the record of her money. */
+ *  receipt in English is still the record of her money. Nor waits for ever:
+ *  a read that never answers would hold her receipt until the platform ended
+ *  the function, and then she had none (a815). */
+const LANG_LOOKUP_MS = 4000;
+
 // deno-lint-ignore no-explicit-any
 async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<Lang> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Lang>((done) => {
+    timer = setTimeout(() => {
+      console.error(`${FN}: the customer's language`, `no answer in ${LANG_LOOKUP_MS} ms`);
+      done("en");
+    }, LANG_LOOKUP_MS);
+  });
+  try {
+    return await Promise.race([lookUpLang(db, companyId, jobSyncId), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function lookUpLang(db: any, companyId: string, jobSyncId: string): Promise<Lang> {
   const known = (l: unknown) => (l === "en" || l === "es" || l === "fr" ? l : null);
   try {
     const approved = await db.from("quote_approval_emails")

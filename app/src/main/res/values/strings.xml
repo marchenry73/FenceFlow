@@ -218,6 +218,7 @@
     <string name="svc_use_this_phone_failed">Couldn\'t reach FenceFlowApp to switch phones. Check the connection and try again.</string>
     <string name="svc_device_key_required">This phone needs a device key to sign in here. Ask your office for the code and enter it below.</string>
     <string name="svc_device_key_invalid">That key didn\'t work -- it may be wrong, already used, or expired. Ask your office for a new one.</string>
+    <string name="svc_device_key_where">No key yet? An owner or manager makes one in the office at fenceflowapp.com: Team tab, then Product keys. An owner is never asked for one.</string>
     <string name="svc_device_key_label">Device key</string>
     <string name="svc_device_key_submit">Submit key</string>
     <string name="svc_device_key_submitting">Checking key…</string>
