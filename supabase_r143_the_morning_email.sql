@@ -4,6 +4,8 @@
 -- on this PC); try it on the copy first, then live.
 -- DEPLOY the morning-email function FIRST, then this, then the website. Before
 -- this file the office does not show the switch.
+-- ON THE COPY: put the copy's own address in the url below before running it,
+-- or its clock keeps calling the live project.
 --
 -- What it adds:
 --   * morning_emails: one row per person who switched it on. Row there = on.
@@ -28,12 +30,14 @@
 --   drop function if exists public.set_my_morning_email(boolean, integer, text, text);
 --   drop function if exists public.my_morning_email();
 --   drop function if exists public.morning_email_door_ok(text);
+--   drop function if exists private.morning_email_due(public.morning_emails);
 --   drop table if exists public.morning_emails;
 --   delete from vault.secrets where name = 'morning_email_secret';
 
 create extension if not exists pg_cron;
 
 begin;
+set local lock_timeout = '5s';
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
@@ -208,4 +212,8 @@ select 'the door refuses a wrong secret of the right length',
        (public.morning_email_door_ok(repeat('0', 64)) is false)::text
 union all
 select 'the clock is set once',
-       ((select count(*) from cron.job where jobname = 'morning-email') = 1)::text;
+       ((select count(*) from cron.job where jobname = 'morning-email') = 1)::text
+union all
+-- Without it the clock fails every 10 minutes with nothing shown anywhere.
+select 'the database can send requests (pg_net is installed)',
+       (exists (select 1 from pg_extension where extname = 'pg_net'))::text;

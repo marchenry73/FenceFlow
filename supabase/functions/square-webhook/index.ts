@@ -573,7 +573,7 @@ Deno.serve(async (req) => {
     // ever slips through anyway, the payment still lands.
     const requests = await mustRead("look for the request this payment is for", admin
       .from("job_payments")
-      .select("job_sync_id, company_id, kind, status")
+      .select("job_sync_id, company_id, kind, status, paid_at")
       .eq("processor", "square")
       .eq("external_id", orderId)
       .order("created_at", { ascending: true })
@@ -703,8 +703,15 @@ Deno.serve(async (req) => {
 
        Only when a request actually matched. With no row there is no
        job_payments id to hand over, nothing for payment-receipt to read, and
-       markNote above already says so out loud in the answer. */
-    if (markedPaid && markedPaid.length) {
+       markNote above already says so out loud in the answer.
+
+       NOT FOR A PAYMENT PAID DAYS AGO. The same event comes again when an old
+       payment is refunded, and one that never had a receipt would thank her
+       for money on its way back. Square stops retrying a failed delivery
+       within three days, so a real retry still asks. */
+    const paidBefore = String(request.status ?? "") === "paid" ? Date.parse(String(request.paid_at ?? "")) : NaN;
+    const longPaid = Date.now() - paidBefore > 3 * 86_400_000;
+    if (markedPaid && markedPaid.length && !longPaid) {
       await askForReceipt(markedPaid[0].id);
     }
 

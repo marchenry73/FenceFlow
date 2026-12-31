@@ -82,6 +82,7 @@ function harness(opts) {
     getOtSettings: async () => o.ot,
     perFootCredits,
     shiftNeedsAWorker: () => { throw new Error("a fixture shift has no resolvable worker"); },
+    payrollFiled: async () => null, payrollFiledNotes: () => ({ notes: [], covers: () => false, again: () => false }),   // before r145 (a814)
     window: { _repExport: { times: o.inWindow, short: o.short } },
     jobs: o.jobs, employees: o.employees, runs: o.runs, times: o.times,
   };

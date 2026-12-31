@@ -844,6 +844,9 @@
   .set-switch input{width:auto;flex:none;margin:3px 0 0}
   .pm-switch{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);margin:16px 0 6px;cursor:pointer}
   .pm-switch input{width:auto}
+  /* Automation's tick boxes took the bare input's full width, which put each
+     box in the middle of a 454px gap, far from its words. */
+  #tab-automation input[type=checkbox]{width:auto;flex:none}
   .pm-hint{display:block;font-size:12px;color:var(--muted);margin-top:4px}
   .pm-h3{font-size:13px;font-weight:700;letter-spacing:.3px;margin:22px 0 2px;color:var(--text)}
   .pm-row{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
@@ -3210,6 +3213,7 @@
           <div><label data-t="fuDailyCap" for="fu_daily_cap">Daily cap (all kinds combined)</label>
             <input id="fu_daily_cap" type="number" min="1" step="1"></div>
         </div>
+        <div class="sub bad" id="fuClockNote" style="display:none"></div>
         <div>
           <label data-t="fuReviewUrl" for="fu_review_url">Review link (for the review request)</label>
           <input id="fu_review_url" type="url" placeholder="https://g.page/r/..." autocomplete="off">
@@ -6363,6 +6367,7 @@ import {
   FOLLOW_UP_KINDS, DEFAULT_SETTINGS as FOLLOW_UP_DEFAULT_SETTINGS, previewDueFollowUps, dueFollowUp, countSentToday,
   isQuietHour, approximateUtcOffsetHours, balanceWrittenLately, installReminderKeys,
 } from './js/lib/follow-ups.mjs';
+import { browserZone, companyZone, clocksDiffer } from './js/lib/company-clock.mjs';
 import {
   MAIL_LIMITS, MAIL_ERROR_KEYS, mailSandboxAttr, buildSrcdoc, sanitizeMailHtml, textToHtml, htmlToPlain,
   quoteForReply, forwardBlock, replySubject, replyRecipients, parseAddressList, addressBook, suggestAddresses, pickAddress, addressLabel, listLabel,
@@ -6397,6 +6402,7 @@ import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } f
 import { readOptionGroups, optionMarks, optionMarkWords, optionCsvCell } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
+import { postLayout } from './js/lib/post-layout.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
 import { punchFlags, punchFlagHtml } from './js/lib/clock-place.mjs';
@@ -6414,6 +6420,7 @@ import { offBookedCount } from './js/lib/cal-crew.mjs';
 import { checkDaysOff, offKeys, isOff, offRuns, daysOffNotThere, localIso, siteDays, offOnJob } from './js/lib/crew-days-off.mjs';
 import { bookedDays, firstOpenDay, OPEN_DAY_LOOK_AHEAD } from './js/lib/first-open-day.mjs';
 import { leftAfterRunningCosts } from './js/lib/running-costs.mjs';
+import { againstFiled, fileHeld } from './js/lib/payroll-filed.mjs';
 /* The translation table, one file per language, fetched as needed. LANG is a
    live binding: read it, never assign it -- i18nUse() owns it. */
 import {
@@ -8524,11 +8531,19 @@ function renderAttention(){
     control from being offered to someone it would refuse. */
 async function setAttentionEnabled(on){
   if (!canEdit()) return;
-  const { error } = await db.rpc('set_attention_sweep_enabled', { p_enabled: on });
+  const { error } = await db.rpc('set_attention_sweep_enabled', attentionSwitchArgs(on));
   if (error) { msg('attnMsg', error.message, 'err'); return; }
   await loadAttentionState();
   renderAttention();
   msg('attnMsg', on ? tr('attnTurnedOn') : tr('attnTurnedOff'), 'ok');
+}
+
+/** The alerts keep a time zone of their own that no screen shows, and it was
+    never sent: every company's quiet hours ran on New York. It goes with the
+    switch now; not known, it is left out and the stored one stays. */
+function attentionSwitchArgs(on){
+  const zone = companyZone(followUpSettings, followUpSettingsReadFailed);
+  return zone ? { p_enabled: on, p_timezone: zone } : { p_enabled: on };
 }
 
 async function clearAttentionFinding(id){
@@ -8676,7 +8691,9 @@ async function loadFollowUpSettings(){
   followUpSettingsReadFailed = false;
   try {
     const { data, error } = await db.from('follow_up_settings').select('*').maybeSingle();
-    if (!error) followUpSettings = data || { ...FOLLOW_UP_DEFAULT_SETTINGS };
+    // Never saved: this computer's zone is the better guess than New York.
+    if (!error) followUpSettings = data || { ...FOLLOW_UP_DEFAULT_SETTINGS,
+      timezone: browserZone() || FOLLOW_UP_DEFAULT_SETTINGS.timezone };
     else followUpSettingsReadFailed = true;
   } catch (e) { followUpSettingsReadFailed = true; }
   // The fallback stays: a panel drawn from defaults beats a half-drawn one.
@@ -8684,6 +8701,51 @@ async function loadFollowUpSettings(){
   // read renders as the confident sentence "Follow-ups are off. Nothing below
   // will send" about a company that may be sending right now.
   if (!followUpSettings) followUpSettings = { ...FOLLOW_UP_DEFAULT_SETTINGS };
+}
+
+/** A company with no settings row: its receipts and signed papers are dated by
+    New York. Leaves this computer's zone there, once, with everything off
+    (r146; the function never touches a row that exists). Never throws. */
+async function noteCompanyZone(){
+  try {
+    if (!canEdit() || followUpSettingsReadFailed || followUpSettings?.company_id) return;
+    const zone = browserZone();
+    if (zone) await db.rpc('note_company_time_zone', { p_timezone: zone });
+  } catch (e) { console.warn('noteCompanyZone failed:', e); }
+}
+
+/** The time zone box: a zone the list does not have is added to it (it showed
+    empty), and a stored zone that is not this computer's is said out loud.
+    Drawn after renderFollowUps, which fills the box. */
+function renderCompanyClock(){
+  const sel = $('fu_timezone'), note = $('fuClockNote');
+  if (!sel || !note || !followUpSettings) return;
+  const stored = followUpSettings.timezone, here = browserZone();
+  for (const zone of [stored, here]) {
+    if (zone && ![...sel.options].some(o => o.value === zone)) sel.appendChild(new Option(zone, zone));
+  }
+  sel.value = stored;
+  const off = !!followUpSettings.company_id && canEdit() && clocksDiffer(stored, here);
+  if (off) setT(note, 'fuClockDiffers', stored, here);
+  note.style.display = off ? '' : 'none';
+}
+
+/** Save, and take the alerts' own time zone along when it is not the same. */
+async function saveFollowUpsAndClock(){
+  const before = followUpSettings;
+  await saveFollowUpSettings();
+  // Refused: nothing was read again, and what he picked stays in the box.
+  if (followUpSettings === before) return;
+  renderCompanyClock();
+  if (followUpSettingsReadFailed || !followUpSettings?.company_id) return;
+  // Read again first: the switch goes back as it is now, not as this tab saw it.
+  await loadAttentionState();
+  renderAttention();
+  if (!attentionSettings || attentionSettings.timezone === followUpSettings.timezone) return;
+  const { error } = await db.rpc('set_attention_sweep_enabled', attentionSwitchArgs(!!attentionSettings.enabled));
+  if (error) { msg('fuMsg', error.message, 'err'); return; }
+  await loadAttentionState();
+  renderAttention();
 }
 
 async function loadFollowUpLog(){
@@ -8908,6 +8970,8 @@ function renderFollowUps(){
     what was typed. */
 async function saveFollowUpSettings(){
   if (!canEdit()) return;
+  // The boxes hold the defaults then: saving them would switch everything off.
+  if (followUpSettingsReadFailed) { msg('fuMsg', tr('fuCouldNotAsk'), 'err'); return; }
   const s = followUpSettings || { ...FOLLOW_UP_DEFAULT_SETTINGS };
   const p = {
     enabled: !!$('fu_enabled')?.checked,
@@ -11881,6 +11945,8 @@ async function loadAll(){
   }
   await loadRunOutQuotes();
   renderFollowUps();
+  renderCompanyClock();
+  noteCompanyZone();
   // Settings and Billing each load and report their own failures now (see
   // loadSettings and loadBilling), so a throw in one cannot swallow the
   // other the way it could when this whole tail was one unguarded chain.
@@ -14890,12 +14956,19 @@ function paperDay(s){
   return new Date(y, m - 1, dd).toLocaleDateString(dateLocale());
 }
 
+/** The phone's order (Daos.kt: sortOrder, then syncId). Two sides can share a
+    sort_order after one was deleted and one added; the letters are handed out
+    in this order, so a tie broken another way names "A to B" differently on
+    the paper than on the crew's phone. */
+const paperRunOrder = (a, b) => (a.sort_order || 0) - (b.sort_order || 0)
+  || (String(a.sync_id) < String(b.sync_id) ? -1 : String(a.sync_id) > String(b.sync_id) ? 1 : 0);
+
 /** One row per side: its name, what it is, its length and gates. No money. A
     side drawn on a photo nobody measured has no length here, as on the sheet. */
 function paperSides(j){
   const scale = jobDrawingScale(j);
   return runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at)
-    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(r => {
+    .sort(paperRunOrder).map(r => {
       const pts = decodeRunPoints(r.points_encoded), gates = decodeRunGates(r.gates_encoded);
       const ft = pts.length > 1 ? (scale ? runLengthFt(pts, effectiveClosedLoop(pts, r.closed_loop), scale) : null)
         : (Number(r.manual_linear_feet) > 0 ? Number(r.manual_linear_feet) : null);
@@ -14907,6 +14980,17 @@ function paperSides(j){
         gates: gates.length ? (gates.length === 1 ? tr('opRunGateOne') : tr('opRunGates', gates.length)) : '',
       };
     });
+}
+
+/** The tape marks for the crew's sheet, measured at the scale the job is priced at. */
+function paperPosts(j){
+  const mine = runs.filter(r => r.job_sync_id === j.sync_id && !r.deleted_at).sort(paperRunOrder);
+  return {
+    layout: postLayout(mine.map(r => ({ id: r.sync_id, points: decodeRunPoints(r.points_encoded), closed: r.closed_loop,
+      gates: decodeRunGates(r.gates_encoded), spacing: r.post_spacing_ft, type: r.fence_type,
+      teardown: !!r.is_teardown, typedFeet: r.manual_linear_feet })), jobDrawingScale(j)),
+    names: Object.fromEntries(mine.map(r => [r.sync_id, String(r.label || '').trim() || tr('opUntitledRun')])),
+  };
 }
 
 /** The invoice's figures, by the page's own money rules. The signed orders on
@@ -14965,6 +15049,7 @@ async function printJobPaper(kind){
       permit: j.permit_number,
       materials: jobLedgerMissed.items ? [] : orderLines([j], items, runs, []),
       materialsUnread: !!jobLedgerMissed.items,
+      posts: paperPosts(j),
       punch: (jobExtras.sid === j.sync_id ? jobExtras.punch : []).filter(p => !p.resolved)
         .map(p => String(p.description || '').trim()).filter(Boolean),
     }, fx);
@@ -40711,7 +40796,7 @@ $('authSignOutLink').addEventListener('click',async e=>{
 });
 $('refresh').addEventListener('click',loadAll);
 $('automationRunNow').addEventListener('click', () => evaluateAutomationRules(false));
-$('fuSaveBtn')?.addEventListener('click', saveFollowUpSettings);
+$('fuSaveBtn')?.addEventListener('click', saveFollowUpsAndClock);
 $('closeJob').addEventListener('click',()=>$('jobOverlay').classList.remove('on'));
 $('closeEmp').addEventListener('click',()=>$('empOverlay').classList.remove('on'));
 // Only boxes changed here: an older job with an odd figure must still save a note.
@@ -41452,6 +41537,87 @@ function buildRepTabs(){
 }
 
 buildRepTabs();
+
+/* PAYROLL FILES ALREADY MADE (r145). The database keeps what each file held,
+   so the next one can say what is in it twice and what is in none. It changes
+   nobody's pay: the sentences name, the person checks. */
+
+/** What the earlier files held. null when it is not kept (a database without
+    r145) or not for them; { failed: true } when it could not be read, which
+    must never hold the file itself back. */
+async function payrollFiled(){
+  let res, timer;
+  try {
+    res = await Promise.race([db.rpc('payroll_filed'),
+      new Promise(done => { timer = setTimeout(() => done({ error: { message: 'no answer in 8 seconds' } }), 8000); })]);
+  } catch (e) { res = { error: e }; }
+  clearTimeout(timer);
+  if (!res.error) return res.data || null;
+  if (res.error.code === 'PGRST202') return null;
+  console.warn('the earlier payroll files could not be read:', res.error);
+  return { failed: true };
+}
+
+/** Notes down what the file just made held. False when it was not. */
+async function payrollFileMade(held){
+  let res;
+  try { res = await db.rpc('note_payroll_file', held); }
+  catch (e) { res = { error: e }; }
+  // A database without r145 keeps nothing: there is nothing to try again for.
+  if (!res.error || res.error.code === 'PGRST202') return true;
+  console.warn('the payroll file was not noted down:', res.error);
+  return false;
+}
+
+/** The sentences about earlier files, and which credits they already speak
+    for. A long list is cut: nobody reads the fortieth name. */
+function payrollFiledNotes(filed, weeks, credits, shifts){
+  if (!filed) return { notes: [], covers: () => false, again: () => false };
+  if (filed.failed) return { notes: [tr('payrollFiledUnread')], covers: () => false, again: () => false };
+  const weekOf = at => localDayStr(weekStart(at));
+  // Somebody switched to hourly, or a job no longer here, earns nothing by the
+  // foot now, and that is no reason to name everything they were ever paid.
+  const paidByFoot = key => {
+    const [emp, job] = key.split(':'), e = employees.find(x => x.sync_id === emp);
+    return e?.pay_type === 'PER_FOOT' && Number(e.per_foot_rate) > 0 && jobBySync(job) ? e : null;
+  };
+  const found = againstFiled({ filed, weeks, credits, shifts, weekOf, perFoot: isPerFootShift, stillPaid: paidByFoot, hoursOf: paidHoursOf });
+  const cut = parts => parts.length > 12 ? [...parts.slice(0, 12), '+' + (parts.length - 12)] : parts;
+  const line = (who, job, sum, week) => [who, jobBySync(job)?.customer_name, sum].filter(Boolean).join(', ') + ' (' + week + ')';
+  const pay = list => cut(list.map(c => line(c.who, c.jobSyncId, money(c.pay), weekOf(c.finishedAt))));
+  // One entry per person and week, not per shift.
+  const hours = list => {
+    const sums = new Map();
+    for (const t of list) {
+      const key = t.employee_sync_id + '|' + weekOf(t.started_at);
+      const h = sums.get(key) || { who: shiftWhoName(t), week: weekOf(t.started_at), hours: 0 };
+      h.hours += paidHoursOf(t);
+      sums.set(key, h);
+    }
+    return cut([...sums.values()].map(h => h.who + ', ' + fmtHrs(h.hours, 2) + ' h (' + h.week + ')'));
+  };
+  const notes = [];
+  const say = (key, parts) => { if (parts.length) notes.push(tr(key, parts.join('; '))); };
+  say('payrollAgain', [...pay(found.again), ...hours(found.againShifts)]);
+  say('payrollInNoFile', [...pay(found.missing), ...hours(found.late)]);
+  say('payrollInOlderFile', [...pay(found.dropped), ...hours(found.droppedShifts)]);
+  // Hours corrected after the file, one entry per person and week like the rest.
+  const hoursChanged = new Map();
+  for (const x of found.changedShifts) {
+    const key = x.t.employee_sync_id + '|' + x.week;
+    const h = hoursChanged.get(key) || { who: shiftWhoName(x.t), week: x.week, was: 0, now: 0 };
+    h.was += x.was; h.now += x.now;
+    hoursChanged.set(key, h);
+  }
+  say('payrollChanged', cut([...found.changed.map(x => {
+    const [emp, job] = x.key.split(':');
+    return line(x.c?.who || paidByFoot(x.key)?.name || emp, job, money(x.was) + ' → ' + money(x.now), x.week);
+  }), ...[...hoursChanged.values()].map(h => h.who + ', ' + fmtHrs(h.was, 2) + ' h → ' + fmtHrs(h.now, 2) + ' h (' + h.week + ')')]));
+  return { notes, covers: c => found.known(c) || found.missing.includes(c) || found.dropped.includes(c),
+    again: c => found.again.includes(c) };
+}
+/* END PAYROLL FILES ALREADY MADE */
+
 // Payroll pays approved hours only -- approving is what turns a claim about
 // hours into pay, and this export is the reason that rule exists. Grouped by
 // the person who clocked them, with their own rate on every line.
@@ -41489,12 +41655,18 @@ $('exportPayroll').addEventListener('click',async ()=>{
   const creditsNamed = list => list.map(c =>
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ');
+  const weekOf = at => localDayStr(weekStart(at));
+  const payable = (times||[]).filter(t => isPayableShift(t));
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
   if (!inWindow.length && !footInWindow.length) {
     const asked = at => new Date(at).getTime() >= window._repExport?.from && new Date(at).getTime() <= window._repExport?.to;
-    const left = movedEarlier.filter(c => asked(c.wasDatedAt) && !asked(c.finishedAt));
-    $('payrollNote').textContent = [tr('payrollNothing'), ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
+    const moved = movedEarlier.filter(c => asked(c.wasDatedAt) && !asked(c.finishedAt));
+    const filed = await payrollFiled();
+    // No file here, so nothing in it to look for when the read failed.
+    const older = payrollFiledNotes(filed?.failed ? null : filed, new Set(), footPay, payable);
+    const left = moved.filter(c => !older.covers(c));
+    $('payrollNote').textContent = [tr('payrollNothing'), ...older.notes, ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
     return;
   }
   // WHAT IT LEFT BEHIND, in numbers. Payroll pays approved hours only --
@@ -41521,20 +41693,27 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // PER_FOOT crew member exports as nothing: their hourly_rate really is 0,
   // and multiplying hours by it is how this file used to pay them $0.00.
   const credits = footPay.filter(c => weeks.has(wk(c.finishedAt)));
-  // Dated by the job's FIRST completion, so work after a job was reopened, or a
-  // call-back by somebody new, counts in a week whose file may be long gone.
-  // Nothing records which files were paid, so the person is told to look.
-  const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
-    && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd));
-  // In this file only because of the day the job was last edited: it may have
-  // been in an earlier file under an earlier date.
-  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit');
-  const datedByCompletion = movedEarlier.filter(c => weeks.has(wk(c.wasDatedAt)) && !weeks.has(wk(c.finishedAt)));
   // Overtime comes from company_settings, so this handler has to wait for it.
   // ot.ok === false means the read FAILED, which is not the same fact as "the
   // company has set nothing" -- the note says so rather than quietly
   // splitting the week at the federal default.
-  const ot = await getOtSettings();
+  const [ot, filed] = await Promise.all([getOtSettings(), payrollFiled()]);
+  const fileWeeks = new Set([...inWindow.map(t => weekOf(t.started_at)), ...footInWindow.map(c => weekOf(c.finishedAt))]);
+  const older = payrollFiledNotes(filed, fileWeeks, footPay, payable);
+  // The three below are for pay no recorded file speaks for: made before r145,
+  // or on a phone. Where a file does, `older` has said what is known.
+  //
+  // Dated by the job's FIRST completion, so work after a job was reopened, or a
+  // call-back by somebody new, counts in a week whose file may be long gone.
+  const datedEarlier = footPay.filter(c => c.pay > 0 && c.lastShiftEnd && weeks.has(wk(c.lastShiftEnd))
+    && !weeks.has(wk(c.finishedAt)) && wk(c.finishedAt) < wk(c.lastShiftEnd) && !older.covers(c));
+  // In this file only because of the day the job was last edited: it may have
+  // been in an earlier file under an earlier date. Asked on every export of
+  // the week, not only the first: that this week's own file was noted down
+  // says nothing about a file made before r145 or on a phone. Left out only
+  // where `older` has already named it as in another week's file.
+  const datedByEdit = credits.filter(c => c.pay > 0 && c.datedBy === 'edit' && !older.again(c));
+  const datedByCompletion = movedEarlier.filter(c => weeks.has(wk(c.wasDatedAt)) && !weeks.has(wk(c.finishedAt)) && !older.covers(c));
   const rows = payWeekRows(approved, perFootByWeek(credits), ot);
   const notes = [];
   if (ot.ok === false) notes.push(tr('otRuleUnreadable'));
@@ -41544,6 +41723,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
   if (rows.length) notes.push(tr('payrollWholeWeeks',
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
   if (rows.some(r => !r.rate)) notes.push(tr('payrollBlankRate'));
+  notes.push(...older.notes);
   if (datedEarlier.length) notes.push(tr('payrollDatedEarlier', datedEarlier.map(c =>
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
@@ -41584,6 +41764,9 @@ $('exportPayroll').addEventListener('click',async ()=>{
       r.rate ? r.rate.toFixed(2) : '',
       r.ot > 0 ? r.ot.toFixed(2) : '',
       r.rate ? r.gross.toFixed(2) : '']));
+  // After the file, and never instead of it.
+  if (filed && !await payrollFileMade(fileHeld({ weeks: fileWeeks, credits, shifts: approved, weekOf, perFoot: isPerFootShift, hoursOf: paidHoursOf })))
+    $('payrollNote').textContent += ' ' + tr('payrollNotNoted');
 });
 $('exportCrew').addEventListener('click',()=>downloadCsv('crew-report.csv',
   ['Installer','Jobs','Hours','Labor cost','Avg per hour'],

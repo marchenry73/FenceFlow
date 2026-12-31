@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
     return json({ state: "skipped", reason: "not paid" });
   }
 
-  const [{ data: job }, { data: company }] = await Promise.all([
+  const [{ data: job, error: jobErr }, { data: company, error: companyErr }] = await Promise.all([
     db.from("jobs")
       .select("id, sync_id, customer_name, email, address, deleted_at, is_test_fixture")
       .eq("company_id", payment.company_id)
@@ -205,6 +205,12 @@ Deno.serve(async (req) => {
       .maybeSingle(),
   ]);
 
+  // A read that failed is not "no job": said as one, the webhook logs nothing
+  // and the receipt is gone. Nothing is claimed yet, so it can be asked again.
+  if (jobErr || companyErr) {
+    console.error(`${FN}: could not read the job or the company`, (jobErr ?? companyErr)?.message);
+    return json({ error: "could not read the job" }, 500);
+  }
   if (!job) return json({ state: "skipped", reason: "no job" });
   if (job.deleted_at) return json({ state: "skipped", reason: "deleted" });
   // Never email a fixture, and never email for a test company: both hold
@@ -246,6 +252,12 @@ Deno.serve(async (req) => {
   const letterLang = live && body.lang == null
     ? await customerLang(db, String(payment.company_id), String(payment.job_sync_id))
     : lang;
+
+  // The company's own day for the date line: a card paid at eight in the
+  // evening is already tomorrow where this runs. quote-approval-email's rule.
+  const { data: clock } = await db.from("follow_up_settings")
+    .select("timezone").eq("company_id", payment.company_id).maybeSingle();
+  const timeZone = String((clock as { timezone?: string } | null)?.timezone || "America/New_York");
 
   // ----- the claim: exactly one caller gets past here ----------------------
   const { data: won, error: claimErr } = await db.rpc("claim_payment_receipt", {
@@ -303,6 +315,7 @@ Deno.serve(async (req) => {
     // thing it takes for these; the method word is translated for her.
     method: "CARD",
     paidAt: String(payment.paid_at ?? payment.created_at ?? ""),
+    timeZone,
     stillOwed: null,
     test: !live,
   }, letterLang);
@@ -358,14 +371,14 @@ Deno.serve(async (req) => {
     ...(reply.replyTo ? { reply_to: reply.replyTo } : {}),
   });
 
-  const post = () => fetch(mailUrl, {
+  const post = (key = `receipt-${paymentId}`) => fetch(mailUrl, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${mailKey}`,
       "Content-Type": "application/json",
       // Same event, same key: the provider de-duplicates even if the claim
       // above were somehow won twice.
-      "Idempotency-Key": `receipt-${paymentId}`,
+      "Idempotency-Key": key,
     },
     body: payload,
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
@@ -380,6 +393,14 @@ Deno.serve(async (req) => {
       await res.body?.cancel().catch(() => {});
       await new Promise((done) => setTimeout(done, wait));
       res = await post();
+    }
+    // The key was used for a letter that reads differently (its logo link is
+    // signed anew each time). We hold the claim, and a claim is only ever given
+    // back for a letter that was refused, so that one never went: a fresh key.
+    // Resend's other 409, the same letter still on its way, is left alone.
+    if (res.status === 409 && (await res.clone().text().catch(() => "")).includes("invalid_idempotent_request")) {
+      await res.body?.cancel().catch(() => {});
+      res = await post(`receipt-${paymentId}-${Date.now()}`);
     }
   } catch (e) {
     // The claim stands. See the header: not retried, logged, and the office can

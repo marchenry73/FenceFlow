@@ -6,7 +6,7 @@
 -- 1. mail_thread_notes (m1) takes author_id from the caller. Anybody with
 --    company email could write an internal note under a colleague's name, or
 --    change the words of one already written. Now, for every caller but the
---    backend: a new note is its writer's, whatever was sent; a note keeps its
+--    backend: a new note is its writer's, written now, whatever was sent; a note keeps its
 --    author, its conversation and its time; and only its author changes its
 --    words. Deleting is left as it is (the office has no button for either).
 --    A note also has to be on a conversation of its own company.
@@ -24,6 +24,7 @@
 --   drop policy if exists quote_reapprovals_told_needs_mail on public.quote_reapprovals;
 
 begin;
+set local lock_timeout = '5s';
 
 create or replace function public.hold_mail_note_author()
 returns trigger language plpgsql security definer set search_path to 'public' as $fn$
@@ -35,6 +36,7 @@ begin
     end if;
     if tg_op = 'INSERT' then
         new.author_id := auth.uid();
+        new.created_at := now();
         if not exists (select 1 from public.mail_threads t
                         where t.id = new.thread_id and t.company_id = new.company_id) then
             raise exception 'That conversation is not in this company.' using errcode = '42501';

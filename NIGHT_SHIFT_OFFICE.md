@@ -1,10 +1,70 @@
-# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-29-office)
+# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-30-office)
 
 The other half (the phone, `app/`) works in its own copy. What is open for both is in NIGHT_SHIFT.md; this file says what this half did with it. Nothing here is live.
 
-**Next free: test a813 (up to a849), SQL r145.** (a812 used 31 Dec: a job's place follows its address; quote-map joins the deploy list below.) (a807 used 30 Dec: an edited job is not paid per-foot twice; see "Inventory 2026-12-30" in NIGHT_SHIFT.md, which also lists a reader's notes on the morning email and the running costs.)
+**Next free: test a820 (up to a849), SQL r147.** (Joined 31 Dec with the 31 Dec night half on branch release-2027-01-03; both halves used a812 to a817, so those numbers name two files each.)
 
-**Waits for the owner, after the order in NIGHT_SHIFT.md (r125 to r138):** r139 on the copy, then live. Deploy: quote-map (a812, any time), stripe-webhook and square-webhook together (they share a file), payment-receipt, mail-send, mail-connect, invite-crew, hoa-letter, guest-trial, stripe-connect, and the new morning-email. Then the website push. Then, each on the copy first: r140 (after the payment-receipt deploy), r141 (any time), r142 (only AFTER the website push, or the live page's "Withdrawn approvals" list fails), r143 (after the morning-email deploy; the switch shows only once it is run), r144 (any time; the running-costs box shows only once it is run). r140 and r143 need pg_cron, pg_net and Vault, as r85 and r97.
+## OWNER: the order for going live (reviewed twice 30 Dec; try every SQL file on the copy first)
+
+1. SQL r125 to r136, r138, r139, in number order. (r137 waits until every phone has the next app build.)
+2. Deploy the functions: stripe-webhook and square-webhook together, then payment-receipt, morning-email (JWT check off, as `supabase/config.toml` has it), guest-trial, stripe-connect, then price-job (the post count, a820), quote-map (a812), quote-view, lead-intake, create-payment-link, send-follow-ups, attention-sweep, mail-send, mail-connect, invite-crew, hoa-letter. Do NOT set `STRIPE_CONNECT_WEBHOOK_SECRET`. Do not change `GUEST_TRIAL_PEPPER`.
+3. SQL r140 (missed receipts) and r143 (morning email), then r141, r144, r145, r146 (these four need nothing else).
+4. Push the website. Reload any office tab left open.
+5. SQL r142, LAST. It is the only file with a hard order: the page that is live today stops showing "Withdrawn approvals" once r142 has run, the new page works before and after it.
+
+On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All seven may be run twice. If one stops with "lock timeout", nothing changed: run it again. r140 and r143 end with a list of checks, now with one for pg_net: every row must say true.
+
+## Done 30 Dec (18:40 cycle)
+
+**A company outside New York gets its own clock** (LIVE by this branch's code and SQL; a817, r146 NOT APPLIED). The time zone defaults to New York and nothing asked.
+- [x] A Los Angeles owner who switched follow-ups on without touching the time zone box: "no emails before 8:00" ended at 5 in the morning there. A company that never saved now starts on this computer's zone. Website push only.
+- [x] The alerts (the sweep that runs with the office closed) keep a zone of their own that no screen shows and the page never sent, so quiet hours ran on New York for everybody. It goes with the alerts switch now, and follows the time zone box when that is saved. Website push only.
+- [x] A company that already has a zone that is not this computer's reads so under the box (en/es/fr). Nothing is changed for it.
+- [x] A company that never opened Automation: receipts and approval letters were dated by New York. The office leaves its computer's zone there once, every switch off (r146). It never touches a row that exists. This is the "receipt's date" line left open by the 16:15 cycle.
+- [x] A zone the list lacks (Detroit, Boise) showed an empty box; it is added to the list.
+- [x] Found beside it: when the follow-up settings could not be read, Save wrote the defaults over them (everything off). It refuses now and says why.
+- Limits: a company that only uses the phone still gets New York (see "For the phone worker"). The first owner or manager to open the office decides, so one on a trip gives the wrong zone; the line under the box says so later, but a plan without the Automation tab does not show it. The right-to-cancel deadline has its own zone setting (r61) and was left alone.
+
+## Done 30 Dec (16:15 cycle: independent review of today's three commits)
+
+Three fresh readers (payroll record, work order, r140 to r145 with their functions) and me. Nothing that stops a file from running, no row-security hole, no way to a second receipt or letter. What was wrong, fixed with tests:
+- [x] **"In no payroll file" was said about pay that a file had held** (not live; a814). A week exported, a job reopened, the week exported again as the page itself advises, the job finished again: the next export named the pay as in no file, which reads as unpaid and gets it paid twice. The page cannot know which of the two files was paid from, so it now says exactly that: "In an earlier payroll file, but not in the newest one made for its week… if you paid from the earlier file, it is paid". Same for a shift. en/es/fr.
+- [x] **"Take it out if it was paid" could not be made to go away** (a814). A shift corrected to another week, its first week exported again without it: every later file of the second week still called it "a second time". An owner who obeyed left it unpaid. Only a week's newest file counts now.
+- [x] **Hours corrected after the week's file was made were silent** (a814; was listed as a limit). 8 h in the file, corrected to 10 h: the next export says "Dan, 8.00 h → 10.00 h (week)". r145 keeps the hours (it was never applied, so the change costs nothing).
+- [x] Pay dated by a job's last edit was asked about on the first export of its week only; the second export, the one that may be sent, was quiet (a814).
+- [x] r145 refuses a file whose shifts are in another shape, instead of noting the weeks without them (which would call every shift missed). The note for the phone worker had the wrong shape; corrected below.
+- [x] **Automation's tick boxes** (seen on screen by the owner's session, LIVE; a815): `#tab-automation input[type=checkbox]{width:auto;flex:none}`. By reading only, no browser here: see "See it on screen".
+- [x] Work order: two sides with the same `sort_order` take the phone's tie-break, so the letters cannot differ from the phone's; letters are set where they are clear of every line (three sides along one back line had B and C drawn on the line) (a813).
+- [x] Morning email: a link typed into the website's request form as a name or address no longer reaches the owner's inbox (a816). r140 and r143 check for pg_net at the end (a816).
+- Looked at and left, written down:
+  - The receipt's date uses Automation's time zone, which is New York until somebody changes it: a Pacific company that never opened that box still gets an evening payment dated the next day. The 12:10 line "receipts dated in the company's own day" is true only for a company that set its zone. Needs a company time zone, which does not exist.
+  - Morning email: switching it off and on again forgets today's letter, so the same person can get a second one that day (their own doing, their own address).
+  - A shift taken back or deleted after its file was paid is not named (the page does not hold every old shift, so it cannot tell "gone" from "not loaded"). Somebody hourly at first and per-foot later on one long job: per-foot pay missed by a file is not named.
+  - guest-trial counts connections by the first `x-forwarded-for` hop; whether a caller can type that header on Supabase is not known. If so, one script uses up the 300 demos an hour. Check on the copy.
+  - A gate dropped exactly on a corner can land on the other side than on the phone (the phone rounds in 32-bit). The work order prints a side's length to the half inch where the table above it has whole feet. "1 posts" for a side that is all gate.
+  - r140's clock asks 12 times for a receipt whose address the function refuses ("a@b").
+
+## Done 30 Dec (13:30 cycle)
+
+- [x] **The payroll file knows what the files before it held** (r145 NOT APPLIED; a814). Nothing recorded it, so a shift approved after its week's file was made was in no file, unsaid (LIVE), and per-foot pay whose week moved was only a "check it was paid". Now each export notes down its weeks, shifts and per-foot pay, and the next one names: what is in it a second time, what is in no file though its week's file was made, and what has changed since. It changes nobody's pay and nothing inside the file, and never holds the file back. Before r145 the export works as it does today. en/es/fr. Needs r145 and a website push.
+- A fresh reader then found eight faults in my first version, all fixed: a file made only to look at hid pay that was really owed (now the newest file of a week counts); a shift corrected to another week or person was not compared; switching somebody between hourly and per-foot named pay that was not owed; pay that had vanished was not named; and four smaller ones.
+- Limits: "in a file" is not "paid"; a file made on the phone is not noted (see "For the phone worker"); a shift given to somebody else is named for the new person, but the first person's overpaid hours are not; hours corrected within the same week after the file are not named.
+
+## Done 30 Dec (12:10 cycle)
+
+**Independent review of r140 to r144 and their four functions**, by two fresh agents (reading only) and by me. No fault that would stop a file from running. What I confirmed in the code is fixed, with tests (a812). Nothing here has run on Postgres, Deno, Stripe, Square or a mail provider.
+- [x] **r140 would have let an owner or manager login send a customer a false receipt.** The table's old rules let them write a "paid" row over REST; once r140 runs, such a row alone sends the letter. r140 now takes that right away (no screen, phone or function uses it) and leaves out rows with no amount, which could have stood in front of real ones.
+- [x] **Refunding an old Square payment could email "we received your payment"** (LIVE by main's code, where that payment never had a receipt). A payment paid more than 3 days ago is not asked for again. Needs the square-webhook deploy.
+- [x] **A card paid in the evening got a receipt dated the next day** (LIVE by main's code, if the server's clock is UTC). It uses the company's time zone, New York if none.
+- [x] A job or company that could not be read for a moment lost the receipt without a word (LIVE). Now an error, so it is logged and asked again.
+- [x] A receipt refused once and asked again could be refused as "same key, another letter" and then count as sent. It goes under a fresh key.
+- [x] Stripe: the card for the balance is saved before the receipt is sent, because a slow mail provider could have cut that step off.
+- [x] stripe-webhook ignores events from a connected Stripe account (27 Dec note; case added to a761). A contractor writes the details on his own account and could have named a company there to give it a plan. Only reachable if the webhook in Stripe also listens to connected accounts (not checked).
+- [x] The morning email checks its time before each person, so a slow run hands the rest back. r143's undo list could not be run (one function was missing from it).
+- [x] r141: a new note's time is set by the database. r140 to r144 give up after 5 seconds on a busy table instead of holding everybody up.
+- [ ] Left: if booking a Square payment fails for over 10 minutes, its receipt can go before the money is on the job. A script with many addresses can still use up the 300 demos an hour, and everybody then gets the short demo. Before `STRIPE_CONNECT_WEBHOOK_SECRET` is ever set, stripe-connect must refuse a company that is on Square. r125 to r144 are not in `supabase/dev/apply-order.txt` on purpose: that list is what a script applies.
+
+- [x] **The work order says where the posts go** (idea of 30 Dec; a813). A small plan with lettered corners, then for each side the tape marks, the gates, the short sections and how many posts it takes. Same marks as the crew's phone: the test uses the phone test's own figures. No prices. en/es/fr. Needs a website push. Not on it: the phone's "or evenly" line (which fences may be spaced evenly waits for the owner) and the estimate's own post count (the page does not work it out; the line says to compare with the materials list).
 
 ## Done 29 Dec (22:00 cycle)
 
@@ -48,18 +108,30 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## Open, website and server (carried, in order)
 
-- [ ] Per-foot pay by completion: needs a record of which credits a payroll file has paid. Do not use `PAY_BY_COMPLETION_SINCE` before that. It switches on by itself on 3 Jan 2027 if this branch goes live first.
+- [x] Per-foot pay by completion: needs a record of which credits a payroll file has paid. Built 30 Dec (r145, a814, above).
+- **OWNER:** `PAY_BY_COMPLETION_SINCE` still switches on by itself on 3 Jan 2027 if this branch goes live first. The record only knows files made after r145 and the push, so the first weeks after the switch-over still need a look by hand.
 - [ ] Morning email, known limits: money owed does not take a card dispute off; a browser time zone Postgres does not know is refused with the plain "Not saved" line.
 - Owner first: may Sales and the accountant put any payment link on a customer's quote page (gap (h); a salesperson could put their own)? the panel-width post count; the change-order price before and after acceptance.
 
 ## For the phone worker
 
+- When r146 is live: an owner or manager signing in could call `note_company_time_zone(p_timezone)` once with the phone's zone (`ZoneId.systemDefault().id`). It does nothing when the company has a settings row. Without it a phone-only company's receipts stay dated by New York.
+- The office now notes down what each payroll file held (r145: `payroll_filed()` and `note_payroll_file(p_weeks, p_shifts, p_credits)`, both SEE_PAY). The phone's file is not noted, so the office can say "in no payroll file made here yet" about pay that a phone file had. When r145 is live, the phone should send the same after sharing its file (shape corrected 30 Dec 16:15, it is what `website/js/lib/payroll-filed.mjs` `fileHeld` sends): Sundays as dates; shifts `{k: "<shift sync id>:<employee sync id>", w: Sunday, h: true if paid by the hour, f: paid hours (hourly only)}`; per-foot pay `{k: "<employee sync id>:<job sync id>", w, f: feet share, p: pay}`, none with pay 0. A shift or pay without `k` or `w` is refused whole (22023).
 - The phone's sign-up says only "Account created" when a confirmation is needed, takes 6-character passwords where the website wants 8, shows a raw database error for a mistyped team code, and its three setup buttons are not held while busy.
 - The phone may show the same "Paid in full" on a manager's save until r139 is live; nothing to change in the app for it.
 
 - The phone's payroll file has the credits in the right weeks already, but not the office's new warning about a job worked on after the week it was first marked finished (`payrollDatedEarlier`, a803).
 
 ## See it on screen
+
+- Time zone: the Automation tab, pick a Timezone that is not this computer's, Save. Look for the line under the box, "Quiet hours and the dates on receipts go by … but this computer is on …". Pick the right one, Save: the line goes. Check 360px and dark mode.
+- Automation tick boxes: the Automation tab, "Sales follow-up emails" and "Automation rules". Each box should sit right before its words, not far to one side. Check at 360px and in dark mode; this was changed by reading the stylesheet, nobody has looked.
+- Payroll, "in an earlier file" (only after r145 is on the copy): export last week; reopen a finished per-foot job; export last week again; mark the job finished; export this week. Look for "In an earlier payroll file, but not in the newest one made for its week: <name>, <job>, $…" and no "In no payroll file" for it.
+- Payroll, hours corrected (after r145): export last week, then change one approved shift of that week from 8 to 10 hours and export this week. Look for "<name>, 8.00 h → 10.00 h (<Sunday>)".
+- Work order letters: a job with three sides drawn end to end in one straight line, "Work order (PDF)". The letters at the joins should sit beside the line, not on it.
+
+- Payroll record (only after r145 is on the copy): Reports, last week's dates, "Payroll CSV". Then approve one more shift of that week under Team, Time, and export this week. Look under the button for "In no payroll file made here yet: <name>, 8.00 h (<Sunday>)". Export last week again: the line is gone.
+- Work order: open a job with a drawn fence and a gate, "Work order (PDF)". Look under the materials for "Where the posts go": the plan with letters and a ring at the gate, then "A to B" with the marks. Check that no letter sits on a line, and that a long job breaks cleanly over two pages.
 
 - Payroll: Reports, "Payroll CSV", with a per-foot job finished in a week with no approved shifts. Look for the crew member's line in the file for that week. For the warning, reopen a finished job, clock a later shift on it, finish it again and export only the later weeks: look for "Not in this file, check it was paid" under the button.
 
@@ -73,6 +145,29 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 - Gate with no width: New client, Runs, add a gate, clear its width, "Add this run". Look for the gate-width line and no run added.
 
 ## Log
+
+**30 Dec, 18:40 cycle (the company's own clock).** Clean tree at 14386023.
+- a817: 11 pass. Page gates 28/28 on the final page. WHOLE SUITE ON THE FINAL TREE: NOT FINISHED when this was written (19:52). If this line still stands, the work is uncommitted: run the suite first, then commit.
+- Not checked: no browser, no Postgres (r146 never ran), no phone. a817 was not run against the old page.
+- Strongest argument against: the office's computer is only a guess at where the company works, and r146 stores that guess without asking.
+**30 Dec, 16:15 cycle (independent review).** Clean tree at 9e4f2d8c. Three fresh agents read today's three commits (reading only; two of them could not run git and read the files as they stand), I read their findings against the code and fixed what held.
+- Whole suite under the sandbox, on the changed tree: 6550 tests, 6417 pass, 1 fail, 130 skipped, 2 todo (17 min). The one failure was a807's stand-in for the page's payroll function, which lacked the new `again`; the same stand-in in a250, a803, a811 got it too (no check changed), and those four plus a813 to a816 were run again: pass. Then the whole suite again on the committed tree (0fa0ff62): 6550 tests, 6418 pass, 0 fail, 130 skipped, 2 todo (23 min). Page gates 28/28. No Kotlin was touched, so Gradle was not run.
+- A baseline run of `run-offline-tests.mjs` on the untouched tree was stopped after 30 minutes, unfinished, to leave time for the fixes; nothing had failed in it up to then.
+- a814's one changed expectation ("looked at mid-week…": was `payrollInNoFile`, now `payrollInOlderFile`) is a reversal on purpose, see the Done section. The new cases were not run against the old code: that they fail without the fixes is by reading.
+- Not checked: no browser (the tick boxes and the letters on the plan are by reading), no Postgres (r145's new lines never ran), no Deno type check, no phone.
+- Strongest argument against: the new "in an earlier file, not in the newest" sentence asks the owner to remember which file he paid from. It is the truth, but it is one more sentence under a button that already has many.
+
+**30 Dec, 13:30 cycle.** Clean tree at 7d4b3693; item 1 (r140 to r144) was already done, so the first open box: a record of what a payroll file held.
+- Whole suite under the sandbox: 6541 tests, 6409 pass, 0 fail, 130 skipped, 2 todo (52 min, busy PC). Page gates 28/28. An earlier run with `run-offline-tests.mjs` was stopped after 40 minutes, unfinished; a161 and a65 had timed out in it and pass alone.
+- Four older payroll tests (a250, a803, a807, a811) got stand-ins for the two new page functions; no check was changed. a814's canary runs the export without the record and shows the missed shift going unsaid; the old page itself was not run.
+- Not checked: r145 never ran on Postgres; no browser, no phone.
+- Strongest argument against: only the newest file of a week counts as the one that was used. If he paid from the first and exported again only to look, late hours in the second go quiet.
+
+**30 Dec, 12:10 cycle.** Clean tree at c618a5f5. The review of r140 to r144, then the work order's post marks.
+- Whole suite under the sandbox: 6524 tests, 6392 pass, 0 fail, 130 skipped, 2 todo (18 min). Page gates 28/28. The new tests (a812, a813, one case in a761) were not run against the old code: that they fail without the fixes is by reading.
+- Not checked: no browser, phone, Deno type check, Postgres, Stripe, Square or mail provider. Whether the live rules on `job_payments` still let a manager write is by the repo's SQL and an old fingerprint; r140's own check says so when it runs.
+- One web search: Resend answers a used key with another letter as 409 `invalid_idempotent_request` ([Resend, idempotency keys](https://resend.com/docs/dashboard/emails/idempotency-keys)). Whether it remembers a key from a refused letter is not known.
+- Strongest arguments against: an old Square payment that never got its receipt now never gets one by itself. The paper's marks are a second copy of the phone's rule; a813 holds this copy to the phone test's figures, but a change made only on the phone would not turn it red.
 
 **29 Dec, 12:10 cycle.** Started on a clean tree at 0f6960d0. Took the website half of the sign-up item, then the small open server and office items in order.
 - Whole offline suite: 743 test files run, 743 pass, 0 fail; 36 of 779 files not run (35 need the live world, 1 needs supplier PDFs off this PC). After it, one missing space was put into an import line of stripe-webhook and its four test files were run again: pass. Only a792 to a797 are new; none was run against the old code first, so "fails without the fix" is by reading.

@@ -19,12 +19,15 @@
 --
 -- A column added to this table later has to be granted by hand:
 --   grant select (new_column) on public.quote_reapprovals to authenticated;
+-- r81 cannot be run again after this file (it asks for the whole-table grant
+-- and stops, changing nothing).
 --
 -- TO UNDO:
 --   grant select on public.quote_reapprovals to authenticated;
 --   drop function if exists public.reapproval_prior_totals(uuid);
 
 begin;
+set local lock_timeout = '5s';
 
 create or replace function public.reapproval_prior_totals(p_job_id uuid)
 returns table (id uuid, prior_contract_total numeric)
