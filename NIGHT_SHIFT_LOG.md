@@ -5559,3 +5559,9 @@ Picked from Phase 3's quote.html line ("white logo tile so dark logos never vani
 - **Why:** the first is a wrong price on a quote; the second could carry a stale phone copy over the office's save.
 - **Strongest argument against:** an address corrected offline is now looked up one sync later, not the moment signal returns, and never by itself on a finished job. The order letter compares against the default text exactly: a company that changed one comma keeps "accepted" on a Sent job.
 - **Tests:** `testDebugUnitTest` BUILD SUCCESSFUL (21 min), no failure or error in any result file (SitePlaceTest 10, QuickEditsAllStickTest 4, TeardownWindowTest 5, SupplierOrderByTextTest 5, GuestReadOnlyTest 56). Website suite: 6506 tests, 6374 pass, 0 fail, 130 skipped, 2 todo (exit 0, 13 min, under the sandbox). Not run: lint, a phone or emulator, any live service.
+
+## 2026-12-30 ~19:35-20:00 (phone worker): the drawing's tear-down switch asks who may edit jobs
+- **What:** `setTeardownCharge` refuses without EDIT_JOBS, and the switch on the drawing is greyed for the same people (the third reader's "Left" note; live by origin/main's code).
+- **Why:** it turns a charge on a quote on or off; the same switch in the window was already locked.
+- **Strongest argument against:** a company that relied on somebody with prices but no job editing to flip it must now give them "Edit jobs".
+- **Tests:** TeardownWindowTest +1 (red before by reading: neither line existed; not run on the old code). The 26 website test files that read the two changed Kotlin files: 208 tests, 205 pass, 0 fail, 3 skipped. `testDebugUnitTest`: see the commit. NOT run after this change: the whole website suite (13 min, no time left before 20:00), lint, a phone.

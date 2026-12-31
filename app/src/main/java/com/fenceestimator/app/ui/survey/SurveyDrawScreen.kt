@@ -1045,7 +1045,7 @@ fun SurveyDrawScreen(
                     TeardownChargeRow(
                         chargeOn = teardownJob.teardownEnabled,
                         hasTeardownRun = runs.any { it.isTeardown },
-                        enabled = editable,
+                        enabled = editable && session.canEditJobs,
                         amount = teardownTotals?.teardownCost,
                         onAmounts = { teardownOpen = true },
                         onChargeChange = { viewModel.setTeardownCharge(it) }
@@ -4139,7 +4139,8 @@ private fun TeardownChargeRow(
             )
             // Visibly dimmed rather than a switch that flips on screen and
             // then silently does not stick -- SurveyViewModel.setTeardownCharge
-            // refuses a guest regardless, but a live-looking switch whose tap
+            // refuses a guest, or somebody who may not edit jobs, regardless,
+            // but a live-looking switch whose tap
             // is swallowed is exactly the fake control this wave exists to
             // close.
             Switch(checked = chargeOn, onCheckedChange = onChargeChange, enabled = enabled)

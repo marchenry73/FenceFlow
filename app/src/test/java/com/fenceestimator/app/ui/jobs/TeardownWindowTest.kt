@@ -60,6 +60,17 @@ class TeardownWindowTest {
     }
 
     @Test
+    fun `the drawing's switch follows the same lock as the window's`() {
+        val charge = src("ui/survey/SurveyViewModel.kt").substringAfter("fun setTeardownCharge(").substringBefore("\n    }\n")
+        val money = charge.indexOf("if (!viewerMaySeeMoney()) return")
+        val edits = charge.indexOf("if (!viewerMayEditJobs()) return")
+        assertTrue(money >= 0 && edits in money until charge.indexOf("repository.editJob(jobId)"))
+        // Greyed too, not a live switch whose tap is swallowed.
+        val row = drawing.substringAfter("val teardownTotals by").substringBefore("onChargeChange =")
+        assertTrue("enabled = editable && session.canEditJobs," in row)
+    }
+
+    @Test
     fun `switched on with nothing to charge, the job page says so in red as the drawing does`() {
         val line = body(sections, "fun TeardownLine(")
         val nothing = line.indexOf("chargesNothing -> stringResource(R.string.draw_teardown_charge_nothing)")

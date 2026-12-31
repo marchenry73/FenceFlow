@@ -2901,6 +2901,8 @@ class SurveyViewModel(
         // other write on this screen.
         if (viewerIsGuestDemo()) return
         if (!viewerMaySeeMoney()) return
+        // The same switch in the teardown window is greyed without EDIT_JOBS.
+        if (!viewerMayEditJobs()) return
         viewModelScope.launch {
             repository.editJob(jobId) { now ->
                 if (now.teardownEnabled == enabled) null else now.copy(teardownEnabled = enabled)
@@ -2910,9 +2912,9 @@ class SurveyViewModel(
 
     /**
      * The teardown window's boxes, opened from the drawing: the same window and
-     * the same job fields as under the job's Pricing. Refuses for the same two
-     * reasons as [setTeardownCharge], in the same order, and without EDIT_JOBS
-     * as the job page's boxes do: here too the greyed box is not the only lock.
+     * the same job fields as under the job's Pricing. Refuses for the same three
+     * reasons as [setTeardownCharge], in the same order: here too the greyed
+     * box is not the only lock.
      */
     fun editTeardown(change: (Job) -> Job) {
         if (viewerIsGuestDemo()) return
