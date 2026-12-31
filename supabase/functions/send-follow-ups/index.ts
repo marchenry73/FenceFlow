@@ -171,23 +171,50 @@ async function claimChange(db: any, companyId: string, jobSyncId: string) {
 /** The language of the contract email this customer was last sent, which is the
  *  language she approved in. Before any approval, the language she last read
  *  her quote page in (quote_view_langs, r130), so the first nudges are in her
- *  language too. English when there is neither or they can't be read. */
+ *  language too. English when there is neither or they can't be read, and
+ *  when they do not answer in LANG_LOOKUP_MS: it is asked after the letter's
+ *  log row is claimed, so a read that never answered held the whole run until
+ *  the platform ended it, and that letter was never sent (a818; the receipt's
+ *  twin is a815). */
+const LANG_LOOKUP_MS = 4000;
+
 // deno-lint-ignore no-explicit-any
-async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<"en" | "es" | "fr"> {
-  const known = (l: unknown) => (l === "en" || l === "es" || l === "fr" ? l : null);
-  const { data, error } = await db.from("quote_approval_emails")
-    .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId)
-    .not("lang", "is", null).order("attempted_at", { ascending: false }).limit(1);
-  if (error) console.error("send-follow-ups: read the customer's language", jobSyncId, error.message);
-  const approved = known(data?.[0]?.lang);
-  if (approved) return approved;
-  const read = await db.from("quote_view_langs")
-    .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId).limit(1);
-  // Before r130 the table is not there: English, as before, and nothing to log.
-  if (read.error && !lacksTable(read.error)) {
-    console.error("send-follow-ups: read the quote page's language", jobSyncId, read.error.message);
+async function customerLang(db: any, companyId: string, jobSyncId: string): Promise<Lang> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Lang>((done) => {
+    timer = setTimeout(() => {
+      console.error("send-follow-ups: read the customer's language", jobSyncId, `no answer in ${LANG_LOOKUP_MS} ms`);
+      done("en");
+    }, LANG_LOOKUP_MS);
+  });
+  try {
+    return await Promise.race([lookUpLang(db, companyId, jobSyncId), late]);
+  } finally {
+    clearTimeout(timer);
   }
-  return known(read.data?.[0]?.lang) ?? "en";
+}
+
+// deno-lint-ignore no-explicit-any
+async function lookUpLang(db: any, companyId: string, jobSyncId: string): Promise<Lang> {
+  const known = (l: unknown) => (l === "en" || l === "es" || l === "fr" ? l : null);
+  try {
+    const { data, error } = await db.from("quote_approval_emails")
+      .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId)
+      .not("lang", "is", null).order("attempted_at", { ascending: false }).limit(1);
+    if (error) console.error("send-follow-ups: read the customer's language", jobSyncId, error.message);
+    const approved = known(data?.[0]?.lang);
+    if (approved) return approved;
+    const read = await db.from("quote_view_langs")
+      .select("lang").eq("company_id", companyId).eq("job_sync_id", jobSyncId).limit(1);
+    // Before r130 the table is not there: English, as before, and nothing to log.
+    if (read.error && !lacksTable(read.error)) {
+      console.error("send-follow-ups: read the quote page's language", jobSyncId, read.error.message);
+    }
+    return known(read.data?.[0]?.lang) ?? "en";
+  } catch (e) {
+    console.error("send-follow-ups: read the customer's language", jobSyncId, String((e as Error)?.message ?? e));
+    return "en";
+  }
 }
 
 /** PostgREST's "no such table" (before its migration ran). */
