@@ -223,19 +223,26 @@ class LShapePanelCountTest {
     }
 
     @Test
-    fun `a wood L keeps the whole-run bay count, which is March's call to change`() {
-        // DELIBERATELY UNCHANGED, and pinned so it cannot move by accident.
-        // The brief asked for panel fences, where the post spacing IS the
-        // panel and a panel is the thing that cannot bend. A rail cannot bend
-        // round a corner either, so the same arithmetic would take this wood L
-        // from ten posts to eleven and its rails up with it -- a repricing of
-        // every wood, composite, chain-link and split-rail job that has a
-        // corner, which is not what was asked for and is not mine to decide.
+    fun `every type of L stands on eleven posts, and the rails do not move`() {
+        // The owner's decision, 31 Dec 2026 (engine 2026.12.31): the crew's
+        // layout needed one more post than the estimate ordered. Rails are cut
+        // to length, so the off-cut goes round the corner: 70 ft is still nine
+        // bays of rail.
+        for (type in listOf(FenceType.WOOD, FenceType.COMPOSITE, FenceType.CHAIN_LINK, FenceType.SPLIT_RAIL)) {
+            assertEquals("$type L, 8 ft spacing", 11, posts(lShape(type = type)))
+        }
         val wood = lShape(type = FenceType.WOOD)
-        assertEquals("wood L, 8 ft spacing, unchanged", 10, posts(wood))
-        assertEquals("the figure it would become if extended", 11, posts(lShape()))
-        val chain = lShape(type = FenceType.CHAIN_LINK)
-        assertEquals("chain-link L, unchanged", 10, posts(chain))
+        val rails = EstimateEngine.suggestQuantities(wood, ppf).entries
+            .filter { it.role == MaterialRole.WOOD_RAIL }.sumOf { it.quantity }
+        assertEquals(9.0 * wood.woodRailCount, rails, 0.001)
+    }
+
+    @Test
+    fun `typed wood is still one length`() {
+        val typed = FenceRun(
+            jobId = 1, fenceType = FenceType.WOOD, postSpacingFt = 8f, manualLinearFeet = 70f, manualCornerCount = 1
+        )
+        assertEquals(10, posts(typed))
     }
 
     @Test

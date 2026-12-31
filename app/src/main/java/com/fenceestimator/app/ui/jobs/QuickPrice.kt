@@ -14,6 +14,7 @@ import com.fenceestimator.app.geometry.FencePoint
 import com.fenceestimator.app.geometry.GateMarker
 import com.fenceestimator.app.ui.runs.FenceRunListViewModel
 import com.fenceestimator.app.ui.survey.SurveyViewModel
+import kotlin.math.floor
 
 /**
  * Quick price: feet, fence type, height and gates in, a price out, from Home
@@ -151,11 +152,19 @@ object QuickPrice {
         val startX = mid - length / 2f
         val endX = mid + length / 2f
         // Gates spread so the pieces of fence before, between and after them
-        // are equal: never two gates over each other, never one past an end,
+        // are about equal: never two gates over each other, never one past an end,
         // as long as they fit at all (problems() refuses the rest). A gate is
         // stored by its centre, where a tap on the drawing would put it.
+        //
+        // Nobody has said where the gates go, so each piece before a gate is
+        // brought down to a whole number of sections when it holds one: a spot
+        // made up here must not cost a post (EstimateEngine.postSpansFor), and
+        // the price stays that of the same feet typed in.
+        val side = withHeight(blankSide(0L, input.fenceType, basis), input.heightFt)
         val gateWidth = input.gateWidthFt ?: DEFAULT_GATE_WIDTH_FT
-        val piece = (feet - input.gates * gateWidth) / (input.gates + 1)
+        val equal = (feet - input.gates * gateWidth) / (input.gates + 1)
+        val spacing = side.postSpacingFt
+        val piece = if (spacing > 0f && equal >= spacing) floor(equal / spacing) * spacing else equal
         val gates = (1..input.gates).map { i ->
             GateMarker(
                 x = startX + (i * piece + (i - 0.5f) * gateWidth) * unitsPerFoot,
@@ -164,7 +173,7 @@ object QuickPrice {
             )
         }
 
-        val run = withHeight(blankSide(0L, input.fenceType, basis), input.heightFt).copy(
+        val run = side.copy(
             label = "",
             pointsEncoded = FenceCodec.encodePoints(listOf(FencePoint(startX, mid), FencePoint(endX, mid))),
             gatesEncoded = FenceCodec.encodeGates(gates),

@@ -213,14 +213,21 @@ object GateGeometry {
 
     /** The point on segment a-b closest to (px, py). */
     fun closestPointOnSegment(px: Float, py: Float, a: FencePoint, b: FencePoint): FencePoint {
+        val t = shareAlongSegment(px, py, a, b)
+        return FencePoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+    }
+
+    /**
+     * How far along the segment the perpendicular lands, 0 at [a] and 1 at
+     * [b], clamped so a gate dropped past the end of a run sits at the end
+     * rather than off it.
+     */
+    fun shareAlongSegment(px: Float, py: Float, a: FencePoint, b: FencePoint): Float {
         val dx = b.x - a.x
         val dy = b.y - a.y
         val lengthSquared = dx * dx + dy * dy
-        if (lengthSquared <= 0f) return a
-        // How far along the segment the perpendicular lands, clamped so a gate
-        // dropped past the end of a run sits at the end rather than off it.
-        val t = (((px - a.x) * dx + (py - a.y) * dy) / lengthSquared).coerceIn(0f, 1f)
-        return FencePoint(a.x + dx * t, a.y + dy * t)
+        if (lengthSquared <= 0f) return 0f
+        return (((px - a.x) * dx + (py - a.y) * dy) / lengthSquared).coerceIn(0f, 1f)
     }
 
     /**

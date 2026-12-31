@@ -46,7 +46,7 @@ function unitsToCover(span: number, size: number, tolerance: number): number {
   const measured = span > tolerance ? f32(span - tolerance) : span;
   return ceilRoundToInt(f32(measured / size));
 }
-import { analyze, decodeGates, decodePoints, stretchesNetOfGates } from "./geometry.ts";
+import { analyze, decodeGates, decodePoints, piecesBetweenPosts, stretchesNetOfGates } from "./geometry.ts";
 import type { FenceGeometryResult, GateMarker } from "./geometry.ts";
 import { applyJoinAdjustment } from "./joins.ts";
 import type { RunPostAdjustment } from "./joins.ts";
@@ -250,7 +250,9 @@ export function suggestQuantities(
   const netFt = coerceAtLeast(f32(geometry.totalLinearFeet - gateWidthTotal), 0);
   const countSpans = countSpansFor(run, geometry, gates, netFt);
 
-  const postCounts = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment);
+  const postCounts = computePostCounts(
+    geometry, gates, run.postSpacingFt, postSpansFor(run, geometry, gates, netFt), joinAdjustment,
+  );
 
   let entries: QtyEntry[] = [];
   switch (run.fenceType) {
@@ -430,8 +432,8 @@ export function computePostCounts(
   gates: readonly GateMarker[],
   postSpacingFt: number,
   /**
-   * The spans the bays are counted over (takeoff.ts countSpansFor), or the
-   * net footage on its own.
+   * The spans the bays are counted over (postSpansFor), or the net footage
+   * on its own.
    *
    * A BARE NUMBER IS ONE SPAN -- the whole run -- which is what every caller
    * outside this file means by it and what the phone passes as
@@ -489,10 +491,10 @@ export function computePostCounts(
   // A closed loop needs no closing post -- the last bay lands back on the
   // first one -- so only an open run gets the extra post on the end.
   // A BAY DOES NOT BEND ROUND A CORNER either, so this is a count per
-  // straight stretch rather than one over the whole run. countSpansFor hands
-  // over a single span -- the net footage -- for everything that still counts
-  // as one length, and that case is arithmetic for arithmetic with what was
-  // here before. Int sum; no f32, because these are counts.
+  // piece between fixed posts rather than one over the whole run. postSpansFor
+  // hands over a single span -- the net footage -- for typed footage, and that
+  // case is arithmetic for arithmetic with what was here before. Int sum; no
+  // f32, because these are counts.
   let bays = 0;
   for (const span of spans) bays += unitsToCover(span, postSpacingFt, COUNT_TOLERANCE_FT);
   // Each gate splits the fence, and the two posts either side of the
@@ -531,22 +533,18 @@ export function computePostCounts(
 /**
  * The spans each count of whole pieces is taken over.
  *
- * Port of EstimateEngine.countSpansFor. ONE list, used by the panel count and
- * by the bays the post count comes out of, so the two cannot divide the same
- * run differently. One entry is "count it over the run as one length", which
- * is what every count did before and what every count still does outside the
- * panel types.
+ * Port of EstimateEngine.countSpansFor. For PANELS; posts have their own,
+ * shorter pieces (postSpansFor). One entry is "count it over the run as one
+ * length", which is what every count did before and what rails, pickets and
+ * fabric still do.
  *
  * A PANEL FENCE IS COUNTED STRETCH BY STRETCH, because a panel does not bend
  * round a corner. 35 ft and 35 ft in 8 ft panels is five a leg, ten, where
  * the 70 ft read as one length is nine -- and the same L drawn as two joined
- * runs always said ten. For these three types the post spacing IS the panel
- * width, so the posts divide with them.
+ * runs always said ten.
  *
- * NOT EXTENDED TO THE OTHER TYPES, deliberately and not because they are
- * right: a rail does not bend round a corner either, and extending it would
- * reprice every wood, composite, chain-link and split-rail job that has a
- * corner. That is the owner's decision, not a side-effect of this one.
+ * NOT EXTENDED TO THE OTHER TYPES' RAILS: they are cut to length, so an
+ * off-cut goes round the corner.
  *
  * TYPED FOOTAGE FALLS BACK to the whole run: a typed 70 ft with "one corner"
  * says there is a corner but not where.
@@ -576,6 +574,23 @@ function countSpansFor(
     case "UNIVERSAL":
       return [netFt];
   }
+}
+
+/**
+ * Port of EstimateEngine.postSpansFor: the spans the POSTS are divided over,
+ * for every type of fence. The owner's decision, 31 Dec 2026: the crew's
+ * layout needed 14 posts where the estimate said 13. Typed footage, and a run
+ * with no fence type yet, is one length.
+ */
+function postSpansFor(
+  run: FenceRun,
+  geometry: FenceGeometryResult,
+  gates: readonly GateMarker[],
+  netFt: number,
+): number[] {
+  if (run.fenceType === "UNIVERSAL") return [netFt];
+  const pieces = piecesBetweenPosts(geometry, gates, decodePoints(run.pointsEncoded), run.closedLoop);
+  return pieces.length === 0 ? [netFt] : pieces;
 }
 
 /** Vinyl, aluminum, ornamental iron: fence built from discrete panels. */

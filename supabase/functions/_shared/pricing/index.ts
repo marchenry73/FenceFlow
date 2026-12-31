@@ -340,7 +340,12 @@ export {
  * priced cornered runs differently. The twin note in EstimateEngine.kt has the
  * whole story; tests/a251 is the guard that was missing.
  */
-export const PRICING_ENGINE_VERSION = "2026.12.7";
+/**
+ * Bumped 2026.12.7 -> 2026.12.31: posts are divided piece by piece between
+ * corners, ends and gates, for every type of fence (takeoff.ts postSpansFor).
+ * The twin note in EstimateEngine.kt says what moves and what does not.
+ */
+export const PRICING_ENGINE_VERSION = "2026.12.31";
 
 // ---------------------------------------------------------------------------
 // Contract shapes (docs/PRICING_CONTRACT.md). Column names, never invented.

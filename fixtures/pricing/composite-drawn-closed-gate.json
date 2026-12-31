@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "engine": {
-    "version": "2026.12.7",
-    "generated_at": "2026-12-07T06:58:14.247124900Z"
+    "version": "2026.12.31",
+    "generated_at": "2026-12-31T17:15:26.177462600Z"
   },
   "case": "composite-drawn-closed-gate",
   "note": "Composite, drawn closed, one 4 ft line gate (frame kit).",
   "input": {
-    "engine_version": "2026.12.7",
+    "engine_version": "2026.12.31",
     "pixels_per_foot": 20.0,
     "job": {
       "calibration_pixels_per_foot": 20.0,
@@ -260,7 +260,7 @@
     "existing_items": []
   },
   "expected": {
-    "engine_version": "2026.12.7",
+    "engine_version": "2026.12.31",
     "linear_feet": 280.0,
     "teardown_linear_feet": 0.0,
     "billable_linear_feet": 280.0,
@@ -322,12 +322,12 @@
           ]
         },
         "posts": {
-          "line": 30,
+          "line": 32,
           "corner": 4,
           "end": 0,
           "gate": 2,
           "terminal": 6,
-          "total": 36
+          "total": 38
         },
         "entries": [
           {
@@ -344,7 +344,7 @@
           },
           {
             "role": "LINE_POST",
-            "quantity": 30.0,
+            "quantity": 32.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           },
@@ -362,7 +362,7 @@
           },
           {
             "role": "POST_CAP",
-            "quantity": 36.0,
+            "quantity": 38.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           },
@@ -404,7 +404,7 @@
           },
           {
             "role": "CONCRETE_BAG",
-            "quantity": 37.0,
+            "quantity": 39.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           }
@@ -424,7 +424,7 @@
           },
           {
             "label": "Line posts",
-            "quantity": 30.0,
+            "quantity": 32.0,
             "unit": "",
             "group": "POSTS"
           },
@@ -448,13 +448,13 @@
           },
           {
             "label": "Total posts",
-            "quantity": 36.0,
+            "quantity": 38.0,
             "unit": "",
             "group": "POSTS"
           },
           {
             "label": "Post caps",
-            "quantity": 36.0,
+            "quantity": 38.0,
             "unit": "",
             "group": "POSTS"
           },
@@ -472,7 +472,7 @@
           },
           {
             "label": "Concrete",
-            "quantity": 37.0,
+            "quantity": 39.0,
             "unit": "bags",
             "group": "CONCRETE"
           },
@@ -531,7 +531,7 @@
         "fence_run_sync_id": "00000019-0000-4000-8000-000000000001",
         "sort_order": 2,
         "description": "4x4 Composite Post w/ Aluminum Insert, 8'",
-        "quantity": 30.0,
+        "quantity": 32.0,
         "unit": "EA",
         "unit_price": 28.0,
         "supplier_unit_price": null,
@@ -559,7 +559,7 @@
         "fence_run_sync_id": "00000019-0000-4000-8000-000000000001",
         "sort_order": 4,
         "description": "Composite Post Cap",
-        "quantity": 36.0,
+        "quantity": 38.0,
         "unit": "EA",
         "unit_price": 5.0,
         "supplier_unit_price": null,
@@ -657,7 +657,7 @@
         "fence_run_sync_id": "00000019-0000-4000-8000-000000000001",
         "sort_order": 11,
         "description": "Concrete Mix 60lb Bag",
-        "quantity": 37.0,
+        "quantity": 39.0,
         "unit": "EA",
         "unit_price": 4.75,
         "supplier_unit_price": null,
@@ -686,9 +686,9 @@
       "b13e263b-bcbe-3cb7-86c2-25d79510eefd"
     ],
     "totals": {
-      "materials_subtotal": 9105.0,
-      "taxable_subtotal": 9105.0,
-      "tax": 637.35,
+      "materials_subtotal": 9180.5,
+      "taxable_subtotal": 9180.5,
+      "tax": 642.6350000000001,
       "labor_cost": 2208.0,
       "teardown_cost": 0.0,
       "trash_haul_fee": 0.0,
@@ -698,8 +698,8 @@
       "change_order_feet": 0.0,
       "markup_amount": 0.0,
       "discount_amount": 0.0,
-      "pre_markup_total": 12030.35,
-      "grand_total": 12030.35,
+      "pre_markup_total": 12111.135,
+      "grand_total": 12111.14,
       "billable_linear_feet": 280.0
     }
   }

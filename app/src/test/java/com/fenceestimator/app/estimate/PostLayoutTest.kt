@@ -132,25 +132,22 @@ class PostLayoutTest {
     }
 
     @Test
-    fun `a gate off the panel lines takes a post the order did not count, and says so`() {
-        // 20 ft with a 4 ft gate from 6 to 10: 16 ft net is two panels in the
-        // takeoff, but on the ground it is 6 and then 10.
+    fun `a gate off the panel lines takes one more post, and the order counts it`() {
+        // 20 ft with a 4 ft gate from 6 to 10: 16 ft net is two sections as one
+        // length, but on the ground it is 6 and then 10. Four until engine 2026.12.31.
         val l = layout(run(listOf(0 to 0, 20 to 0), listOf(gate(8f, 0f, 4f))))
         assertEquals(listOf(0f, 6f, 10f, 18f, 20f), l.sides.single().at())
         assertEquals(listOf(6f, 2f), l.sides.single().shortSections.map { PostLayout.toHalfInch(it) })
         assertEquals(5, l.postsNeeded)
-        assertEquals(4, l.postsOrdered)
-        assertTrue(l.short)
+        assertEquals(5, l.postsOrdered)
+        assertFalse(l.short)
     }
 
     @Test
-    fun `a wood corner is counted as one length by the order, and the layout says one more`() {
-        // LShapePanelCountTest pins the order's side of this: the owner's rule to change, not this screen's.
+    fun `a wood corner is counted by the order as it stands on the ground`() {
         val l = layout(run(listOf(0 to 0, 35 to 0, 35 to 35), type = FenceType.WOOD))
         assertEquals(11, l.postsNeeded)
-        assertEquals(10, l.postsOrdered)
-        val vinyl = layout(run(listOf(0 to 0, 35 to 0, 35 to 35)))
-        assertFalse(vinyl.short)
+        assertEquals("ten until engine 2026.12.31", 11, l.postsOrdered)
     }
 
     @Test
@@ -240,17 +237,34 @@ class PostLayoutTest {
     }
 
     @Test
-    fun `a panel fence with no gate never raises the alarm, whatever its shape`() {
-        // The takeoff counts vinyl side by side, as the layout does: a red line here would be a false one.
+    fun `the order is never short of the marks, whatever the fence, its shape or its gates`() {
         val random = java.util.Random(30)
-        repeat(300) {
+        val types = FenceType.values().filter { it != FenceType.UNIVERSAL }
+        var compared = 0
+        var same = 0
+        repeat(6000) {
             val corners = (0..1 + random.nextInt(5)).map { random.nextInt(150) to random.nextInt(150) }.distinct()
             if (corners.size < 2) return@repeat
-            val r = run(corners, spacing = 6f + random.nextInt(3), closed = random.nextBoolean())
+            val gates = List(random.nextInt(4)) {
+                gate(random.nextFloat() * 150, random.nextFloat() * 150, 3f + random.nextInt(14),
+                    GateMounting.values()[random.nextInt(GateMounting.values().size)])
+            }
+            val r = run(corners, gates, spacing = 6f + random.nextInt(5),
+                type = types[random.nextInt(types.size)], closed = random.nextBoolean())
             val l = PostLayout.of(listOf(r), scale).byRun[r.id] ?: return@repeat
-            // The takeoff may count one more (a loop with a near-straight point); never fewer.
-            assertFalse("$corners closed=${r.closedLoop}: ${l.postsNeeded} > ${l.postsOrdered}", l.short)
+            compared++
+            assertFalse("$corners $gates ${r.fenceType} closed=${r.closedLoop}: ${l.postsNeeded} > ${l.postsOrdered}", l.short)
+            // With no gate to fill a side or lie over another, the two are the
+            // same number. But for a side that runs over a whole number of
+            // sections by less than half an inch: the marks fall on one spot,
+            // and the takeoff has always counted any overhang above a thousandth of a foot.
+            val sliver = l.sides.any { it.feet % r.postSpacingFt in 0f..(1f / 24f) }
+            if (gates.isEmpty() && !sliver) {
+                same++
+                assertEquals("$corners closed=${r.closedLoop}", l.postsNeeded, l.postsOrdered)
+            }
         }
+        assertTrue("only $compared drawings were compared, $same for the same number", compared > 4000 && same > 1000)
     }
 
     @Test

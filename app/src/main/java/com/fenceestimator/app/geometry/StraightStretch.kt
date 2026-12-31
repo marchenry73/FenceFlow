@@ -119,4 +119,93 @@ object StraightStretch {
         }
         return out
     }
+
+    /** One straight side as it is walked: its segments in order, and the points it runs between. */
+    class Walk(val segments: List<Int>, val fromPoint: Int, val toPoint: Int, val feet: Float)
+
+    /** The straight sides in walking order. A loop is walked from a corner, or its first side comes out in two pieces. */
+    fun walk(geometry: FenceGeometryResult, loop: Boolean): List<Walk> {
+        val n = geometry.segments.size
+        if (n == 0) return emptyList()
+        val start = if (loop) geometry.vertices.indexOfFirst { it.kind == VertexKind.CORNER }.coerceAtLeast(0) else 0
+        val out = mutableListOf<Walk>()
+        var held = mutableListOf<Int>()
+        for (step in 0 until n) {
+            val i = (start + step) % n
+            held += i
+            if (step == n - 1 || geometry.vertices[geometry.segments[i].toIndex].kind != VertexKind.LINE) {
+                out += Walk(
+                    held, geometry.segments[held.first()].fromIndex, geometry.segments[i].toIndex,
+                    held.sumOf { geometry.segments[it].lengthFt.toDouble() }.toFloat()
+                )
+                held = mutableListOf()
+            }
+        }
+        return out
+    }
+
+    /**
+     * Where the gates open [side], in feet from its start, in order. Each is
+     * kept whole inside its side, and hard against the end when only a sliver
+     * ([MIN_PIECE_FT]) is left there: that is a finger on a screen, not a
+     * piece to build.
+     */
+    fun openings(
+        side: Walk,
+        geometry: FenceGeometryResult,
+        gates: List<GateMarker>,
+        points: List<FencePoint>,
+        closedLoop: Boolean
+    ): List<Pair<Float, Float>> = gates.mapNotNull { gate ->
+        if (gate.widthFt <= 0f) return@mapNotNull null
+        val segment = GateGeometry.segmentIndexFor(gate, points, closedLoop)
+        val place = side.segments.indexOf(segment)
+        if (place < 0) return@mapNotNull null
+        val before = side.segments.take(place).sumOf { geometry.segments[it].lengthFt.toDouble() }.toFloat()
+        val share = GateGeometry.shareAlongSegment(gate.x, gate.y, points[segment], points[(segment + 1) % points.size])
+        val dropped = before + share * geometry.segments[segment].lengthFt - gate.widthFt / 2f
+        val furthest = (side.feet - gate.widthFt).coerceAtLeast(0f)
+        val from = when {
+            dropped < MIN_PIECE_FT -> 0f
+            furthest - dropped < MIN_PIECE_FT -> furthest
+            else -> dropped
+        }
+        from to (from + gate.widthFt).coerceAtMost(side.feet)
+    }.sortedBy { it.first }
+
+    /**
+     * The pieces of fence between posts that have to stand where they stand:
+     * an end, a corner, either side of a gate. Posts are divided out piece by
+     * piece, because the marks start again from each of those posts: 35 ft and
+     * 35 ft round a corner at 8 ft is five sections and five, not the nine of
+     * one 70 ft length, and a gate off the spacing does the same to one side.
+     *
+     * Empty for a run with no drawing, like [split].
+     *
+     * Mirrored by `piecesBetweenPosts` in
+     * `supabase/functions/_shared/pricing/geometry.ts`. Both or neither.
+     */
+    fun piecesBetweenPosts(
+        geometry: FenceGeometryResult,
+        gates: List<GateMarker>,
+        points: List<FencePoint>,
+        closedLoop: Boolean
+    ): List<Float> {
+        val out = mutableListOf<Float>()
+        for (side in walk(geometry, enclosesLoop(points.size, closedLoop))) {
+            if (side.feet < MIN_PIECE_FT) continue
+            var cursor = 0f
+            for ((opens, closes) in openings(side, geometry, gates, points, closedLoop)) {
+                if (opens - cursor >= SAME_MARK_FT) out += opens - cursor
+                cursor = maxOf(cursor, closes)
+            }
+            if (side.feet - cursor >= SAME_MARK_FT) out += side.feet - cursor
+        }
+        return out
+    }
+
+    /** Less than this is a slip of the finger, not fence. */
+    const val MIN_PIECE_FT = 0.5f
+    /** Half an inch: two marks closer than this are one post. */
+    const val SAME_MARK_FT = 1f / 24f
 }

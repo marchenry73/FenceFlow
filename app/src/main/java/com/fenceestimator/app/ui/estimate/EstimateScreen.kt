@@ -2063,11 +2063,10 @@ private fun PostWorkingsDialog(
                     stringResource(R.string.posts_why_spacing, String.format("%.1f", w.spacingFt)),
                     stringResource(R.string.posts_why_bays, w.bays)
                 )
-                // A PANEL FENCE IS COUNTED A SIDE AT A TIME, because a panel
-                // does not bend round a corner, so "70 ft at 8 ft spacing" is
-                // nine on a calculator and ten here. Said out loud whenever
-                // the count was taken over more than one side; a run counted
-                // as one length has nothing extra to explain and gets no row.
+                // THE SPACING STARTS AGAIN at every corner and gate, so "70 ft
+                // at 8 ft spacing" is nine on a calculator and ten here. Said
+                // out loud whenever there was more than one piece; a run
+                // counted as one length has nothing to explain and gets no row.
                 if (w.stretchCount > 1) {
                     WorkingRow(stringResource(R.string.posts_why_sides), "${w.stretchCount}")
                 }

@@ -1,13 +1,13 @@
 {
   "schema": 1,
   "engine": {
-    "version": "2026.12.7",
-    "generated_at": "2026-12-07T06:58:14.247124900Z"
+    "version": "2026.12.31",
+    "generated_at": "2026-12-31T17:15:26.177462600Z"
   },
   "case": "multi-run-mixed-types",
   "note": "Three runs of three types on one job: items concatenated in run order, sort_order restarting per run, totals summed in (sort_order, sync_id) order across runs.",
   "input": {
-    "engine_version": "2026.12.7",
+    "engine_version": "2026.12.31",
     "pixels_per_foot": 20.0,
     "job": {
       "calibration_pixels_per_foot": 20.0,
@@ -858,7 +858,7 @@
     "existing_items": []
   },
   "expected": {
-    "engine_version": "2026.12.7",
+    "engine_version": "2026.12.31",
     "linear_feet": 265.0,
     "teardown_linear_feet": 0.0,
     "billable_linear_feet": 265.0,
@@ -1106,12 +1106,12 @@
           ]
         },
         "posts": {
-          "line": 10,
+          "line": 11,
           "corner": 1,
           "end": 2,
           "gate": 2,
           "terminal": 5,
-          "total": 15
+          "total": 16
         },
         "entries": [
           {
@@ -1128,7 +1128,7 @@
           },
           {
             "role": "LINE_POST",
-            "quantity": 10.0,
+            "quantity": 11.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           },
@@ -1146,7 +1146,7 @@
           },
           {
             "role": "POST_CAP",
-            "quantity": 15.0,
+            "quantity": 16.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           },
@@ -1188,7 +1188,7 @@
           },
           {
             "role": "CONCRETE_BAG",
-            "quantity": 16.0,
+            "quantity": 17.0,
             "prefer_covers_ft": null,
             "covers_linear_ft": null
           }
@@ -1208,7 +1208,7 @@
           },
           {
             "label": "Line posts",
-            "quantity": 10.0,
+            "quantity": 11.0,
             "unit": "",
             "group": "POSTS"
           },
@@ -1232,13 +1232,13 @@
           },
           {
             "label": "Total posts",
-            "quantity": 15.0,
+            "quantity": 16.0,
             "unit": "",
             "group": "POSTS"
           },
           {
             "label": "Post caps",
-            "quantity": 15.0,
+            "quantity": 16.0,
             "unit": "",
             "group": "POSTS"
           },
@@ -1256,7 +1256,7 @@
           },
           {
             "label": "Concrete",
-            "quantity": 16.0,
+            "quantity": 17.0,
             "unit": "bags",
             "group": "CONCRETE"
           },
@@ -1710,7 +1710,7 @@
         "fence_run_sync_id": "0000000c-0000-4000-8000-000000000002",
         "sort_order": 2,
         "description": "4x4x8' Pressure-Treated Post",
-        "quantity": 10.0,
+        "quantity": 11.0,
         "unit": "EA",
         "unit_price": 9.5,
         "supplier_unit_price": null,
@@ -1752,7 +1752,7 @@
         "fence_run_sync_id": "0000000c-0000-4000-8000-000000000002",
         "sort_order": 5,
         "description": "4x4 Wood Post Cap",
-        "quantity": 15.0,
+        "quantity": 16.0,
         "unit": "EA",
         "unit_price": 2.25,
         "supplier_unit_price": null,
@@ -1836,7 +1836,7 @@
         "fence_run_sync_id": "0000000c-0000-4000-8000-000000000002",
         "sort_order": 11,
         "description": "Concrete Mix 60lb Bag",
-        "quantity": 16.0,
+        "quantity": 17.0,
         "unit": "EA",
         "unit_price": 4.75,
         "supplier_unit_price": null,
@@ -2118,9 +2118,9 @@
       "52b492df-7101-35d8-a5d9-900e02c19117"
     ],
     "totals": {
-      "materials_subtotal": 3451.97,
-      "taxable_subtotal": 3451.97,
-      "tax": 241.6379,
+      "materials_subtotal": 3468.47,
+      "taxable_subtotal": 3468.47,
+      "tax": 242.7929,
       "labor_cost": 2032.0,
       "teardown_cost": 0.0,
       "trash_haul_fee": 0.0,
@@ -2130,8 +2130,8 @@
       "change_order_feet": 0.0,
       "markup_amount": 0.0,
       "discount_amount": 0.0,
-      "pre_markup_total": 5945.6079,
-      "grand_total": 5945.61,
+      "pre_markup_total": 5963.2629,
+      "grand_total": 5963.26,
       "billable_linear_feet": 265.0
     }
   }

@@ -6,10 +6,9 @@ import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
 import com.fenceestimator.app.geometry.FenceGeometryResult
 import com.fenceestimator.app.geometry.FencePoint
-import com.fenceestimator.app.geometry.GateGeometry
 import com.fenceestimator.app.geometry.GateMarker
 import com.fenceestimator.app.geometry.GateMounting
-import com.fenceestimator.app.geometry.VertexKind
+import com.fenceestimator.app.geometry.StraightStretch
 import com.fenceestimator.app.geometry.enclosesLoop
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -22,14 +21,14 @@ import kotlin.math.roundToInt
  *
  * The crew's plan said how many feet and how far apart, and left the crew to
  * work out the marks around every gate. Measured by the same geometry as the
- * takeoff, broken at the same corners ([com.fenceestimator.app.geometry.StraightStretch]'s
- * rule) and divided as the engine divides ([baysIn]). It reads only: nothing
- * here changes a price or an order.
+ * takeoff, broken at the same corners and gates ([StraightStretch]) and
+ * divided as the engine divides ([baysIn]). It reads only: nothing here
+ * changes a price or an order.
  *
- * It can need MORE posts than were ordered, and says so ([RunLayout.short]).
- * The takeoff counts a side net of its gates as one length, and wood, chain
- * link and split rail as one length round every corner; on the ground each
- * piece starts again from its own post.
+ * Since engine 2026.12.31 the takeoff counts posts over these same pieces, so
+ * it never comes out short of the marks. An estimate worked out before that
+ * and not touched since can still be a post light; [RunLayout.short] stays as
+ * the check that the two have not come apart.
  */
 object PostLayout {
 
@@ -93,9 +92,9 @@ object PostLayout {
             val geometry = FenceGeometryEngine.analyze(points, scale, run.closedLoop)
             if (geometry.totalLinearFeet / run.postSpacingFt > MAX_BAYS) continue
             val gates = FenceCodec.decodeGates(run.gatesEncoded).filter { it.widthFt > 0f }
-            val sides = stretches(geometry, loop = enclosesLoop(points.size, run.closedLoop))
-                .filter { it.feet >= MIN_PIECE_FT }
-                .map { side(it, gates, points, run, scale, ::letterAt) }
+            val sides = StraightStretch.walk(geometry, loop = enclosesLoop(points.size, run.closedLoop))
+                .filter { it.feet >= StraightStretch.MIN_PIECE_FT }
+                .map { side(it, geometry, gates, points, run, ::letterAt) }
             if (sides.isEmpty()) continue
             // Neighbouring sides share the corner between them.
             val marks = sides.sumOf { it.marks.size - 1 } + if (enclosesLoop(points.size, run.closedLoop)) 0 else 1
@@ -118,63 +117,22 @@ object PostLayout {
     internal fun letterFor(index: Int): String =
         (if (index >= 26) letterFor(index / 26 - 1) else "") + ('A' + index % 26)
 
-    /** One straight side: its segments in walking order. */
-    private class Stretch(val segments: List<Int>, val fromPoint: Int, val toPoint: Int, val feet: Float)
-
-    private fun stretches(geometry: FenceGeometryResult, loop: Boolean): List<Stretch> {
-        val n = geometry.segments.size
-        if (n == 0) return emptyList()
-        // A loop is walked from a corner, or its first side comes out in two pieces.
-        val start = if (loop) geometry.vertices.indexOfFirst { it.kind == VertexKind.CORNER }.coerceAtLeast(0) else 0
-        val out = mutableListOf<Stretch>()
-        var held = mutableListOf<Int>()
-        for (step in 0 until n) {
-            val i = (start + step) % n
-            held += i
-            if (step == n - 1 || geometry.vertices[geometry.segments[i].toIndex].kind != VertexKind.LINE) {
-                out += Stretch(
-                    held, geometry.segments[held.first()].fromIndex, geometry.segments[i].toIndex,
-                    held.sumOf { geometry.segments[it].lengthFt.toDouble() }.toFloat()
-                )
-                held = mutableListOf()
-            }
-        }
-        return out
-    }
-
     private fun side(
-        stretch: Stretch,
+        stretch: StraightStretch.Walk,
+        geometry: FenceGeometryResult,
         gates: List<GateMarker>,
         points: List<FencePoint>,
         run: FenceRun,
-        scale: Float,
         letterAt: (FencePoint) -> String,
     ): Side {
-        val openings = gates.mapNotNull { gate ->
-            val segment = GateGeometry.segmentIndexFor(gate, points, run.closedLoop)
-            val place = stretch.segments.indexOf(segment)
-            if (place < 0) return@mapNotNull null
-            val before = stretch.segments.take(place).sumOf { feetBetween(points, it, scale).toDouble() }.toFloat()
-            val a = points[segment]
-            val on = GateGeometry.closestPointOnSegment(gate.x, gate.y, a, points[(segment + 1) % points.size])
-            val dropped = before + hypot(on.x - a.x, on.y - a.y) / scale - gate.widthFt / 2f
-            // Kept whole inside its side, and hard against the end when only a
-            // sliver is left there: that is a finger on a screen, not a piece to build.
-            val furthest = (stretch.feet - gate.widthFt).coerceAtLeast(0f)
-            val from = when {
-                dropped < MIN_PIECE_FT -> 0f
-                furthest - dropped < MIN_PIECE_FT -> furthest
-                else -> dropped
-            }
-            from to (from + gate.widthFt).coerceAtMost(stretch.feet)
-        }.sortedBy { it.first }
+        val openings = StraightStretch.openings(stretch, geometry, gates, points, run.closedLoop)
 
         val marks = mutableListOf(Mark(0f, atGate = false))
         val shorts = mutableListOf<Float>()
         val even = mutableListOf<EvenPiece>()
         fun mark(feet: Float, atGate: Boolean) {
             // Two on the same spot are one post: a gate against a corner, or two gates side by side.
-            if (abs(feet - marks.last().feet) < SAME_MARK_FT) {
+            if (abs(feet - marks.last().feet) < StraightStretch.SAME_MARK_FT) {
                 if (atGate) marks[marks.lastIndex] = marks.last().copy(atGate = true)
             } else marks += Mark(feet, atGate)
         }
@@ -182,7 +140,7 @@ object PostLayout {
             val bays = baysIn(to - from, run.postSpacingFt)
             for (k in 1 until bays) mark(from + k * run.postSpacingFt, atGate = false)
             val last = to - from - (bays - 1) * run.postSpacingFt
-            if (last > SAME_MARK_FT && run.postSpacingFt - last > SAME_MARK_FT) {
+            if (last > StraightStretch.SAME_MARK_FT && run.postSpacingFt - last > StraightStretch.SAME_MARK_FT) {
                 shorts += last
                 // One section on its own has nothing to share its shortness with.
                 // Nor is it offered for under an inch a section: on the tape
@@ -223,16 +181,7 @@ object PostLayout {
         return ceil((if (feet > slack) feet - slack else feet) / spacingFt).roundToInt()
     }
 
-    private fun feetBetween(points: List<FencePoint>, segment: Int, scale: Float): Float {
-        val a = points[segment]
-        val b = points[(segment + 1) % points.size]
-        return hypot(b.x - a.x, b.y - a.y) / scale
-    }
-
     private const val SAME_SPOT_FT = 0.5f
-    private const val MIN_PIECE_FT = 0.5f
-    /** Half an inch. */
-    private const val SAME_MARK_FT = 1f / 24f
     /** An inch. */
     private const val EVEN_WORTH_FT = 1f / 12f
     private const val MIN_SPACING_FT = 1f

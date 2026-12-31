@@ -68,16 +68,18 @@ const TS_ENGINE = "supabase/functions/_shared/pricing/index.ts";
 //     think it is. Look again before updating the hash alone.
 // ---------------------------------------------------------------------------
 const RECORD = {
-  // Bumped from 2026.11.17 on 7 Dec 2026 to cover ad30d865's leg-by-leg panel
+  // 2026.12.31: posts are divided piece by piece between corners, ends and
+  // gates, for every type of fence. Version and hash moved together.
+  // Before that, bumped from 2026.11.17 on 7 Dec 2026 to cover ad30d865's leg-by-leg panel
   // count, which changed the math on 5 Dec and reached main on 7 Dec with the
   // version standing still. The fingerprint below did NOT move with it, and that is
   // correct: the code change was already in the tree when the hash was seeded,
   // so this commit moved the version alone. The next engine change must move
   // both.
-  version: "2026.12.7",
+  version: "2026.12.31",
   // sha256-16 of the comment-stripped, version-blanked, newline-normalised
   // engine sources, concatenated in sorted path order. Seeded 7 Dec 2026.
-  hash: "c666bbc3444dce88",
+  hash: "68db2a0d0aadcbb6",
 };
 
 // ---------------------------------------------------------------------------

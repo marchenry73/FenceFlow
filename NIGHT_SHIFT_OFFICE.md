@@ -4,15 +4,19 @@ The other half (the phone, `app/`) works in its own copy. What is open for both 
 
 **Next free: test a820 (up to a849), SQL r147.** (Joined 31 Dec with the 31 Dec night half on branch release-2027-01-03; both halves used a812 to a817, so those numbers name two files each.)
 
-## OWNER: the order for going live (reviewed twice 30 Dec; try every SQL file on the copy first)
+## OWNER: the order for going live (every SQL file ran twice on a local copy of the live schema, 31 Dec; no fault found)
 
-1. SQL r125 to r136, r138, r139, in number order. (r137 waits until every phone has the next app build.)
-2. Deploy the functions: stripe-webhook and square-webhook together, then payment-receipt, morning-email (JWT check off, as `supabase/config.toml` has it), guest-trial, stripe-connect, then price-job (the post count, a820), quote-map (a812), quote-view, lead-intake, create-payment-link, send-follow-ups, attention-sweep, mail-send, mail-connect, invite-crew, hoa-letter. Do NOT set `STRIPE_CONNECT_WEBHOOK_SECRET`. Do not change `GUEST_TRIAL_PEPPER`.
-3. SQL r140 (missed receipts) and r143 (morning email), then r141, r144, r145, r146 (these four need nothing else).
-4. Push the website. Reload any office tab left open.
-5. SQL r142, LAST. It is the only file with a hard order: the page that is live today stops showing "Withdrawn approvals" once r142 has run, the new page works before and after it.
+The copy was PGlite with invented data (Postgres 19; live is 17). It cannot prove two people at the same instant, real mail, the clocks firing, storage's own triggers, or the functions themselves.
 
-On the copy, r140 and r143 need the copy's own web address put in first, or its clock calls the live project. All seven may be run twice. If one stops with "lock timeout", nothing changed: run it again. r140 and r143 end with a list of checks, now with one for pg_net: every row must say true.
+1. `docs/release-2027-01-03/preflight.sql` on live (reads only). Every row true, or stop.
+2. SQL r125 to r136, r138, r139, in number order, each with `set lock_timeout='5s';` in front. **r127 straight after r126**: with r126 alone, a drawing put back swallows signed extra work ($4,000 billed for $4,500). **Never run r128 again after r131** unless r131 follows. (r137 waits until every phone has the next app build.)
+3. Deploy the functions: stripe-webhook and square-webhook together, then quote-view (soon after r126), payment-receipt, morning-email (JWT check off, as `supabase/config.toml` has it), guest-trial, stripe-connect, lead-intake, create-payment-link, send-follow-ups, attention-sweep, mail-send, mail-connect, invite-crew, hoa-letter, quote-map (a812), price-job (posts, engine 2026.12.31), then `node scripts/verify-deployed-engine.mjs --record` and commit its record, or a94 stops the website push. Do NOT set `STRIPE_CONNECT_WEBHOOK_SECRET`. Do not change `GUEST_TRIAL_PEPPER`.
+4. SQL r140 (missed receipts) and r143 (morning email), then r141, r144, r145, r146. Both end with a list of checks: every row true.
+5. `docs/release-2027-01-03/postflight.sql`: all true but r142.
+6. Push the website. Reload any office tab left open. Build and publish the phone app.
+7. SQL r142, LAST: the page that is live before the push stops showing "Withdrawn approvals" once it has run. Then postflight again: all true.
+
+Undo: put the old functions and website back first, then `docs/release-2027-01-03/rollback.sql` (it deletes what the new tables hold; r137 not covered). If a file stops with "lock timeout", nothing changed: run it again.
 
 ## Done 30 Dec (18:40 cycle)
 

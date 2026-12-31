@@ -8,7 +8,7 @@
  * StraightStretch.kt is ported here as well, below analyze, because it is
  * read off the same geometry.
  */
-import { coerceAtLeast, f32 } from "./f32.ts";
+import { coerceAtLeast, doubleSum, f32 } from "./f32.ts";
 import { isBlank, toFloatOrNull } from "./kotlin-text.ts";
 import { enumValueOf, GATE_MOUNTINGS, GATE_SWINGS } from "./types.ts";
 import type { GateMounting, GateSwing } from "./types.ts";
@@ -221,15 +221,22 @@ export function analyze(points: readonly FencePoint[], pixelsPerFoot: number, cl
  * division and the two coordinates that come back.
  */
 export function closestPointOnSegment(px: number, py: number, a: FencePoint, b: FencePoint): FencePoint {
+  const t = shareAlongSegment(px, py, a, b);
+  return { x: f32(a.x + f32(f32(b.x - a.x) * t)), y: f32(a.y + f32(f32(b.y - a.y) * t)) };
+}
+
+/**
+ * Port of GateGeometry.shareAlongSegment: how far along the segment the
+ * perpendicular lands, 0 at a and 1 at b, clamped so a gate dropped past the
+ * end of a run sits at the end rather than off it.
+ */
+export function shareAlongSegment(px: number, py: number, a: FencePoint, b: FencePoint): number {
   const dx = f32(b.x - a.x);
   const dy = f32(b.y - a.y);
   const lengthSquared = f32(f32(dx * dx) + f32(dy * dy));
-  if (lengthSquared <= 0) return a;
-  // How far along the segment the perpendicular lands, clamped so a gate
-  // dropped past the end of a run sits at the end rather than off it.
+  if (lengthSquared <= 0) return 0;
   const raw = f32(f32(f32(f32(px - a.x) * dx) + f32(f32(py - a.y) * dy)) / lengthSquared);
-  const t = raw < 0 ? 0 : (raw > 1 ? 1 : raw);
-  return { x: f32(a.x + f32(dx * t)), y: f32(a.y + f32(dy * t)) };
+  return raw < 0 ? 0 : (raw > 1 ? 1 : raw);
 }
 
 /**
@@ -367,6 +374,88 @@ export function stretchesNetOfGates(
     if (segment < 0 || segment >= split.stretchOfSegment.length) continue;
     const stretch = split.stretchOfSegment[segment];
     out[stretch] = coerceAtLeast(f32(out[stretch] - gate.widthFt), 0);
+  }
+  return out;
+}
+
+/** StraightStretch.MIN_PIECE_FT: less than this is a slip of the finger, not fence. */
+const MIN_PIECE_FT = 0.5;
+/** StraightStretch.SAME_MARK_FT: half an inch. Two marks closer than this are one post. */
+const SAME_MARK_FT = f32(1 / 24);
+
+/** StraightStretch.Walk: one straight side, its segments in walking order. */
+interface Walk {
+  segments: number[];
+  /** Float. */
+  feet: number;
+}
+
+/** Port of StraightStretch.walk. A loop is walked from a corner, or its first side comes out in two pieces. */
+function walkSides(geometry: FenceGeometryResult, loop: boolean): Walk[] {
+  const n = geometry.segments.length;
+  if (n === 0) return [];
+  const start = loop ? Math.max(geometry.vertices.findIndex((v) => v.kind === "CORNER"), 0) : 0;
+  const out: Walk[] = [];
+  let held: number[] = [];
+  for (let step = 0; step < n; step++) {
+    const i = (start + step) % n;
+    held.push(i);
+    if (step === n - 1 || geometry.vertices[geometry.segments[i].toIndex].kind !== "LINE") {
+      out.push({ segments: held, feet: f32(doubleSum(held.map((k) => geometry.segments[k].lengthFt))) });
+      held = [];
+    }
+  }
+  return out;
+}
+
+/** Port of StraightStretch.openings: where the gates open this side, in feet from its start, in order. */
+function openingsOn(
+  side: Walk,
+  geometry: FenceGeometryResult,
+  gates: readonly GateMarker[],
+  points: readonly FencePoint[],
+  closedLoop: boolean,
+): [number, number][] {
+  const out: [number, number][] = [];
+  for (const gate of gates) {
+    if (gate.widthFt <= 0) continue;
+    const segment = segmentIndexFor(gate, points, closedLoop);
+    const place = side.segments.indexOf(segment);
+    if (place < 0) continue;
+    const before = f32(doubleSum(side.segments.slice(0, place).map((k) => geometry.segments[k].lengthFt)));
+    const share = shareAlongSegment(gate.x, gate.y, points[segment], points[(segment + 1) % points.length]);
+    const dropped = f32(f32(before + f32(share * geometry.segments[segment].lengthFt)) - f32(gate.widthFt / 2));
+    const furthest = coerceAtLeast(f32(side.feet - gate.widthFt), 0);
+    const from = dropped < MIN_PIECE_FT ? 0 : f32(furthest - dropped) < MIN_PIECE_FT ? furthest : dropped;
+    const to = f32(from + gate.widthFt);
+    out.push([from, to > side.feet ? side.feet : to]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+/**
+ * Port of StraightStretch.piecesBetweenPosts: the pieces of fence between
+ * posts that have to stand where they stand (an end, a corner, either side of
+ * a gate). The posts are divided out piece by piece, because the marks start
+ * again from each of those posts. Floats; empty for a run with no drawing.
+ */
+export function piecesBetweenPosts(
+  geometry: FenceGeometryResult,
+  gates: readonly GateMarker[],
+  points: readonly FencePoint[],
+  closedLoop: boolean,
+): number[] {
+  const out: number[] = [];
+  for (const side of walkSides(geometry, enclosesLoop(points.length, closedLoop))) {
+    if (side.feet < MIN_PIECE_FT) continue;
+    let cursor = 0;
+    for (const [opens, closes] of openingsOn(side, geometry, gates, points, closedLoop)) {
+      const piece = f32(opens - cursor);
+      if (piece >= SAME_MARK_FT) out.push(piece);
+      cursor = cursor > closes ? cursor : closes;
+    }
+    const last = f32(side.feet - cursor);
+    if (last >= SAME_MARK_FT) out.push(last);
   }
   return out;
 }

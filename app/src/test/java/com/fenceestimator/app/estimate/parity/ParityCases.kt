@@ -100,6 +100,64 @@ object ParityCases {
                 closed = true, panelWidth = 8.0, colour = "White",
             )
         },
+        case(91, "drawn-posts-piece-by-piece") {
+            note = "Twelve drawn runs at odd angles, six types, gates anywhere: the posts are divided over " +
+                "each piece between corners, ends and gates (engine 2026.12.31), so both engines have to " +
+                "measure every piece to the same float."
+            run(
+                FenceType.WOOD, points = pts(617 to 1617, 197 to 296, 2194 to 385, 1497 to 2387),
+                closed = true,
+            )
+            run(
+                FenceType.CHAIN_LINK, points = pts(2078 to 879, 153 to 352),
+                gates = gates(gate(1257, 654, 4.0, GateMounting.LINE)),
+            )
+            run(
+                FenceType.SPLIT_RAIL, points = pts(242 to 2316, 507 to 914, 2583 to 2569, 2387 to 253, 2363 to 2398),
+                gates = gates(gate(2385, 456, 4.0, GateMounting.LINE), gate(1152, 1428, 4.0, GateMounting.LINE)),
+            )
+            run(
+                FenceType.COMPOSITE, points = pts(2294 to 740, 422 to 2382, 2339 to 769, 1525 to 399),
+                closed = true,
+                gates = gates(gate(1250, 1656, 10.0, GateMounting.LINE), gate(2034, 625, 8.0, GateMounting.WALL), gate(1969, 596, 8.0, GateMounting.WALL)),
+            )
+            run(
+                FenceType.VINYL, points = pts(1017 to 736, 999 to 335, 2352 to 1229, 2151 to 2027),
+            )
+            run(
+                FenceType.ALUMINUM, points = pts(1838 to 1179, 2494 to 299, 483 to 2096, 1712 to 675),
+                gates = gates(gate(2118, 635, 8.0, GateMounting.LATCHES_TO_WALL)),
+            )
+            run(
+                FenceType.WOOD, points = pts(317 to 2285, 2347 to 1285),
+                gates = gates(gate(1689, 1609, 10.0, GateMounting.LATCHES_TO_WALL), gate(544, 2173, 3.0, GateMounting.WALL)),
+            )
+            run(
+                FenceType.CHAIN_LINK, points = pts(266 to 248, 1268 to 2367, 1825 to 1165, 1580 to 1421, 92 to 1891),
+                gates = gates(gate(1776, 1217, 3.0, GateMounting.LATCHES_TO_WALL), gate(513, 770, 5.5, GateMounting.LINE), gate(1495, 1876, 8.0, GateMounting.LINE)),
+            )
+            run(
+                FenceType.SPLIT_RAIL, points = pts(1839 to 1645, 2250 to 1138, 560 to 1763),
+            )
+            run(
+                FenceType.COMPOSITE, points = pts(1701 to 1469, 1558 to 945, 618 to 339, 721 to 619),
+                closed = true,
+                gates = gates(gate(954, 556, 3.0, GateMounting.LATCHES_TO_WALL)),
+            )
+            run(
+                FenceType.VINYL, points = pts(1076 to 1154, 16 to 596, 1716 to 2189),
+                gates = gates(gate(1034, 1550, 5.5, GateMounting.LINE), gate(587, 897, 10.0, GateMounting.LATCHES_TO_WALL)),
+            )
+            run(
+                FenceType.ALUMINUM, points = pts(1634 to 1614, 424 to 1972, 2598 to 1640, 254 to 780, 275 to 855),
+                gates = gates(gate(258, 795, 5.5, GateMounting.LINE), gate(1573, 1632, 4.0, GateMounting.LINE), gate(1186, 1122, 3.0, GateMounting.LINE)),
+            )
+        },
+        case(92, "drawn-wood-l-one-more-post") {
+            note = "A drawn wood L of 35 ft and 35 ft at 8 ft: 11 posts, where one 70 ft length was 10. " +
+                "The rails stay at nine bays. The crew's layout always said 11."
+            run(FenceType.WOOD, points = pts(0 to 0, 700 to 0, 700 to 700))
+        },
         case(5, "drawn-uncalibrated") {
             note = "No calibration on the job, but this is a GRID job, not a survey photo: " +
                 "EstimateEngine.footageOf falls back to the grid's flat 20 px/ft for LABOUR exactly " +

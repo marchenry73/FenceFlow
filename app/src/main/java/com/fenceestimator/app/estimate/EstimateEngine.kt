@@ -74,14 +74,14 @@ data class PostWorkings(
     val spacingFt: Float,
     val bays: Int,
     /**
-     * How many straight stretches those bays were counted over: 1 for a run
-     * counted as one length, which is every run that is not a drawn panel
-     * fence.
+     * How many pieces those bays were counted over, a piece being the fence
+     * between two corners, ends or gates: 1 for typed footage and for a
+     * straight side with no gate.
      *
-     * Shown so the sheet's arithmetic still adds up on a panel fence with a
-     * corner. "175 ft at 6 ft spacing = 30 bays" is a sum the contractor can
-     * do on the spot and get a different answer to, because the count is
-     * taken a side at a time.
+     * Shown so the sheet's arithmetic still adds up on a fence with a corner
+     * or a gate. "175 ft at 6 ft spacing = 30 bays" is a sum the contractor
+     * can do on the spot and get a different answer to, because the count is
+     * taken a piece at a time.
      */
     val stretchCount: Int = 1,
     /** An open run needs a post to finish on; a closed loop lands back on its first. */
@@ -427,7 +427,16 @@ object EstimateEngine {
      * tests/a251 is the guard that was missing; it now holds the version and
      * the engine's fingerprint as independent signals.
      */
-    const val PRICING_ENGINE_VERSION = "2026.12.7"
+    /**
+     * Bumped 2026.12.7 -> 2026.12.31: POSTS ARE DIVIDED PIECE BY PIECE, for
+     * every type of fence ([postSpansFor]). A drawn run with a corner (wood,
+     * composite, chain link, split rail) or a gate off the spacing (every
+     * type) can gain posts, with their caps and concrete; it never loses one.
+     * Panels, rails, pickets and fabric do not move. A saved estimate keeps
+     * its lines until its drawing is changed or the quantities are asked for
+     * again ([TakeoffRefresher]); signed and sent totals do not move.
+     */
+    const val PRICING_ENGINE_VERSION = "2026.12.31"
     /**
      * A thousandth of a foot, which is a hundredth of an inch: the slack every
      * count of bays, panels and pickets allows before it rounds up.
@@ -557,7 +566,9 @@ object EstimateEngine {
         val netFt = (geometry.totalLinearFeet - gateWidthTotal).coerceAtLeast(0f)
         val countSpans = countSpansFor(run, geometry, gates, netFt)
 
-        val postCounts = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment)
+        val postCounts = computePostCounts(
+            geometry, gates, run.postSpacingFt, postSpansFor(run, geometry, gates, netFt), joinAdjustment
+        )
 
         val entries = mutableListOf<QtyEntry>()
         when (run.fenceType) {
@@ -692,27 +703,20 @@ object EstimateEngine {
     /**
      * The spans each count of whole pieces is taken over.
      *
-     * ONE LIST, used by the panel count and by the bays the post count comes
-     * out of, so the two cannot divide the same run differently. One entry is
-     * "count it over the run as one length", which is what every count did
-     * before and what every count still does outside the panel types.
+     * For PANELS. Posts have their own, shorter pieces ([postSpansFor]): a
+     * panel cut at a gate can give its off-cut to the other side, a post
+     * cannot. One entry is "count it over the run as one length", which is
+     * what every count did before and what rails, pickets and fabric still do.
      *
      * A PANEL FENCE IS COUNTED STRETCH BY STRETCH, because a panel does not
      * bend round a corner. 35 ft and 35 ft in 8 ft panels is five a leg, ten,
      * where the 70 ft read as one length is nine -- and the same L drawn as
      * two joined runs always said ten, so the app answered one question two
-     * ways depending on how it happened to be drawn. For these three types
-     * the post spacing IS the panel width (a post at every panel edge, kept
-     * so by RunEditScreen), so the posts divide with them and the L stands on
-     * eleven.
+     * ways depending on how it happened to be drawn.
      *
-     * NOT EXTENDED TO THE OTHER TYPES, deliberately and not because they are
-     * right. A rail does not bend round a corner either, so the same
-     * arithmetic would take a wood, composite, chain-link or split-rail L up
-     * by a post and its rails with it -- a repricing of every job of those
-     * types that has a corner. That is a decision for the owner, not a
-     * side-effect of this one; LShapePanelCountTest pins what they do today
-     * so it cannot move by accident.
+     * NOT EXTENDED TO THE OTHER TYPES' RAILS. The owner said yes to the posts
+     * (31 Dec 2026, [postSpansFor]); rails are cut to length, so an off-cut
+     * goes round the corner. LShapePanelCountTest pins it.
      *
      * TYPED FOOTAGE FALLS BACK to the whole run. A typed 70 ft with "one
      * corner" says there is a corner but not where, and splitting it into two
@@ -735,6 +739,28 @@ object EstimateEngine {
         }
         FenceType.WOOD, FenceType.COMPOSITE, FenceType.CHAIN_LINK,
         FenceType.SPLIT_RAIL, FenceType.UNIVERSAL -> listOf(netFt)
+    }
+
+    /**
+     * The spans the POSTS are divided over: the pieces between posts that have
+     * to stand where they stand (a corner, an end, either side of a gate), for
+     * every type of fence. The owner's decision, 31 Dec 2026: the crew's
+     * layout needed 14 posts where the estimate said 13, because a fence was
+     * divided as one length round its corners and past its gates.
+     *
+     * Typed footage is one length, as in [countSpansFor], and so is a run with
+     * no fence type yet.
+     */
+    private fun postSpansFor(
+        run: FenceRun,
+        geometry: FenceGeometryResult,
+        gates: List<GateMarker>,
+        netFt: Float
+    ): List<Float> {
+        if (run.fenceType == FenceType.UNIVERSAL) return listOf(netFt)
+        return StraightStretch.piecesBetweenPosts(
+            geometry, gates, FenceCodec.decodePoints(run.pointsEncoded), run.closedLoop
+        ).ifEmpty { listOf(netFt) }
     }
 
     /**
@@ -888,18 +914,18 @@ object EstimateEngine {
         val geometry = resolveGeometry(run, pixelsPerFoot)
         val gateWidthTotal = gates.sumOf { it.widthFt.toDouble() }.toFloat()
         val netFt = (geometry.totalLinearFeet - gateWidthTotal).coerceAtLeast(0f)
-        // The SAME spans the takeoff is counted over ([countSpansFor]), not a
-        // second reading of the same rule: an explanation that can drift from
-        // the number it explains teaches a formula the product does not use.
-        val countSpans = countSpansFor(run, geometry, gates, netFt)
-        val c = computePostCounts(geometry, gates, run.postSpacingFt, countSpans, joinAdjustment)
+        // The SAME spans the takeoff's posts are counted over ([postSpansFor]),
+        // not a second reading of the same rule: an explanation that can drift
+        // from the number it explains teaches a formula the product does not use.
+        val postSpans = postSpansFor(run, geometry, gates, netFt)
+        val c = computePostCounts(geometry, gates, run.postSpacingFt, postSpans, joinAdjustment)
         return PostWorkings(
             fenceFeet = geometry.totalLinearFeet,
             gateFeet = gateWidthTotal,
             netFeet = netFt,
             spacingFt = run.postSpacingFt,
             bays = c.bays,
-            stretchCount = countSpans.size,
+            stretchCount = postSpans.size,
             openRun = c.endPosts > 0,
             gateCount = gates.size,
             standardEstimate = c.standardEstimate,
@@ -1076,10 +1102,10 @@ object EstimateEngine {
         // A closed loop needs no closing post -- the last bay lands back on the
         // first one -- so only an open run gets the extra post on the end.
         // A BAY DOES NOT BEND ROUND A CORNER either, so this is a count per
-        // straight stretch rather than one over the whole run. [countSpansFor]
-        // hands over a single span -- the net footage -- for everything that
-        // still counts as one length, and that case is arithmetic for
-        // arithmetic with what was here before.
+        // piece between fixed posts rather than one over the whole run.
+        // [postSpansFor] hands over a single span -- the net footage -- for
+        // typed footage, and that case is arithmetic for arithmetic with what
+        // was here before.
         val bays = countSpans.sumOf { unitsToCover(it, postSpacingFt, COUNT_TOLERANCE_FT) }
         // Each gate splits the fence, and the two posts either side of the
         // opening ARE posts of that fence line -- they are not extra. Counting
