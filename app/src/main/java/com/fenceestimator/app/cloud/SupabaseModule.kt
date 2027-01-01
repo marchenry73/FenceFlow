@@ -409,7 +409,7 @@ object SupabaseModule {
         )
     }
 
-    /** Attaches the current user to an existing company as CREW, using the company id as an invite code. */
+    /** Attaches the current user to an existing company as CREW, by its team code ([teamCode]). */
     /**
      * Joins a company, stating a role rather than choosing one.
      *
@@ -436,11 +436,18 @@ object SupabaseModule {
         )
     }
 
-    suspend fun joinCompany(companyId: String, memberName: String, requestedRole: UserRole?) {
+    /** The team code to hand out. Only for SHARE_INVITE_CODE; the server refuses anybody else. */
+    suspend fun teamCode(): String = client.postgrest.rpc("crew_join_code").decodeAs<String>()
+
+    /** A new team code: every earlier one stops working. The server takes it from the owner only. */
+    suspend fun replaceTeamCode(): String = client.postgrest.rpc("rotate_join_code").decodeAs<String>()
+
+    suspend fun joinCompany(teamCode: String, memberName: String, requestedRole: UserRole?) {
         client.postgrest.rpc(
             "join_company",
             buildJsonObject {
-                put("target_company_id", companyId)
+                // Named for what it was. Since r18 the server reads the team code here.
+                put("target_company_id", teamCode)
                 put("member_name", memberName)
                 put("requested_role_in", requestedRole?.name ?: "")
             }

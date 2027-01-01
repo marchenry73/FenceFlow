@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The team code on the account screen (ui/account/TeamCode.kt). -->
+    <string name="acct_team_code_asking">Getting the code…</string>
+    <string name="acct_team_code_old_ones">Codes sent from an older version of the app no longer work: send this one.</string>
+    <string name="acct_team_code_replace">Replace the code</string>
+    <string name="acct_team_code_replace_title">Replace the team code?</string>
+    <string name="acct_team_code_replace_body">The code you have now stops working at once, also in invitations you already sent. Nobody who is already on your team is removed.</string>
+    <string name="acct_team_code_not_replaced">The code may not have been replaced. This is the one that works now.</string>
+    <string name="vm_team_code_dead">That team code no longer opens a team. Ask the owner for the current one, or to invite you by email.</string>
+    <!-- Who can do what: the Owner role, for somebody who is not the owner. -->
+    <string name="acct_access_owner_only">Only the owner can change the owner’s access.</string>
+</resources>

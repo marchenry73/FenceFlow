@@ -27,10 +27,31 @@ class ChangeOrderEditsTest {
         inAcceptedTotal = true
     )
 
+    /**
+     * The new words used to go in beside the signature here. Since r121 the
+     * server puts the signed words back at the next sync, so they were lost
+     * all the same, only later and unsaid.
+     */
     @Test
-    fun `a signature that arrived while only the text was edited stays`() {
+    fun `a signature that arrived while only the text was edited stays, with the words it was given for`() {
         val saved = signedMeanwhile.withTerms(opened, "Extra 40 ft at the back", 40.0, 900.0, 300.0, at = 99)
-        assertEquals(signedMeanwhile.copy(description = "Extra 40 ft at the back"), saved)
+        assertEquals(signedMeanwhile, saved)
+        // The drawing may not have reached this phone: the date is the signature (r121's test).
+        val noPicture = signedMeanwhile.copy(signatureImagePath = null)
+        assertEquals(noPicture, noPicture.withTerms(opened, "Other words", 40.0, 900.0, 300.0))
+    }
+
+    @Test
+    fun `signed words change together with new terms, and unsigned ones by themselves`() {
+        val saved = signedMeanwhile.withTerms(signedMeanwhile, "Extra 60 ft", 60.0, 1300.0, 300.0, at = 99)
+        assertEquals("Extra 60 ft", saved.description)
+        assertFalse(saved.wordsAreSigned)
+        assertEquals("Extra forty", opened.withTerms(opened, "Extra forty", 40.0, 900.0, 300.0).description)
+        val window = File("src/main/java/com/fenceestimator/app/ui/jobs/JobDetailMoneySections.kt").readText()
+        assertTrue("the window says so and does not take the words", "enabled = !wordsSigned," in window && "R.string.jd_words_are_signed" in window)
+        val r121 = listOf(File("../supabase_r121_signed_change_order_keeps_its_terms.sql"), File("supabase_r121_signed_change_order_keeps_its_terms.sql"))
+            .first { it.isFile }.readText()
+        assertTrue("new.description     := old.description;" in r121)
     }
 
     @Test
@@ -75,7 +96,7 @@ class ChangeOrderEditsTest {
         val repriced = signed.withTerms(signed, signed.description, 40.0, 1000.0, 300.0, at = 99)
         assertFalse(repriced.isSigned)
         assertEquals(99L, repriced.signatureClearedAt)
-        assertEquals(signed.copy(description = "x"), signed.withTerms(signed, "x", 40.0, 900.0, 300.0))
+        assertEquals("other words do not clear it, and do not go in under it", signed, signed.withTerms(signed, "x", 40.0, 900.0, 300.0))
         assertNull("nothing to clear", opened.withTerms(opened, "x", 40.0, 1000.0, 300.0).signatureClearedAt)
     }
 

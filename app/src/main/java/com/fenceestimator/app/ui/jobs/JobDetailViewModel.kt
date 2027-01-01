@@ -950,14 +950,20 @@ class JobDetailViewModel(
         description: String,
         additionalFeet: Double,
         additionalCost: Double,
-        materialCost: Double
+        materialCost: Double,
+        /** Signed while the window was open: the new words were not taken. */
+        onWordsKept: () -> Unit
     ) {
         // Same bypass of update(), same guard.
         if (session.state.value.isGuestDemo) return
         viewModelScope.launch {
+            var kept = false
             repository.editChangeOrder(order.id) { now ->
-                now.withTerms(order, description, additionalFeet, additionalCost, materialCost)
+                now.withTerms(order, description, additionalFeet, additionalCost, materialCost).also {
+                    kept = description != order.description && it.description != description
+                }
             }
+            if (kept) onWordsKept()
         }
     }
 

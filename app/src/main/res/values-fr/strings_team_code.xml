@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acct_team_code_asking">Recherche du code…</string>
+    <string name="acct_team_code_old_ones">Les codes envoyés depuis une ancienne version de l\'application ne marchent plus : envoyez celui-ci.</string>
+    <string name="acct_team_code_replace">Remplacer le code</string>
+    <string name="acct_team_code_replace_title">Remplacer le code d\'équipe ?</string>
+    <string name="acct_team_code_replace_body">Le code actuel cesse aussitôt de marcher, y compris dans les invitations déjà envoyées. Personne de votre équipe n\'en est retiré.</string>
+    <string name="acct_team_code_not_replaced">Le code n\'a peut-être pas été remplacé. Voici celui qui marche maintenant.</string>
+    <string name="vm_team_code_dead">Ce code d\'équipe n\'ouvre plus aucune équipe. Demandez le code actuel au propriétaire, ou une invitation par email.</string>
+    <string name="acct_access_owner_only">Seul le propriétaire peut modifier l\'accès du propriétaire.</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="acct_team_code_asking">Buscando el código…</string>
+    <string name="acct_team_code_old_ones">Los códigos enviados desde una versión anterior de la app ya no sirven: envía este.</string>
+    <string name="acct_team_code_replace">Cambiar el código</string>
+    <string name="acct_team_code_replace_title">¿Cambiar el código del equipo?</string>
+    <string name="acct_team_code_replace_body">El código actual deja de servir en el momento, también en las invitaciones que ya enviaste. Nadie que ya esté en tu equipo sale de él.</string>
+    <string name="acct_team_code_not_replaced">Puede que el código no se haya cambiado. Este es el que sirve ahora.</string>
+    <string name="vm_team_code_dead">Ese código de equipo ya no abre ningún equipo. Pide al dueño el código actual, o que te invite por correo.</string>
+    <string name="acct_access_owner_only">Solo el dueño puede cambiar el acceso del dueño.</string>
+</resources>

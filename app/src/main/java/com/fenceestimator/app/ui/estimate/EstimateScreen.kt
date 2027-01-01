@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.heightIn
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fenceestimator.app.R
+import com.fenceestimator.app.cloud.OfficePriceHold
+import com.fenceestimator.app.cloud.officePriceHold
 import com.fenceestimator.app.data.BusinessProfile
 import com.fenceestimator.app.data.EstimateLineItem
 import com.fenceestimator.app.data.FenceRun
@@ -351,6 +353,23 @@ fun EstimateScreen(jobId: Long, onBack: () -> Unit, onOpenSupplierPrices: (Long)
             }
 
             item(key = TOTALS_ITEM_KEY) { TotalsCard(totals, currentJob, changeOrders, viewModel::followPriceAgain) }
+            // An agreed price goes up from any version; only a live one waits.
+            val held = if (JobMoney.anchoredTotal(currentJob, changeOrders) != null) OfficePriceHold.NONE
+            else officePriceHold(currentJob.pricedBy, currentJob.pricingEngineVersion, currentJob.quoteSentAt != null)
+            if (held != OfficePriceHold.NONE) {
+                item {
+                    Text(
+                        stringResource(
+                            if (held == OfficePriceHold.QUOTE_SENT) R.string.est_office_price_sent
+                            else R.string.est_office_price_stands
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        // A sent quote is the ordinary case; an app behind the office's is not.
+                        color = if (held == OfficePriceHold.QUOTE_SENT) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.error
+                    )
+                }
+            }
             // Directly under the total it divides, and collapsed until asked
             // for: most jobs are not shared with a neighbour, and a card that
             // offers to split the price is a question nobody wanted on them.

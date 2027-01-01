@@ -1310,9 +1310,7 @@ object JobSync {
                         // open question 1, and the JobSync rules section.
                         val officePriced = cloudJob.pricedBy == "OFFICE"
                         val officeEngine = cloudJob.pricingEngineVersion.orEmpty()
-                        val officeEngineIsNewer = officePriced &&
-                            officeEngine.isNotBlank() &&
-                            engineVersionIsNewer(officeEngine, EstimateEngine.PRICING_ENGINE_VERSION)
+                        val officeEngineIsNewer = officePriceStands(cloudJob.pricedBy.orEmpty(), officeEngine)
                         when {
                             // (a) The office priced this job on engine logic
                             // newer than the one this build carries. Overwriting
@@ -3003,14 +3001,28 @@ internal fun officeFactsToAdopt(local: Job, cloud: CloudJob): Job? {
  * a cancellation kept nor everybody's references, so from there only the gate
  * code and second phone are taken. Without that, a code typed in the office
  * before the crew's phone had this version never reached the people at the gate.
+ * Who priced the job is money too, and stays with [withPricedBy].
  *
  * @param named [local] with the cloud's person and supplier as this phone's ids.
  */
 internal fun quietFactsToAdopt(local: Job, cloud: CloudJob, scope: MoneyScope, named: () -> Job): Job? {
     if (scope != MoneyScope.ALLOWED) return withFirstWord(local, cloud).takeIf { it != local }
-    val facts = officeFactsToAdopt(local, cloud)
+    val priced = withPricedBy(local, cloud)
+    val facts = officeFactsToAdopt(priced, cloud) ?: priced.takeIf { it != local }
     return refsToAdopt(facts ?: local, named(), cloud) ?: facts
 }
+
+/**
+ * [local] with who priced the job last, as the cloud has it. priced_by is on
+ * touch_updated_at's quiet list: without this a job the office priced again,
+ * or this phone did, kept the old answer here and [officePriceHold] spoke, or
+ * kept silent, by it. A blank is "nobody noted", as in mergeOnto.
+ */
+private fun withPricedBy(local: Job, cloud: CloudJob): Job = local.copy(
+    pricedBy = cloud.pricedBy?.ifBlank { null } ?: local.pricedBy,
+    pricedAt = CloudTime.parseMillis(cloud.pricedAt) ?: local.pricedAt,
+    pricingEngineVersion = cloud.pricingEngineVersion?.ifBlank { null } ?: local.pricingEngineVersion,
+)
 
 /**
  * [local] with the cloud's newer texts (r118, r119) where this phone has never
@@ -3030,6 +3042,32 @@ private fun withFirstWord(local: Job, cloud: CloudJob): Job {
         lostReason = local.lostReason ?: cloud.lostReason,
         crewBase = decodeSnapshot(local.crewBase)?.let { encodeSnapshot(JsonObject(it + news)) } ?: local.crewBase
     )
+}
+
+/**
+ * The office priced the job with an engine newer than this app's, so the sync
+ * sends no total worked out here.
+ */
+internal fun officePriceStands(
+    pricedBy: String, engine: String, ours: String = EstimateEngine.PRICING_ENGINE_VERSION
+): Boolean = pricedBy == "OFFICE" && engine.isNotBlank() && engineVersionIsNewer(engine, ours)
+
+/** Why a total worked out on this phone does not become the customer's price. */
+internal enum class OfficePriceHold { NONE, QUOTE_SENT, NEWER_APP }
+
+/**
+ * The two cases in which the sync above keeps the office's total on a job the
+ * customer has not accepted, for the estimate screen to say: an edit that
+ * never reached the customer's quote used to go unsaid. A sent quote comes
+ * first, because updating the app does not change that one.
+ */
+internal fun officePriceHold(
+    pricedBy: String, engine: String, quoteSent: Boolean, ours: String = EstimateEngine.PRICING_ENGINE_VERSION
+): OfficePriceHold = when {
+    pricedBy != "OFFICE" -> OfficePriceHold.NONE
+    quoteSent -> OfficePriceHold.QUOTE_SENT
+    officePriceStands(pricedBy, engine, ours) -> OfficePriceHold.NEWER_APP
+    else -> OfficePriceHold.NONE
 }
 
 /**

@@ -13,4 +13,11 @@
     <string name="jd_overpay_title">More than this job owes</string>
     <string name="jd_overpay_confirm">Still owed: $%1$s\nAbout to record: $%2$s\n\nPaying ahead is normal, so this is allowed. The question is only here so a slipped keystroke does not go in quietly.</string>
     <string name="jd_overpay_anyway">Record %1$s</string>
+    <!-- Under the words of a change order the customer has signed. -->
+    <string name="jd_words_are_signed">The customer signed these words. They can change only together with the feet or the money, and then the customer signs again.</string>
+    <!-- Under the estimate's total, when the sync will not send the total worked out here. -->
+    <string name="est_office_price_stands">The office priced this job with a newer version of FenceFlowApp. What you change here is saved, but the price on the customer\'s quote stays the office\'s until you update this app, or the office prices the job again.</string>
+    <string name="est_office_price_sent">The office priced this job and the quote has gone out. What you change here is saved, but the price on the customer\'s quote changes only when the office prices the job again.</string>
+    <!-- Payroll file: a per-foot credit of an earlier week, for a job finished in these. Only the phone says it. -->
+    <string name="payroll_finished_later">Not in this file, check it was paid: %1$s. The job was marked finished in these weeks, but its per-foot pay counts in the week the crew member last worked on it. A file made for that week before the job was finished does not have it.</string>
 </resources>

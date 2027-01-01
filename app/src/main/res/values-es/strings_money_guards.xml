@@ -3,4 +3,8 @@
     <string name="jd_overpay_title">Más de lo que debe este trabajo</string>
     <string name="jd_overpay_confirm">Pendiente: $%1$s\nVa a registrar: $%2$s\n\nPagar por adelantado es normal, así que esto se permite. La pregunta está aquí solo para que una tecla mal pulsada no entre sin avisar.</string>
     <string name="jd_overpay_anyway">Registrar %1$s</string>
+    <string name="jd_words_are_signed">El cliente firmó estas palabras. Solo pueden cambiar junto con los pies o el dinero, y entonces el cliente firma de nuevo.</string>
+    <string name="est_office_price_stands">La oficina calculó el precio de este trabajo con una versión más nueva de FenceFlowApp. Lo que cambies aquí se guarda, pero el precio en el presupuesto del cliente sigue siendo el de la oficina hasta que actualices esta app, o la oficina vuelva a calcular el precio.</string>
+    <string name="est_office_price_sent">La oficina calculó el precio de este trabajo y el presupuesto ya se envió. Lo que cambies aquí se guarda, pero el precio en el presupuesto del cliente solo cambia cuando la oficina vuelve a calcularlo.</string>
+    <string name="payroll_finished_later">No está en este archivo, compruebe que se pagó: %1$s. El trabajo se marcó terminado en estas semanas, pero su pago por pie cuenta en la semana en que la persona trabajó en él por última vez. Un archivo de esa semana hecho antes de terminar el trabajo no lo tiene.</string>
 </resources>

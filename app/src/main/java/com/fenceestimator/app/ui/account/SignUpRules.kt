@@ -52,8 +52,8 @@ internal object SignUpRules {
     )
 
     /**
-     * A team code is a uuid (the company's id today, r18's join code later;
-     * both go to join_company's uuid argument). Anything else is refused by
+     * A team code is a uuid (r18's join code, sent in join_company's uuid
+     * argument; the company's id until then). Anything else is refused by
      * the database with "invalid input syntax for type uuid", which is not a
      * sentence for a crew member, so it is asked here first.
      *
@@ -66,11 +66,22 @@ internal object SignUpRules {
 
     /** The database's answer to a team code that is not uuid-shaped. */
     fun isMistypedTeamCode(error: Throwable): Boolean =
+        serverSaid(error, "invalid input syntax for type uuid")
+
+    /**
+     * A well-formed code that opens no team: replaced by the owner, or the
+     * company's id, which phones with an older app still hand out as the code.
+     * The sentence is join_company's (r18); only it is matched, so a full plan
+     * or a removed member keeps its own.
+     */
+    fun isDeadTeamCode(error: Throwable): Boolean = serverSaid(error, "team code is not valid")
+
+    private fun serverSaid(error: Throwable, words: String): Boolean =
         generateSequence(error) { it.cause }.any {
             // The server's sentence is in RestException.error; message is
             // the client's own text and need not repeat it.
             listOfNotNull((it as? RestException)?.error, it.message).any { said ->
-                said.contains("invalid input syntax for type uuid", ignoreCase = true)
+                said.contains(words, ignoreCase = true)
             }
         }
 

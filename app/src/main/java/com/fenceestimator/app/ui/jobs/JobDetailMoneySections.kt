@@ -133,6 +133,7 @@ import com.fenceestimator.app.estimate.JobMoney
 import com.fenceestimator.app.estimate.PaymentLinkGate
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FenceGeometryEngine
+import com.fenceestimator.app.data.wordsAreSigned
 import com.fenceestimator.app.data.PhotoKind
 import com.fenceestimator.app.data.PricingTier
 import com.fenceestimator.app.ui.components.AddressAutocompleteField
@@ -1267,10 +1268,14 @@ internal fun ChangeOrdersSection(orders: List<ChangeOrder>, canDelete: Boolean, 
     }
 
     editingOrder?.let { order ->
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val wordsKept = stringResource(R.string.jd_words_are_signed)
         AddChangeOrderDialog(
             existing = order,
             onConfirm = { description, feet, cost, materials ->
-                viewModel.updateChangeOrder(order, description, feet, cost, materials)
+                viewModel.updateChangeOrder(order, description, feet, cost, materials) {
+                    android.widget.Toast.makeText(context, wordsKept, android.widget.Toast.LENGTH_LONG).show()
+                }
                 editingOrder = null
             },
             onDismiss = { editingOrder = null }
@@ -1334,6 +1339,10 @@ internal fun AddChangeOrderDialog(
     val typedFeet = com.fenceestimator.app.ui.components.typedAmount(feetText)
     val materials = typedMaterials ?: 0.0
     val materialsTooHigh = materials > cost && cost > 0.0
+    // The words the customer signed for stand as long as the signature does
+    // (ChangeOrder.withTerms, and r121 on the server).
+    val wordsSigned = existing != null && existing.wordsAreSigned && existing.additionalFeet == (typedFeet ?: 0.0) &&
+        existing.additionalCost == cost && existing.materialCost == materials
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1341,7 +1350,10 @@ internal fun AddChangeOrderDialog(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
-                    value = description, onValueChange = { description = it },
+                    value = if (wordsSigned) existing?.description.orEmpty() else description,
+                    onValueChange = { description = it },
+                    enabled = !wordsSigned,
+                    supportingText = if (wordsSigned) { { Text(stringResource(R.string.jd_words_are_signed)) } } else null,
                     label = { Text(stringResource(R.string.jd_whats_added)) }, minLines = 2, modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1375,7 +1387,7 @@ internal fun AddChangeOrderDialog(
                     color = if (materialsTooHigh) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (existing?.signatureImagePath != null) {
+                if (existing?.wordsAreSigned == true) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         stringResource(R.string.jd_signature_clears),

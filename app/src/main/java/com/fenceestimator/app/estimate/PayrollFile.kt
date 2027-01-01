@@ -60,6 +60,13 @@ object PayrollFile {
         val datedByEdit: List<FootNote> = emptyList(),
         /** In no row: an edit in these weeks used to date it here, the finish now dates it outside them. */
         val datedByCompletion: List<FootNote> = emptyList(),
+        /**
+         * In no row: the job was finished in these weeks, but the credit goes by
+         * their last shift, an earlier week. That week's file, made before the
+         * finish, has not got it. The office names these from the files it
+         * noted down (payrollInNoFile); the phone keeps no such list.
+         */
+        val finishedLater: List<FootNote> = emptyList(),
     ) {
         val hours: Double get() = rows.sumOf { it.hours }
         val pay: Double get() = rows.sumOf { it.pay }
@@ -113,7 +120,8 @@ object PayrollFile {
         for (credit in credits) {
             if (credit.week in wanted) bucket(credit.employeeId, credit.week).footPay += credit.pay
         }
-        // The office export's three notes, by the same rules (exportPayroll in dashboard.html).
+        // The office export's three notes, by the same rules (exportPayroll in
+        // dashboard.html), and finishedLater, which is the phone's own.
         fun notes(which: (FootCredit) -> Boolean) = credits.filter { it.pay > 0.0 && which(it) }
             .map { FootNote(people.getValue(it.employeeId).name, it.customer, it.pay, it.week) }
         fun leftFor(credit: FootCredit, at: Long): Boolean {
@@ -147,12 +155,13 @@ object PayrollFile {
             datedEarlier = notes { c -> c.lastShiftEnd != null && leftFor(c, c.lastShiftEnd) },
             datedByEdit = notes { it.week in wanted && it.datedByEdit },
             datedByCompletion = notes { c -> c.wasDatedAt != null && leftFor(c, c.wasDatedAt) },
+            finishedLater = notes { c -> c.lastShiftEnd != null && c.completedAt != null && leftFor(c, c.completedAt) },
         )
     }
 
     private class FootCredit(
         val employeeId: Long, val customer: String, val earnedAt: Long, val pay: Double,
-        val lastShiftEnd: Long?, completedAt: Long?, updatedAt: Long,
+        val lastShiftEnd: Long?, val completedAt: Long?, updatedAt: Long,
     ) {
         val week: LocalDate = CrewOvertime.weekStart(earnedAt)
         val datedByEdit = lastShiftEnd == null && completedAt == null

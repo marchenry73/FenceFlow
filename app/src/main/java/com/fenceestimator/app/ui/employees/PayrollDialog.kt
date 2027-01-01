@@ -138,6 +138,7 @@ internal fun PayrollDialog(onMessage: (String) -> Unit, onDismiss: () -> Unit) {
                     if (sheet.nobody > 0) Warning(stringResource(R.string.payroll_nobody, sheet.nobody))
                     if (sheet.someoneHasNoRate) Warning(stringResource(R.string.payroll_no_rate))
                     FootWarning(R.string.payroll_dated_earlier, sheet.datedEarlier, dates)
+                    FootWarning(R.string.payroll_finished_later, sheet.finishedLater, dates)
                     FootWarning(R.string.payroll_dated_by_edit, sheet.datedByEdit, dates)
                     FootWarning(R.string.payroll_dated_by_completion, sheet.datedByCompletion, dates)
                     if (period == PayrollFile.Period.THIS_WEEK) Warning(stringResource(R.string.payroll_week_not_over))

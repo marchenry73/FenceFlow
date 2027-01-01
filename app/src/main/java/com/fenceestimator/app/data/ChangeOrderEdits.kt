@@ -6,12 +6,20 @@ package com.fenceestimator.app.data
  * opened it, and a sync can bring a signature or a new price in between.
  */
 
+/** The customer's signature stands on this order, so its words are theirs too. */
+internal val ChangeOrder.wordsAreSigned: Boolean get() = isSigned || signedAt != null
+
 /**
  * This order with what was typed over [opened], the copy the window showed.
  *
  * Feet, charge and materials are one agreement: touched here, all three are
- * what was typed; untouched, all three stay as they are now. The text goes by
- * itself. Only new terms take the signature off.
+ * what was typed; untouched, all three stay as they are now. Only new terms
+ * take the signature off.
+ *
+ * The text goes by itself until the customer has signed: what they signed for
+ * is the words too. The server has put other words back under the same
+ * signature since r121, so typed here they showed until the next sync and then
+ * went, unsaid. They change together with new terms and a new signature.
  */
 internal fun ChangeOrder.withTerms(
     opened: ChangeOrder,
@@ -29,7 +37,7 @@ internal fun ChangeOrder.withTerms(
     val sameAsNow = additionalCost == this.additionalCost &&
         additionalFeet == this.additionalFeet &&
         materialCost == this.materialCost
-    if (!typedTerms || sameAsNow) return edited
+    if (!typedTerms || sameAsNow) return if (wordsAreSigned) this else edited
     return edited.copy(
         additionalFeet = additionalFeet,
         additionalCost = additionalCost,

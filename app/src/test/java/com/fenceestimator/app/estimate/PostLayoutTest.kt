@@ -1,7 +1,9 @@
 package com.fenceestimator.app.estimate
 
+import com.fenceestimator.app.data.EstimateLineItem
 import com.fenceestimator.app.data.FenceRun
 import com.fenceestimator.app.data.FenceType
+import com.fenceestimator.app.data.MaterialRole
 import com.fenceestimator.app.geometry.FenceCodec
 import com.fenceestimator.app.geometry.FencePoint
 import com.fenceestimator.app.geometry.GateMarker
@@ -150,6 +152,54 @@ class PostLayoutTest {
         assertEquals("ten until engine 2026.12.31", 11, l.postsOrdered)
     }
 
+    private fun posts(run: FenceRun, count: Double, role: MaterialRole = MaterialRole.LINE_POST) =
+        EstimateLineItem(jobId = 1, fenceRunId = run.id, description = "Post", quantity = count, unitPrice = 0.0, role = role)
+    private fun layout(run: FenceRun, vararg lines: EstimateLineItem) =
+        PostLayout.of(listOf(run), scale, lines.toList()).byRun.getValue(run.id)
+
+    /**
+     * The estimate saved by the engine before 2026.12.31 bought ten, and keeps
+     * them until its drawing is changed. Worked out again on this phone the
+     * answer is eleven, so a check against that count said nothing.
+     */
+    @Test
+    fun `an estimate saved before posts were counted piece by piece is called short`() {
+        val wood = run(listOf(0 to 0, 35 to 0, 35 to 35), type = FenceType.WOOD)
+        val old = layout(wood, posts(wood, 7.0), posts(wood, 1.0, MaterialRole.CORNER_POST), posts(wood, 2.0, MaterialRole.END_POST))
+        assertTrue(old.short)
+        assertEquals(11 to 10, old.postsToBring to old.postsCounted)
+        assertFalse(layout(wood, posts(wood, 8.0), posts(wood, 1.0, MaterialRole.CORNER_POST), posts(wood, 2.0, MaterialRole.END_POST)).short)
+        assertTrue("posts of another side are not this one's", layout(wood, posts(wood, 10.0), posts(wood.copy(id = 999), 5.0)).short)
+    }
+
+    @Test
+    fun `nothing is called short where the estimate cannot say`() {
+        val wood = run(listOf(0 to 0, 35 to 0, 35 to 35), type = FenceType.WOOD)
+        assertFalse("no estimate yet", layout(wood).short)
+        assertFalse("only other lines", layout(wood, posts(wood, 40.0, MaterialRole.WOOD_RAIL)).short)
+        val ownPosts = wood.copy(suppressedRolesCsv = "LINE_POST")
+        assertFalse("posts left off on purpose", layout(ownPosts, posts(wood, 3.0, MaterialRole.END_POST)).short)
+    }
+
+    @Test
+    fun `a post a joined run is billed for is not missed on this one`() {
+        val joint = "3f2b8c1e-7a4d-4e2f-9b6a-1c2d3e4f5a6b"
+        val back = run(listOf(0 to 0, 16 to 0)).copy(endJoint = joint, sortOrder = 0)
+        val side = run(listOf(16 to 0, 16 to 16)).copy(startJoint = joint, sortOrder = 1)
+        // What the engine orders for the two together: three, and two beside the shared one.
+        val joins = EstimateEngine.joinAdjustments(listOf(back, side), scale)
+        val lines = listOf(back, side).map { posts(it, EstimateEngine.explainPosts(it, scale, joins.forRun(it.syncId)).totalPosts.toDouble()) }
+        assertEquals(5.0, lines.sumOf { it.quantity }, 0.0)
+        val plan = PostLayout.of(listOf(back, side), scale, lines).byRun
+        assertEquals(1, plan.values.sumOf { it.postsOnOtherRun })
+        assertTrue(plan.values.none { it.short })
+        // One fewer on either run is a post that is not on the truck.
+        for (i in 0..1) {
+            val light = lines.mapIndexed { k, l -> if (k == i) l.copy(quantity = l.quantity - 1) else l }
+            assertEquals(1, PostLayout.of(listOf(back, side), scale, light).byRun.values.count { it.short })
+        }
+    }
+
     @Test
     fun `a gate dropped by a corner starts at the corner and leaves no sliver`() {
         // Centred 2.2 ft in: 0.2 ft of fence would be left before it.
@@ -270,7 +320,9 @@ class PostLayoutTest {
     @Test
     fun `the crew's plan shows it, in all three languages, and prices nothing`() {
         val screen = file("java/com/fenceestimator/app/ui/crew/CrewFencePlanScreen.kt")
-        assertTrue("PostLayout.of(runs, SurveyViewModel.drawingScale(currentJob))" in screen)
+        assertTrue("PostLayout.of(runs, SurveyViewModel.drawingScale(currentJob), lines)" in screen)
+        assertTrue("app.repository.observeLineItems(jobId)" in screen)
+        assertFalse("unitPrice" in screen || "lineTotal" in screen)
         assertTrue("letters = layout.letters" in screen)
         fun words(dir: String) = Regex("<string name=\"([^\"]+)\">(.*)</string>")
             .findAll(file("res/$dir/strings_post_layout.xml"))

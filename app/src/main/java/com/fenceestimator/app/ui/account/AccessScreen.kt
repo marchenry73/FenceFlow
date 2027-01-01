@@ -238,6 +238,7 @@ fun AccessScreen(onBack: () -> Unit, onOpenCrew: (() -> Unit)? = null) {
         MemberAccessDialog(
             member = member,
             isSelf = member.id == com.fenceestimator.app.cloud.SupabaseModule.currentUserId(),
+            byOwner = session.role == UserRole.OWNER,
             onSave = { role, permissions ->
                 // Prove it is really you before this applies.
                 //
@@ -261,6 +262,17 @@ fun AccessScreen(onBack: () -> Unit, onOpenCrew: (() -> Unit)? = null) {
 }
 
 /**
+ * The server's rule (r134, guard_owner_role): only an owner makes an owner, or
+ * changes an owner's access. Offered to anybody else, it was refused at Save.
+ */
+internal fun mayChangeAccess(theirs: UserRole, isSelf: Boolean, byOwner: Boolean): Boolean =
+    !isSelf && (byOwner || theirs != UserRole.OWNER)
+
+/** The roles to choose from; an owner's own row still shows that they are one. */
+internal fun rolesToOffer(theirs: UserRole, byOwner: Boolean): List<UserRole> =
+    UserRole.values().filter { it != UserRole.OWNER || byOwner || theirs == UserRole.OWNER }
+
+/**
  * The per-person toggles.
  *
  * Grouped so the four that lose money or destroy records sit apart under a
@@ -271,9 +283,11 @@ fun AccessScreen(onBack: () -> Unit, onOpenCrew: (() -> Unit)? = null) {
 private fun MemberAccessDialog(
     member: CloudProfile,
     isSelf: Boolean,
+    byOwner: Boolean,
     onSave: (UserRole, Set<Permission>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val mayChange = mayChangeAccess(member.userRole, isSelf, byOwner)
     var role by remember { mutableStateOf(member.userRole) }
     var permissions by remember {
         mutableStateOf(PermissionOverrides.resolve(member.userRole, member.permissionOverrides))
@@ -284,7 +298,7 @@ private fun MemberAccessDialog(
         title = { Text(member.fullName.ifBlank { stringResource(R.string.acct_access_team_member) }) },
         text = {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (isSelf) {
+                if (!mayChange) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
@@ -292,7 +306,9 @@ private fun MemberAccessDialog(
                             )
                         ) {
                             Text(
-                                stringResource(R.string.acct_access_cannot_change_own),
+                                stringResource(
+                                    if (isSelf) R.string.acct_access_cannot_change_own else R.string.acct_access_owner_only
+                                ),
                                 modifier = Modifier.padding(10.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer
@@ -304,14 +320,14 @@ private fun MemberAccessDialog(
                 item {
                     Text(stringResource(R.string.acct_access_role), style = MaterialTheme.typography.titleSmall)
                 }
-                items(UserRole.values()) { option ->
+                items(rolesToOffer(member.userRole, byOwner)) { option ->
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         androidx.compose.material3.RadioButton(
                             selected = role == option,
-                            enabled = !isSelf,
+                            enabled = mayChange,
                             onClick = {
                                 role = option
                                 // Changing role resets to that role's starting
@@ -336,7 +352,7 @@ private fun MemberAccessDialog(
                 item { Text(stringResource(R.string.acct_access_allowed_to), style = MaterialTheme.typography.titleSmall) }
 
                 items(Permission.values().filter { !it.sensitive && it.grantableToday }) { permission ->
-                    PermissionRow(permission, permission in permissions, enabled = !isSelf) { on ->
+                    PermissionRow(permission, permission in permissions, enabled = mayChange) { on ->
                         permissions = if (on) permissions + permission else permissions - permission
                     }
                 }
@@ -357,14 +373,14 @@ private fun MemberAccessDialog(
                     }
                 }
                 items(Permission.values().filter { it.sensitive && it.grantableToday }) { permission ->
-                    PermissionRow(permission, permission in permissions, enabled = !isSelf) { on ->
+                    PermissionRow(permission, permission in permissions, enabled = mayChange) { on ->
                         permissions = if (on) permissions + permission else permissions - permission
                     }
                 }
             }
         },
         confirmButton = {
-            Button(enabled = !isSelf, onClick = { onSave(role, permissions) }) { Text(stringResource(R.string.action_save)) }
+            Button(enabled = mayChange, onClick = { onSave(role, permissions) }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = { OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )

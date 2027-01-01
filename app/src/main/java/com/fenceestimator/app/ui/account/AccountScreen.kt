@@ -593,49 +593,12 @@ private fun SignedInSection(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                profile.companyId?.takeIf { canShareInviteCode }?.let { id ->
-                    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    val shareSubject = stringResource(R.string.acct_invite_share_subject)
-                    val shareBody = stringResource(R.string.acct_invite_share_body, id)
-                    val shareChooserTitle = stringResource(R.string.acct_invite_share_chooser)
-
-                    Text(stringResource(R.string.acct_team_invite_code), style = MaterialTheme.typography.labelLarge)
-                    // Selectable as well as copyable: a long UUID is miserable
-                    // to retype, and crews will inevitably want to send it on.
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(
-                            id,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(id))
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(stringResource(R.string.acct_copy_code)) }
-                        OutlinedButton(
-                            onClick = {
-                                // Share sheet, not email. Crew get sent this on
-                                // whatever they actually use, and assuming email
-                                // is how a code ends up read out over the phone.
-                                com.fenceestimator.app.ui.components.IntentHelpers.shareText(
-                                    context = context,
-                                    subject = shareSubject,
-                                    body = shareBody,
-                                    chooserTitle = shareChooserTitle
-                                )
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text(stringResource(R.string.action_share)) }
-                    }
-                    Text(
-                        stringResource(R.string.acct_invite_code_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                if (profile.companyId != null && canShareInviteCode) {
+                    TeamCodeSection(
+                        viewModel,
+                        // A new company or login is a new code.
+                        whose = "${profile.companyId} ${state.signedInEmail}",
+                        mayReplace = profile.userRole == com.fenceestimator.app.cloud.UserRole.OWNER
                     )
                 }
             }
@@ -740,6 +703,111 @@ private fun SignedInSection(
                 )
             }
         }
+    }
+}
+
+/**
+ * The team code, asked from the server ([TeamCodeDesk]). Never the company's
+ * id, which this card used to show and which no longer lets anybody in.
+ */
+@Composable
+private fun TeamCodeSection(viewModel: AccountViewModel, whose: String, mayReplace: Boolean) {
+    val teamCode by viewModel.teamCode.collectAsState()
+    var replacing by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(whose) {
+        viewModel.loadTeamCode()
+        onDispose { viewModel.forgetTeamCode() }
+    }
+
+    Text(stringResource(R.string.acct_team_invite_code), style = MaterialTheme.typography.labelLarge)
+    when (val now = teamCode) {
+        TeamCodeState.Asking -> Text(
+            stringResource(R.string.acct_team_code_asking),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        is TeamCodeState.Failed -> {
+            Text(
+                now.why.resolve(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error
+            )
+            OutlinedButton(onClick = { viewModel.loadTeamCode() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.action_retry))
+            }
+        }
+        is TeamCodeState.Ready -> {
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            val context = LocalContext.current
+            val shareSubject = stringResource(R.string.acct_invite_share_subject)
+            val shareBody = stringResource(R.string.acct_invite_share_body, now.code)
+            val shareChooserTitle = stringResource(R.string.acct_invite_share_chooser)
+
+            // Selectable as well as copyable: a long UUID is miserable
+            // to retype, and crews will inevitably want to send it on.
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    now.code,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(now.code))
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.acct_copy_code)) }
+                OutlinedButton(
+                    onClick = {
+                        // Share sheet, not email. Crew get sent this on
+                        // whatever they actually use, and assuming email
+                        // is how a code ends up read out over the phone.
+                        com.fenceestimator.app.ui.components.IntentHelpers.shareText(
+                            context = context,
+                            subject = shareSubject,
+                            body = shareBody,
+                            chooserTitle = shareChooserTitle
+                        )
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text(stringResource(R.string.action_share)) }
+            }
+            now.notReplaced?.let {
+                Text(
+                    stringResource(R.string.acct_team_code_not_replaced) + " " + it.resolve(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            Text(
+                stringResource(R.string.acct_invite_code_hint) + " " + stringResource(R.string.acct_team_code_old_ones),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (mayReplace) {
+                TextButton(onClick = { replacing = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.acct_team_code_replace))
+                }
+            }
+        }
+    }
+
+    if (replacing) {
+        AlertDialog(
+            onDismissRequest = { replacing = false },
+            title = { Text(stringResource(R.string.acct_team_code_replace_title)) },
+            text = { Text(stringResource(R.string.acct_team_code_replace_body)) },
+            confirmButton = {
+                Button(onClick = { replacing = false; viewModel.replaceTeamCode() }) {
+                    Text(stringResource(R.string.acct_team_code_replace))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { replacing = false }) { Text(stringResource(R.string.action_cancel)) }
+            }
+        )
     }
 }
 

@@ -3,4 +3,8 @@
     <string name="jd_overpay_title">Plus que ce que ce chantier doit</string>
     <string name="jd_overpay_confirm">Reste dû : $%1$s\nVous allez enregistrer : $%2$s\n\nPayer d\'avance est normal, donc c\'est autorisé. La question est là uniquement pour qu\'une faute de frappe ne passe pas en silence.</string>
     <string name="jd_overpay_anyway">Enregistrer %1$s</string>
+    <string name="jd_words_are_signed">Le client a signé ces mots. Ils ne changent qu\'avec les pieds ou les montants, et le client signe alors à nouveau.</string>
+    <string name="est_office_price_stands">Le bureau a calculé le prix de ce chantier avec une version plus récente de FenceFlowApp. Vos changements ici sont enregistrés, mais le prix sur le devis du client reste celui du bureau jusqu\'à ce que vous mettiez cette application à jour, ou que le bureau recalcule le prix.</string>
+    <string name="est_office_price_sent">Le bureau a calculé le prix de ce chantier et le devis est parti. Vos changements ici sont enregistrés, mais le prix sur le devis du client ne change que lorsque le bureau le recalcule.</string>
+    <string name="payroll_finished_later">Absent de ce fichier, vérifiez que c\'est payé : %1$s. Le chantier a été marqué terminé dans ces semaines, mais sa paie au pied compte dans la semaine où la personne y a travaillé pour la dernière fois. Un fichier de cette semaine-là fait avant la fin du chantier ne la contient pas.</string>
 </resources>

@@ -207,20 +207,36 @@ class AccountViewModel(
     }
 
     fun joinCompany(
-        companyId: String,
+        pastedCode: String,
         memberName: String,
         requestedRole: com.fenceestimator.app.cloud.UserRole?
     ) = setUp(UiMessage(R.string.vm_joined_business)) {
-        val code = SignUpRules.teamCodeIn(companyId)
+        val code = SignUpRules.teamCodeIn(pastedCode)
             ?: throw UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
         try {
             SupabaseModule.joinCompany(code, memberName.trim(), requestedRole)
         } catch (e: Exception) {
-            throw if (SignUpRules.isMistypedTeamCode(e)) {
-                UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
-            } else e
+            throw when {
+                SignUpRules.isMistypedTeamCode(e) -> UiMessageException(UiMessage(R.string.vm_team_code_not_valid))
+                SignUpRules.isDeadTeamCode(e) -> UiMessageException(UiMessage(R.string.vm_team_code_dead))
+                else -> e
+            }
         }
     }
+
+    private val teamCodeDesk = TeamCodeDesk(SupabaseModule::teamCode, SupabaseModule::replaceTeamCode)
+    val teamCode: StateFlow<TeamCodeState> = teamCodeDesk.state
+
+    fun loadTeamCode() {
+        viewModelScope.launch { teamCodeDesk.load() }
+    }
+
+    fun replaceTeamCode() {
+        viewModelScope.launch { teamCodeDesk.replaceIt() }
+    }
+
+    /** The card left the screen (signed out, or the right to share was taken away). */
+    fun forgetTeamCode() = teamCodeDesk.forget()
 
     /**
      * Signs out and clears this phone.

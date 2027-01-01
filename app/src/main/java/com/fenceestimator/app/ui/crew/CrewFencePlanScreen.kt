@@ -107,7 +107,11 @@ fun CrewFencePlanScreen(jobId: Long, onBack: () -> Unit) {
         return
     }
     val currentJob = job!!
-    val layout = remember(currentJob, runs) { PostLayout.of(runs, SurveyViewModel.drawingScale(currentJob)) }
+    // For the number of posts bought only; no price is read here.
+    val lines by remember(jobId) { app.repository.observeLineItems(jobId) }.collectAsState(emptyList())
+    val layout = remember(currentJob, runs, lines) {
+        PostLayout.of(runs, SurveyViewModel.drawingScale(currentJob), lines)
+    }
 
     Scaffold(
         topBar = topBar
@@ -258,7 +262,7 @@ private fun PostsOnTheTape(runId: Long, posts: PostLayout.RunLayout) {
     val tape = { feet: Float -> FeetInches.format(PostLayout.toHalfInch(feet)) }
 
     if (posts.short) Text(
-        stringResource(R.string.posts_go_more_than_ordered, posts.postsNeeded, posts.postsOrdered),
+        stringResource(R.string.posts_go_more_than_ordered, posts.postsToBring, posts.postsCounted),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error
     )

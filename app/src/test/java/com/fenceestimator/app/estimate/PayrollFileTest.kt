@@ -255,6 +255,30 @@ class PayrollFileTest {
     }
 
     @Test
+    fun `a job finished after its last shift's week was filed is named in the week it was finished`() {
+        // Worked Wednesday 30 December, marked finished Tuesday 5 January: paid by the shift's
+        // week, whose file was made on Monday 4 January without it.
+        val worked = LocalDate.of(2026, 12, 30)
+        val workedWeek = CrewOvertime.weekStart(at(worked, 9))
+        val done = LocalDate.of(2027, 1, 5)
+        val doneWeek = CrewOvertime.weekStart(at(done, 9))
+        val job = Job(
+            id = 1, status = JobStatus.COMPLETED, customerName = "Smith", completedAt = at(done, 9), updatedAt = at(done, 9),
+        )
+        fun sheet(vararg weeks: LocalDate) =
+            build(listOf(shift(2, worked, rate = 0.0)), jobs = listOf(job), runs = hundredFeet, weeks = weeks.toList())
+        val later = sheet(doneWeek)
+        assertTrue(later.rows.isEmpty())
+        assertEquals(listOf(PayrollFile.FootNote("Fay", "Smith", 800.0, workedWeek)), later.finishedLater)
+        assertTrue("said once", notes(later).all { it.isEmpty() })
+        assertEquals(800.0, sheet(workedWeek).pay, 1e-9)
+        assertTrue("paid in this file", sheet(workedWeek, doneWeek).finishedLater.isEmpty())
+        assertTrue("another week", sheet(doneWeek.plusWeeks(1)).finishedLater.isEmpty())
+        val dialog = java.io.File("src/main/java/com/fenceestimator/app/ui/employees/PayrollDialog.kt").readText()
+        assertTrue("FootWarning(R.string.payroll_finished_later, sheet.finishedLater, dates)" in dialog)
+    }
+
+    @Test
     fun `the three notes say what the office's say, in every language, and are on the screen`() {
         val names = mapOf(
             "payrollDatedEarlier" to "payroll_dated_earlier", "payrollDatedByEdit" to "payroll_dated_by_edit",
