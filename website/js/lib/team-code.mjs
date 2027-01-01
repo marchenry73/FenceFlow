@@ -38,7 +38,11 @@ export function createTeamCode({ db, $, tr, ask, msg, plainError, clipboard, may
     return inLine(async () => {
       try {
         const { data, error } = await db.rpc(name);
-        if (error) return { error };
+        // supabase-js answers a dead network as an error ("TypeError: Failed to
+        // fetch"), it does not throw: plain words for that too. A function that
+        // is not there goes back as it came: load() hides the panel for it, and
+        // plainError would file it as a fault of the office's.
+        if (error) return missingFunction(error) ? { error } : { error: { message: plainError(String(error.message || '')) } };
         const got = teamCodeIn(data);
         return got ? { code: got } : { error: { message: tr('tcUnreadable') } };
       } catch (e) {

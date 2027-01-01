@@ -13,7 +13,7 @@ const NEW = '7e1d2c3b-4a59-4687-b6c5-d4e3f2a1b0c9';
 const COMPANY = 'a2600000-0000-4000-8000-000000000001';
 
 function office({ owner = true, may = true, answers = {}, sure = true, clip = 'ok' } = {}) {
-  const els = {}, calls = [], said = [], copied = [];
+  const els = {}, calls = [], said = [], copied = [], plained = [];
   const $ = id => els[id] ??= { style: {}, textContent: '', className: '', disabled: false };
   const db = {
     rpc: async name => {
@@ -30,11 +30,12 @@ function office({ owner = true, may = true, answers = {}, sure = true, clip = 'o
   const tc = createTeamCode({
     db, $, tr: (k, ...a) => [k, ...a].join('|'), ask: async q => { said.push(['ask', q.title]); return sure; },
     msg: (id, text, kind) => { said.push([id, text, kind]); $(id).textContent = text; $(id).className = 'msg ' + kind; },
-    plainError: t => t === 'Failed to fetch' ? 'offline words' : t, clipboard,
+    // As the page's plainError: the library's wording becomes plain words, a person's sentence stays.
+    plainError: t => { plained.push(t); return /failed to fetch/i.test(t) ? 'offline words' : t; }, clipboard,
     mayShow: () => may, isOwner: () => owner,
   });
   const shows = id => $(id).style.display !== 'none';
-  return { $, tc, calls, said, copied, shows };
+  return { $, tc, calls, said, copied, shows, plained };
 }
 const ok = data => ({ data, error: null });
 
@@ -92,6 +93,40 @@ test('no signal reads as plain words, not a crash', async () => {
   await o.tc.load();
   assert.equal(o.$('tcMsg').textContent, 'offline words');
   assert.ok(o.shows('tcRetryBtn'));
+});
+
+// supabase-js does not throw when the network is down: it ANSWERS
+// { error: { message: 'TypeError: Failed to fetch' } } (vendor/supabase-js.bundle.js,
+// the catch beside shouldThrowOnError). The test above throws, which the real
+// client never does, so the panel showed that sentence raw, in English, in every language.
+const OFFLINE = { data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } };
+
+test('no signal as the real client reports it (an answer, not a throw) reads as plain words', async () => {
+  const o = office({ answers: { crew_join_code: OFFLINE } });
+  await o.tc.load();
+  assert.equal(o.$('tcMsg').textContent, 'offline words');
+  assert.ok(o.shows('teamCodePanel') && o.shows('tcRetryBtn') && !o.shows('tcCopyBtn'));
+});
+
+test('a replacement with no signal says so in plain words, and shows the code that works', async () => {
+  const o = office({ answers: { crew_join_code: [ok(CODE), ok(CODE)], rotate_join_code: OFFLINE } });
+  await o.tc.load(); await o.tc.replace();
+  assert.equal(o.$('tcCode').textContent, CODE);
+  assert.equal(o.$('tcMsg').textContent, 'tcNotReplaced|offline words');
+});
+
+test('a replacement and the read after it both with no signal: plain words, no code', async () => {
+  const o = office({ answers: { crew_join_code: [ok(CODE), OFFLINE], rotate_join_code: OFFLINE } });
+  await o.tc.load(); await o.tc.replace();
+  assert.equal(o.tc.shown(), null);
+  assert.equal(o.$('tcMsg').textContent, 'offline words');
+});
+
+test('a database without the functions is not put into plain words (the page files those as errors)', async () => {
+  const o = office({ answers: { crew_join_code: { data: null, error: { message: 'Could not find the function public.crew_join_code', code: 'PGRST202' } } } });
+  await o.tc.load();
+  assert.ok(!o.shows('teamCodePanel'));
+  assert.deepEqual(o.plained, []);
 });
 
 test('an answer that is not a code is not shown', async () => {
