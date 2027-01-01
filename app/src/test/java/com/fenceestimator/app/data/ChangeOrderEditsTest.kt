@@ -17,6 +17,8 @@ import java.io.File
  */
 class ChangeOrderEditsTest {
 
+    private fun src(path: String) = File("src/main/java/com/fenceestimator/app/$path").readText().replace("\r\n", "\n")
+
     private val opened = ChangeOrder(
         id = 5, syncId = "o", jobId = 9, description = "Extra 40 ft", additionalFeet = 40.0,
         additionalCost = 900.0, materialCost = 300.0, createdAt = 1
@@ -128,7 +130,6 @@ class ChangeOrderEditsTest {
     /** Read from the source: Room does not run in these tests. */
     @Test
     fun `every one of these goes onto the stored row, in the transaction that writes it`() {
-        fun src(path: String) = File("src/main/java/com/fenceestimator/app/$path").readText().replace("\r\n", "\n")
         val repo = src("data/Repository.kt")
         listOf("suspend fun editChangeOrder(", "suspend fun updateChangeOrderFromCloud(").forEach { start ->
             val body = repo.substringAfter(start, "").substringBefore("\n    }\n")
@@ -139,5 +140,16 @@ class ChangeOrderEditsTest {
         assertTrue("now.withTerms(order, description, additionalFeet, additionalCost, materialCost)" in screen)
         val pull = src("cloud/EntitySync.kt").substringAfter("private suspend fun pullJobChildren(")
         assertTrue("repository.updateChangeOrderFromCloud(existing.id) { now ->" in pull)
+    }
+
+    @Test
+    fun `an order signed elsewhere is signed here before its drawing has come down`() {
+        assertTrue(opened.copy(signedAt = 7).wordsAreSigned)
+        assertTrue(opened.copy(signatureImagePath = "/a.png").wordsAreSigned)
+        assertFalse(opened.wordsAreSigned)
+        // The card asks that, and not for the drawing: it offered "Get Customer Signature" on signed work.
+        val screen = src("ui/jobs/JobDetailMoneySections.kt")
+        assertTrue(screen.contains("if (order.wordsAreSigned) {"))
+        assertFalse(Regex("""\b(order|it)\.isSigned\b""").containsMatchIn(screen))
     }
 }

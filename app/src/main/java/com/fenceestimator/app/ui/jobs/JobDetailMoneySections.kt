@@ -1235,9 +1235,11 @@ internal fun ChangeOrdersSection(orders: List<ChangeOrder>, canDelete: Boolean, 
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    if (order.isSigned) {
+                    // Signed on another phone or on the quote page: the drawing comes
+                    // down after the row, and may not have arrived. Signed all the same.
+                    if (order.wordsAreSigned) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            AsyncImage(
+                            if (order.signatureImagePath != null) AsyncImage(
                                 model = order.signatureImagePath,
                                 contentDescription = null,
                                 modifier = Modifier.height(36.dp).weight(1f)
@@ -1256,7 +1258,7 @@ internal fun ChangeOrdersSection(orders: List<ChangeOrder>, canDelete: Boolean, 
                 }
             }
         }
-        val signedTotal = orders.filter { it.isSigned }.sumOf { it.additionalCost }
+        val signedTotal = orders.filter { it.wordsAreSigned }.sumOf { it.additionalCost }
         Text(stringResource(R.string.jd_approved_extra_work, Money.format(signedTotal).removePrefix("$")), fontWeight = FontWeight.Medium)
     }
 
@@ -1288,7 +1290,7 @@ internal fun ChangeOrdersSection(orders: List<ChangeOrder>, canDelete: Boolean, 
             title = { Text(stringResource(R.string.jd_delete_change_order_title)) },
             text = {
                 Text(
-                    if (order.isSigned) stringResource(R.string.jd_delete_change_order_signed_body, Money.format(order.additionalCost))
+                    if (order.wordsAreSigned) stringResource(R.string.jd_delete_change_order_signed_body, Money.format(order.additionalCost))
                     else stringResource(R.string.jd_delete_change_order_body, Money.format(order.additionalCost))
                 )
             },
