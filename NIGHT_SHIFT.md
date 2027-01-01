@@ -1,6 +1,10 @@
 # NIGHT SHIFT MISSION - FenceFlow
 
-## START HERE (kept current; last written 31 Dec, night shift)
+## START HERE (kept current; last written 1 Jan 2027, night shift cycle 1)
+
+- **1 Jan, cycle 1 (~02:45-04:30):** the runner's checkpoint c25548c6 (the phone worker's 31 Dec evening work) tested first: website 6616 / 6484 pass / 0 fail, Gradle green. Then [x] **the office's "Team code" panel** (Crew tab, under App logins; a820, 16): the code from `crew_join_code()`, Copy, Try again, the owner's "Replace the code" (`rotate_join_code()`, asks first; an answer that never came reads the code again); hidden for anybody without SHARE_INVITE_CODE and on a database without r18. en/es/fr. The phone's "For the office worker" (a) and (c) are done. Needs a website push; not seen in a browser.
+- **Next item for a fresh cycle:** the ENGINE line below (two post counts one too many, both engines, version bump and fixtures; a real fault on live quotes). Then "Ideas 2026-12-31" (post marks on the office's work order). Next free: test a821 (office), a850 (phone), SQL r147.
+- Gradle's `testDebugUnitTest` says UP-TO-DATE after a website-only edit: it does not track the website files some Kotlin tests read. Use `./gradlew testDebugUnitTest --rerun` then (5m 25s tonight).
 
 - **LIVE since 31 Dec ~18:05, with the owner's yes: everything up to 54430034** (website, 17 functions, SQL r125 to r146 but r137; r142 runs once the app is out). This branch starts from that commit. r137 waits until every phone has the new app.
 - **DONE, the owner's yes of 31 Dec: posts are counted piece by piece** (engine 2026.12.31, both engines): each piece between corners, ends and gates is divided on its own, for every type of fence, so the estimate orders what the crew's layout needs (his picture: 14, the estimate said 13). Panels, rails, pickets and fabric do not move. Four of the 93 shared price examples moved, by one or two posts; 95 of 95 agree. A saved estimate keeps its lines until its drawing changes. The "takeoff's post count" owner lines below are closed; the change-order price is still his to say.
