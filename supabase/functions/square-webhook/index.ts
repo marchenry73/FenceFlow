@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
+import { currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, recordRefundCameBack, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -327,7 +327,10 @@ Deno.serve(async (req) => {
     // never made and is not ours to record.
     if (type === "refund.created" || type === "refund.updated") {
       const refund = event?.data?.object?.refund;
-      if (!refund || String(refund.status ?? "") !== "COMPLETED") {
+      // One that was refused gives back what he recorded on the phone meanwhile.
+      const refundStatus = String(refund?.status ?? "");
+      const cameBack = refundStatus === "FAILED" || refundStatus === "REJECTED";
+      if (refundStatus !== "COMPLETED" && !cameBack) {
         return new Response("not a completed refund");
       }
       const merchantId = String(event?.merchant_id ?? "");
@@ -345,8 +348,19 @@ Deno.serve(async (req) => {
           .eq("sync_id", "square-" + refundedPayment)
           .limit(1))
         : [];
-      const orderId = (!booked?.length && refundedPayment && conn.access_token
-        ? await orderOfPayment(admin, conn, refundedPayment) : "") || String(refund.order_id ?? "").trim();
+      // One company's token may have died while the other's still answers.
+      let asked = "", unanswered: unknown = null;
+      if (!booked?.length && refundedPayment) {
+        for (const c of conns.filter((c: any) => c.access_token)) {
+          try {
+            asked = await orderOfPayment(admin, c, refundedPayment);
+            unanswered = null;
+            break;
+          } catch (e) { unanswered = e; }
+        }
+        if (unanswered) throw unanswered;
+      }
+      const orderId = asked || String(refund.order_id ?? "").trim();
       const requests = booked?.length || !orderId ? booked
         : await mustRead("look for the Square payment this is about", admin
           .from("job_payments")
@@ -358,7 +372,7 @@ Deno.serve(async (req) => {
       const request = requests?.[0];
       if (!request?.job_sync_id) return new Response("not a FenceFlowApp payment request");
 
-      const outcome = await recordRefund(admin, {
+      const outcome = await (cameBack ? recordRefundCameBack : recordRefund)(admin, {
         companyId: request.company_id ?? conn.company_id,
         jobSyncId: request.job_sync_id,
         madeAt: Date.parse(String(refund.created_at ?? "")),
@@ -368,7 +382,7 @@ Deno.serve(async (req) => {
         reason: String(refund.reason ?? ""),
         liveMode: String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production",
       });
-      return new Response(outcome.reason);
+      return new Response(outcome?.reason ?? "the refund did not go through");
     }
 
     // ---- a customer disputed a charge --------------------------------

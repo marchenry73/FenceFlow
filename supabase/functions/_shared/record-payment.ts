@@ -376,6 +376,8 @@ export async function recordClearedPayment(
     // lost the race and was overwritten. Phones learn about the money from
     // the amount itself and from the ledger, never from the clock.
   }).eq("id", job.id));
+  await settleAfterPayment(admin, p.companyId, p.jobSyncId, job.id, paid,
+    nextStatus === job.payment_status ? null : nextStatus);
 
   return { recorded: true, reason: "recorded against the job", paidAfter: paid };
 }
@@ -424,6 +426,68 @@ async function refundRecordedByHand(admin: any, r: ProcessorRefund): Promise<{ s
 }
 
 /**
+ * Puts the processor's id on the row he recorded by hand for this refund. True
+ * when a row carries it now, false when there is none to take.
+ *
+ * Only while the row still names no refund: another refund of the same amount,
+ * told at the same moment, may have taken it since it was read. So may this
+ * very refund, told twice at once (created and updated), which is why a turn
+ * that was lost looks again.
+ */
+// deno-lint-ignore no-explicit-any
+async function claimRefundByHand(admin: any, r: ProcessorRefund): Promise<boolean> {
+  for (let tries = 0; tries < 5; tries++) {
+    const row = await refundRecordedByHand(admin, r);
+    if (!row) return false;
+    if (row.reference === r.refundId) return true;
+    const mark = admin.from("payment_records").update({ reference: r.refundId })
+      .eq("company_id", r.companyId).eq("sync_id", row.sync_id);
+    const marked = await mustRead("mark the refund already in the ledger",
+      (row.reference == null ? mark.is("reference", null) : mark.eq("reference", row.reference)).select("sync_id"));
+    if ((marked ?? []).length > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * After a payment's total is written on the job: is it still the total?
+ *
+ * The webhook adds up the ledger, reads the job, and then writes. A payment or
+ * a refund that landed in between had its own, right total overwritten by ours.
+ * Read again after the write, anything that was in the ledger by then is seen,
+ * and anything later is added up by the ledger's own trigger.
+ */
+// deno-lint-ignore no-explicit-any
+export async function settleAfterPayment(admin: any, companyId: string, jobSyncId: string, jobId: unknown,
+  written: number, raisedTo: string | null): Promise<void> {
+  for (let tries = 0; tries < 5; tries++) {
+    const rows = await mustRead("add the ledger up again", admin.from("payment_records")
+      .select("amount").eq("company_id", companyId).eq("job_sync_id", jobSyncId).is("deleted_at", null));
+    // deno-lint-ignore no-explicit-any
+    const paid = (rows ?? []).reduce((sum: number, r: any) => sum + Math.max(0, Number(r.amount || 0)), 0);
+    if (Math.abs(paid - written) <= 0.005) break;
+    await mustWrite("correct the job's paid total", admin.from("jobs").update({ amount_paid: paid }).eq("id", jobId));
+    written = paid;
+  }
+  if (!raisedTo) return;
+  // The status we wrote was decided before that moment: a refund may have
+  // lowered it since, or a second part payment made the job paid in full.
+  const job = await readJobForMoney(admin, "read the job again after the payment", companyId, jobSyncId,
+    "id, amount_paid, refunded_amount, contract_total, payment_status");
+  if (job?.payment_status !== raisedTo) return;
+  const money = {
+    netPaid: Number(job.amount_paid || 0) - Number(job.refunded_amount || 0),
+    contractTotal: await paidInFullAt(admin, companyId, jobSyncId, job),
+  };
+  const up = nextPaymentStatus({ ...money, current: raisedTo, direction: "up" });
+  const should = nextPaymentStatus({ ...money, current: up, direction: "down" });
+  if (should !== raisedTo) {
+    await mustWrite("put the status right after money in the same moment",
+      admin.from("jobs").update({ payment_status: should }).eq("id", jobId));
+  }
+}
+
+/**
  * A chargeback the company won: the money is back in the ledger, and the status
  * the chargeback lowered goes back up with it. Without this a settled job stayed
  * on the unpaid lists until somebody opened it on a phone.
@@ -447,10 +511,11 @@ export async function raiseStatusAfterMoneyCameBack(admin: any, companyId: strin
 }
 
 /**
- * A refund that was booked and then failed: the customer's bank would not take
- * it, and the processor put the money back in the company's balance. The job
- * went on reading $500 short, and the balance link asked her for money she had
- * never been given.
+ * A refund that was booked, or recorded on the phone while it was still
+ * pending, and then failed: the customer's bank would not take it, and the
+ * processor put the money back in the company's balance. The job went on
+ * reading $500 short, and the balance link asked her for money she had never
+ * been given.
  *
  * Booked back the way a won chargeback is: a row of its own beside the refund,
  * and only when a refund of ours is there to reverse, for what it took. That
@@ -458,17 +523,21 @@ export async function raiseStatusAfterMoneyCameBack(admin: any, companyId: strin
  * or took over the one recorded on the phone.
  */
 // deno-lint-ignore no-explicit-any
-export async function recordRefundCameBack(admin: any,
-  r: { companyId: string; jobSyncId: string; refundId: string; processor: string }): Promise<void> {
-  if (!r.refundId) return;
-  const rows = await mustRead("look for the refund that failed", admin.from("payment_records")
-    .select("sync_id, amount")
-    .eq("company_id", r.companyId)
-    .eq("job_sync_id", r.jobSyncId)
-    .eq("reference", r.refundId)
-    .is("deleted_at", null));
-  // deno-lint-ignore no-explicit-any
-  const taken = (rows ?? []).find((row: any) => Number(row.amount) < 0);
+export async function recordRefundCameBack(admin: any, r: ProcessorRefund): Promise<void> {
+  // A test refund never took anything, and must not take his row either.
+  if (!r.refundId || !r.liveMode) return;
+  const find = async () => {
+    const rows = await mustRead("look for the refund that failed", admin.from("payment_records")
+      .select("sync_id, amount")
+      .eq("company_id", r.companyId)
+      .eq("job_sync_id", r.jobSyncId)
+      .eq("reference", r.refundId)
+      .is("deleted_at", null));
+    // deno-lint-ignore no-explicit-any
+    return (rows ?? []).find((row: any) => Number(row.amount) < 0);
+  };
+  let taken = await find();
+  if (!taken && await claimRefundByHand(admin, r)) taken = await find();
   if (!taken) return;
   const ledgerId = `${r.processor}-refund-returned-${r.refundId}`;
   const once = await firstTelling(admin, r.companyId, ledgerId, "the refund did not go through");
@@ -522,24 +591,7 @@ export async function recordRefund(
   const ledgerId = `${r.processor}-refund-${r.refundId}`;
   const once = await firstTelling(admin, r.companyId, ledgerId, String(r.reason ?? ""));
   // once.received_at: this refund has no row of its own yet.
-  let byHand = once.received_at ? await refundRecordedByHand(admin, r) : null;
-  let booked = byHand?.reference === r.refundId;
-  for (let tries = 0; byHand && !booked && tries < 5; tries++) {
-    // Only while it still names no refund: another refund of the same amount,
-    // told at the same moment, may have taken it since it was read. So may this
-    // very refund, told twice at once (created and updated), which is why it is
-    // looked at again before a row of its own is written.
-    const mark = admin.from("payment_records").update({ reference: r.refundId })
-      .eq("company_id", r.companyId).eq("sync_id", byHand.sync_id);
-    const marked = await mustRead("mark the refund already in the ledger",
-      (byHand.reference == null ? mark.is("reference", null) : mark.eq("reference", byHand.reference)).select("sync_id"));
-    booked = (marked ?? []).length > 0;
-    if (!booked) {
-      byHand = await refundRecordedByHand(admin, r);
-      booked = byHand?.reference === r.refundId;
-    }
-  }
-  if (!booked) {
+  if (!once.received_at || !(await claimRefundByHand(admin, r))) {
     await mustWrite("record the refund in the ledger",
       admin.from("payment_records").upsert({
       sync_id: ledgerId,

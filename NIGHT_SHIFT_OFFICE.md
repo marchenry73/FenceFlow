@@ -18,7 +18,9 @@
 - [x] **Team code on the Team tab** (a825): Copy, and for the owner Replace, which asks first. A manager sees it only with the "Share the team invite code" permission. If the answer to Replace is lost, the page asks for the code again, so it never shows one that no longer works. The comment in `invite-crew-email.ts` is corrected.
 - [x] **The post counts that are one too many:** written down with drawings, the exact change in both engines and what would move, in `docs/post-counts-2027-01-01/README.md`. No engine file was changed. By reading, none of the shared price examples would move. A third case was found in the same place: 16 ft with a gate at each end orders 6 posts where 4 stand.
 - [x] Morning email: money a bank has taken back is marked "card payment in dispute" until it is decided (a802).
-- [ ] Left, by the reader: a late "dispute opened" message can reopen a dispute that is already closed. Not fixed: the same dispute may really be reopened, and hiding that is worse. A Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
+- [x] **Second fresh reader, on the commit above (a8856e10):** six findings, all in the fixes of tonight. Fixed (a821, a825): a refund he recorded on the phone that was refused while still pending now comes back too, Stripe and Square; a payment or refund that lands while another payment is being booked is no longer written over, in the total and in the status (r148 alone did not cover that); with two companies on one Square account the second one's token is tried; "Replace code" no longer says the old code works when a page refresh overtakes it. Written in r148's header: a possible deadlock with "Recalculate totals", and run it again if r19 is ever run after it.
+- [ ] Left: a refund recorded on the phone AFTER the processor said it failed stays on the job.
+- [ ] Left, by the first reader: a late "dispute opened" message can reopen a dispute that is already closed. Not fixed: the same dispute may really be reopened, and hiding that is worse. A Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
 
 **To deploy, added to the list below:** stripe-webhook and square-webhook (as listed), create-payment-link (it also carries the Square renewal), morning-email. invite-crew changed in a comment only. Then the website.
 
@@ -225,6 +227,8 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 - Gate with no width: New client, Runs, add a gate, clear its width, "Add this run". Look for the gate-width line and no run added.
 
 ## Log
+
+**1 Jan, 02:15 to 02:40 (second review, of a8856e10).** Whole suite on the final tree: 6687 tests, 6555 pass, 0 fail, 130 skipped, 2 todo. Page gates 28/28. Not checked: the same list as below. These last fixes were read by me only, not by a third fresh reader. Strongest argument against: every booked payment now reads the ledger once more.
 
 **1 Jan, 00:05 to 02:15 (review of 782142ec, team code, post counts).** Clean tree at 782142ec.
 - Whole suite under the sandbox on the final tree: 6682 tests, 6550 pass, 0 fail, 130 skipped, 2 todo (22 min). Page gates 28/28. `run-offline-tests.mjs` skips 220 files, most of the function tests among them: use `node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`.

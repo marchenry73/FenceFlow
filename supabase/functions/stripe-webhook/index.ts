@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { firstTelling, recordRefund, recordRefundCameBack, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney } from "../_shared/record-payment.ts";
+import { firstTelling, recordRefund, recordRefundCameBack, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney, settleAfterPayment } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -316,6 +316,8 @@ async function applyPaymentToJob(admin: any, payment: any) {
     // money arriving is not an edit. The shared recorder stopped sending it
     // this morning; this copy had kept on.
   }).eq("id", job.id));
+  await settleAfterPayment(admin, payment.company_id, payment.job_sync_id, job.id, paidDollars,
+    nextStatus === job.payment_status ? null : nextStatus);
 
 
   await quietly("payment received", () =>
@@ -1347,17 +1349,7 @@ Deno.serve(async (req) => {
         // one taken before the intent was being kept: nothing to place it
         // against, and nothing to retry.
         if (!request?.job_sync_id) break;
-        if (cameBack) {
-          // Only a refund booked here is reversed, and a test one never was.
-          await recordRefundCameBack(admin, {
-            companyId: request.company_id,
-            jobSyncId: request.job_sync_id,
-            refundId: String(refund.id ?? ""),
-            processor: "stripe",
-          });
-          break;
-        }
-        await recordRefund(admin, {
+        await (cameBack ? recordRefundCameBack : recordRefund)(admin, {
           companyId: request.company_id,
           jobSyncId: request.job_sync_id,
           madeAt: Number(refund.created) * 1000 || undefined,

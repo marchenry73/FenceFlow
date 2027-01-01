@@ -17,7 +17,12 @@
 --
 -- COST: "Recalculate totals" now locks each job of the company in turn until it
 -- is done, where it locked only the ones it changed. Saves of those jobs wait
--- for it, a moment for a company's whole list.
+-- for it, a moment for a company's whole list. Pressed in the same moment as a
+-- phone sends payments for several jobs, Postgres may refuse one of the two
+-- (deadlock): nothing is lost, the phone sends again and so can the button.
+--
+-- If r19 is ever run after this file, run this file again: r19 writes the whole
+-- function anew, without the lock.
 --
 -- Anchored edit of the LIVE body (as r139), not a re-create: r19 may or may not
 -- be in it. The anchor must match once or nothing is changed. Running it twice

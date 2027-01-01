@@ -55,7 +55,7 @@ function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
       const hit = rows.filter((r) => this.tests.every((f) => f(r)));
       if (this.op === "update") hit.forEach((r) => Object.assign(r, this.p));
       if (this.table === "payment_records" && this.op !== "select") total();
-      return { data: this.one ? hit[0] ?? null : structuredClone(hit), error: null };
+      return { data: structuredClone(this.one ? hit[0] ?? null : hit), error: null };
     }
   }
   return { tables: t, from: (name) => new Query(name), rpc: async () => ({ data: true, error: null }) };
@@ -63,7 +63,8 @@ function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
 
 // What Square answers about a payment: ours, one taken at the counter, or none.
 const PAYMENTS = { pay_1: "ord_1", pay_counter: "ord_counter" };
-async function squareApi(u) {
+async function squareApi(u, init) {
+  if (/DEAD/.test(init?.headers?.Authorization ?? "")) return Response.json({}, { status: 401 });
   const id = /\/v2\/payments\/([^/]+)$/.exec(u)?.[1];
   if (!id) throw new Error("unexpected fetch: " + u);
   if (id === "pay_busy") return Response.json({}, { status: 503 });
@@ -239,6 +240,52 @@ test("a refund the bank would not take is booked back, once, whoever wrote it do
   const db = stripeDb();
   await send("stripe-webhook", db, stripe("refund.updated", { ...stripeRefund().data.object, status: "failed" }));
   assert.equal(net(db), 3000);
+});
+
+test("recorded on the phone while pending, and then refused: the money is back on the job", async () => {
+  const refused = { ...stripeRefund().data.object, status: "failed" };
+  for (const [fn, make, event] of [["stripe-webhook", stripeDb, stripe("refund.updated", refused)],
+    ["square-webhook", squareDb, square({ status: "FAILED" })], ["square-webhook", squareDb, square({ status: "REJECTED" })]]) {
+    const db = make(byHand());
+    await send(fn, db, event);
+    await send(fn, db, event);
+    assert.equal(net(db), 3000, fn);
+    assert.equal(db.tables.payment_records.length, 3, "told twice, given back once");
+  }
+  const test = stripeDb(byHand());
+  await send("stripe-webhook", test, { ...stripe("refund.updated", refused), livemode: false });
+  assert.equal(net(test), 2500, "a test refund touches nothing");
+});
+
+test("the second company's Square token is tried when the first one's is dead", async () => {
+  const db = fakeDb({ payments: [request("square", "ord_1")] });
+  db.tables.payment_connections.unshift({ company_id: "first", processor: "square", external_id: "M1", access_token: "DEAD" });
+  await send("square-webhook", db, square());
+  assert.equal(db.tables.payment_records.length, 1);
+});
+
+for (const [what, total, more, refunded, want] of [
+  ["a payment and a refund", 3001, [row("cash-1", 200), row("phone-9", -3000, { method: "OTHER" })], 3000, [3201, "DEPOSIT_PAID"]],
+  ["the other half", 5001, [row("cash-1", 2000)], 0, [5001, "PAID_IN_FULL"]],
+]) test(`money that lands while another payment is being booked is counted: ${what}`, async () => {
+  const db = fakeDb({ payments: [request("square", "ord_1")], ledger: [row("cash-0", 1)], job: { contract_total: total } });
+  const from = db.from;
+  let landed = false;
+  db.from = (name) => {
+    const q = from(name), update = q.update;
+    q.update = function (p) {
+      if (name === "jobs" && !landed) {
+        landed = true;
+        db.tables.payment_records.push(...more);
+        db.tables.jobs[0].refunded_amount = refunded;
+      }
+      return update.call(this, p);
+    };
+    return q;
+  };
+  await send("square-webhook", db, { merchant_id: "M1", type: "payment.updated", data: { object: { payment: {
+    id: "pay_1", status: "COMPLETED", order_id: "ord_1", amount_money: { amount: 300000, currency: "USD" } } } } });
+  assert.deepEqual([db.tables.jobs[0].amount_paid, db.tables.jobs[0].payment_status], want);
 });
 
 test("a payment told again does not put back the status its refund has just lowered", async () => {

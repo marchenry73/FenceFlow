@@ -75,6 +75,17 @@ test("replaced, and the answer lost: the new code is shown, not the dead one", a
   assert.deepEqual(p.msgs, [["teamCodeReplaced", "ok"]]);
 });
 
+test("replaced, the answer lost, and a page refresh overtakes the look: never 'the old one still works'", async () => {
+  let api, reads = 0;
+  const p = page({ rotate: (server) => { server.code = NEW; offline(); },
+    read: (server) => { if (++reads === 2) api.loadTeamCode(); return { data: server.code, error: null }; } });
+  api = p;
+  await p.loadTeamCode();
+  await p.replaceTeamCode();
+  assert.deepEqual(p.msgs, [["teamCodeReplaced", "ok"]]);
+  assert.equal(p.$("teamCodeValue").textContent, NEW);
+});
+
 test("not replaced says so and keeps the code; refused or offline", async () => {
   for (const rotate of [offline, () => ({ data: null, error: { message: "Only the owner can replace the team code." } })]) {
     const p = page({ rotate });

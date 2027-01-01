@@ -12513,13 +12513,14 @@ function showTeamCode(code){
   $('teamCodeReplace').style.display = profile?.role === 'OWNER' ? '' : 'none';
   $('teamCodePanel').style.display = '';
 }
-/** The code that works now, on screen; '' when it could not be read. */
+/** The code that works now, on screen; '' when it could not be read, null when
+    a newer request overtook this one and nothing is known yet. */
 async function loadTeamCode(){
   if (!hasPerm('SHARE_INVITE_CODE')) { $('teamCodePanel').style.display = 'none'; return ''; }
   const mine = ++teamCodeAsk;
   let data, error;
   try { ({ data, error } = await db.rpc('crew_join_code')); } catch (e) { error = e; }
-  if (mine !== teamCodeAsk) return teamCode;
+  if (mine !== teamCodeAsk) return null;
   // Not on this database: nothing to show, as with the product keys below.
   if (error && /could not find the function|in the schema cache|PGRST20[0-9]/i.test(error.message + ' ' + error.code)) return '';
   showTeamCode(error ? '' : String(data || ''));
@@ -12549,7 +12550,7 @@ async function replaceTeamCode(){
   if (!error && data) { teamCodeAsk++; showTeamCode(String(data)); }
   // The answer can be lost after the code was changed: what is on screen must
   // be the one that works, so it is asked again before anything is said.
-  else if (!(await loadTeamCode())) return;
+  else if (!((await loadTeamCode()) ?? (await loadTeamCode()))) return;
   if (teamCode !== old) return msg('teamCodeMsg', tr('teamCodeReplaced'), 'ok');
   msg('teamCodeMsg', tr('teamCodeReplaceFailed', plainError(error?.message || '') || tr('errNetwork')), 'err');
 }
