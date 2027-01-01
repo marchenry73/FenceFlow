@@ -332,7 +332,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const site = Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com";
+    const site = (Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com";
 
     const session = await stripe("POST", "/checkout/sessions", {
       mode: "subscription",

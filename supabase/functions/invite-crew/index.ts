@@ -182,7 +182,7 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
-    const mailKey = Deno.env.get("MAIL_API_KEY");
+    const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
     // MAIL_FROM is expected to carry its own display name already, e.g.
     // "FenceFlowApp <crew@fenceflowapp.com>" -- see the runbook note up top. Only
     // the BARE ADDRESS out of it is used here: the display name on this letter
@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
     // quote-approval-email use it.
     const mailFrom = Deno.env.get("MAIL_FROM");
     const mailAddress = bareAddressOf(mailFrom);
-    const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
+    const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
 
     // A MAIL_FROM that holds no valid address is "not set up", not something
     // to hand to the provider and let it answer 400: the office gets the same

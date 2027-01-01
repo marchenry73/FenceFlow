@@ -1,0 +1,190 @@
+// a821: three ways money going back was booked wrong (review of 31 Dec).
+//
+// 1. A refund made in Square's own dashboard was never booked. Square makes a
+//    NEW order for a refund (developer.squareup.com, PaymentRefund.order_id),
+//    and the webhook looked that order up among our payment requests. a525's
+//    refund reused the payment's order, so it passed.
+// 2. The phone's "Record refund" tells the owner to send the money back from
+//    the processor's dashboard. Doing both booked the refund twice.
+// 3. A chargeback he won could stay open for good, and the job stayed unpaid.
+//
+// The real webhooks on an in-memory database that totals the job from the
+// ledger as payment_records_recompute does. No network, no processor.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import { createHmac } from "node:crypto";
+import * as recordPayment from "../supabase/functions/_shared/record-payment.ts";
+
+const CO = "c0000000-0000-4000-8000-000000000821", JOB = "JOB-821";
+const KEY = "key_821", SQUARE_URL = "https://fn.test/square-webhook";
+const ENV = { STRIPE_WEBHOOK_SECRET: KEY, SUPABASE_URL: "https://project.test", SUPABASE_SERVICE_ROLE_KEY: "service",
+  SQUARE_WEBHOOK_SIGNATURE_KEY: KEY, SQUARE_WEBHOOK_URL: SQUARE_URL, SQUARE_ENVIRONMENT: "production" };
+
+function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
+  const t = {
+    jobs: [{ id: "row-1", sync_id: JOB, company_id: CO, contract_total: 10000, amount_paid: 0, refunded_amount: 0, payment_status: "UNPAID", ...job }],
+    payment_connections: [{ company_id: CO, processor: "square", external_id: "M1", access_token: "TESTONLY" }],
+    job_payments: payments, payment_records: ledger,
+  };
+  const total = () => {
+    const amounts = t.payment_records.filter((r) => !r.deleted_at).map((r) => r.amount);
+    t.jobs[0].amount_paid = amounts.filter((a) => a > 0).reduce((a, b) => a + b, 0);
+    t.jobs[0].refunded_amount = -amounts.filter((a) => a < 0).reduce((a, b) => a + b, 0);
+  };
+  if (ledger.length) total();
+  class Query {
+    constructor(table) { Object.assign(this, { table, op: "select", tests: [] }); }
+    select() { return this; }
+    order() { return this; }
+    limit() { return this; }
+    eq(k, v) { this.tests.push((r) => String(r[k]) === String(v)); return this; }
+    is(k) { this.tests.push((r) => r[k] == null); return this; }
+    update(p) { return Object.assign(this, { op: "update", p }); }
+    upsert(p, o) { return Object.assign(this, { op: "upsert", p, key: o.onConflict.split(",") }); }
+    maybeSingle() { this.one = true; return this; }
+    then(ok, bad) { return this.run().then(ok, bad); }
+    async run() {
+      const rows = (t[this.table] ??= []);
+      if (this.op === "upsert") {
+        const old = rows.find((r) => this.key.every((k) => r[k] === this.p[k]));
+        if (old) Object.assign(old, this.p); else rows.push({ ...this.p });
+      }
+      const hit = rows.filter((r) => this.tests.every((f) => f(r)));
+      if (this.op === "update") hit.forEach((r) => Object.assign(r, this.p));
+      if (this.table === "payment_records" && this.op !== "select") total();
+      return { data: this.one ? hit[0] ?? null : structuredClone(hit), error: null };
+    }
+  }
+  return { tables: t, from: (name) => new Query(name), rpc: async () => ({ data: true, error: null }) };
+}
+
+async function send(fn, db, event) {
+  const given = { createClient: () => db, moneyDevices: async () => [], jobDevices: async () => [] };
+  const js = stripTypeScriptTypes(readFileSync(new URL(`../supabase/functions/${fn}/index.ts`, import.meta.url), "utf8"))
+    .replace(/^import\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";?[ \t]*$/gm, (_, list) => {
+      for (const n of list.split(",").map((s) => s.trim()).filter(Boolean)) given[n] ??= recordPayment[n];
+      return "";
+    }).replace(/^export /gm, "");
+  let handler;
+  new Function("Deno", "fetch", ...Object.keys(given), js)({ env: { get: (k) => ENV[k] }, serve: (h) => { handler = h; } },
+    async (u) => { if (/\/v2\/payments\/pay_1$/.test(u)) return Response.json({ payment: { order_id: "ord_1" } }); throw new Error("unexpected fetch: " + u); },
+    ...Object.values(given));
+  const raw = JSON.stringify(event), at = Math.floor(Date.now() / 1000);
+  const headers = fn === "stripe-webhook"
+    ? { "stripe-signature": `t=${at},v1=${createHmac("sha256", KEY).update(`${at}.${raw}`).digest("hex")}` }
+    : { "x-square-hmacsha256-signature": createHmac("sha256", KEY).update(SQUARE_URL + raw).digest("base64") };
+  const res = await handler(new Request("https://fn.test/", { method: "POST", headers, body: raw }));
+  assert.equal(res.status, 200);
+  return res.text();
+}
+
+const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+const row = (sync_id, amount, over = {}) => ({ sync_id, company_id: CO, job_sync_id: JOB, amount, method: "CARD", reference: "", received_at: ago(20), ...over });
+const byHand = (over) => row("phone-1", -500, { method: "OTHER", received_at: ago(0), note: "gate left out", ...over });
+const request = (processor, external_id) => ({ id: "jp", company_id: CO, job_sync_id: JOB, status: "paid", livemode: true, processor, external_id, amount_cents: 300000, fee_cents: 0 });
+const net = (db) => db.tables.jobs[0].amount_paid - db.tables.jobs[0].refunded_amount;
+
+// ------------------------------------------------------------------ Square --
+const square = (over = {}) => ({ merchant_id: "M1", type: "refund.updated", data: { object: { refund: {
+  id: "re_1", status: "COMPLETED", payment_id: "pay_1", order_id: "ord_made_for_the_refund", amount_money: { amount: 50000, currency: "USD" }, ...over } } } });
+const squareDb = (...more) => fakeDb({ payments: [request("square", "ord_1")], ledger: [row("square-pay_1", 3000), ...more] });
+
+test("a refund made in Square's dashboard is booked on the job its payment was for", async () => {
+  const db = squareDb();
+  await send("square-webhook", db, square());
+  assert.deepEqual(db.tables.payment_records.map((r) => [r.sync_id, r.job_sync_id, r.amount]),
+    [["square-pay_1", JOB, 3000], ["square-refund-re_1", JOB, -500]]);
+  await send("square-webhook", db, square());
+  assert.equal(net(db), 2500, "told twice, booked once");
+});
+
+test("a Square refund of a card taken at the counter is still not ours", async () => {
+  const db = squareDb();
+  assert.match(await send("square-webhook", db, square({ payment_id: "pay_counter" })), /not a FenceFlowApp payment/);
+  assert.equal(net(db), 3000);
+  // Another company's ledger row with the same payment id places nothing.
+  const other = fakeDb({ payments: [], ledger: [row("square-pay_1", 3000, { company_id: "another" })] });
+  assert.match(await send("square-webhook", other, square()), /not a FenceFlowApp payment/);
+});
+
+// ------------------------------------------------------- recorded by hand too --
+const stripe = (type, object) => ({ id: "evt", type, livemode: true, created: Math.floor(Date.now() / 1000), data: { object } });
+const stripeRefund = (id = "re_1", amount = 50000) => stripe("refund.created", { id, status: "succeeded", payment_intent: "pi_1", amount, currency: "usd" });
+const stripeDb = (...more) => fakeDb({ payments: [request("stripe", "pi_1")], ledger: [row("stripe-pi_1", 3000), ...more] });
+
+test("recorded on the phone, then sent back from the dashboard: one refund, not two", async () => {
+  for (const [fn, db, event] of [["stripe-webhook", stripeDb(byHand()), stripeRefund()], ["square-webhook", squareDb(byHand()), square()]]) {
+    await send(fn, db, event);
+    await send(fn, db, event);
+    assert.equal(net(db), 2500, fn);
+    const mine = db.tables.payment_records.find((r) => r.sync_id === "phone-1");
+    assert.deepEqual([mine.reference, mine.note], ["re_1", "gate left out"], fn);
+  }
+});
+
+test("a second refund of the same amount is its own row", async () => {
+  const db = stripeDb(byHand());
+  await send("stripe-webhook", db, stripeRefund());
+  await send("stripe-webhook", db, stripeRefund("re_2"));
+  assert.equal(net(db), 2000);
+});
+
+test("two refunds of the same amount at the same moment do not share his row", async () => {
+  for (const reference of ["", null]) {
+    const db = stripeDb(byHand({ reference }));
+    // The other refund's webhook takes the row between our read and our write.
+    const from = db.from;
+    db.from = (name) => {
+      const q = from(name), update = q.update;
+      q.update = function (p) {
+        if (name === "payment_records") db.tables.payment_records.find((r) => r.sync_id === "phone-1").reference = "re_other";
+        return update.call(this, p);
+      };
+      return q;
+    };
+    await send("stripe-webhook", db, stripeRefund());
+    assert.equal(net(db), 2000);
+    assert.equal(db.tables.payment_records.find((r) => r.sync_id === "phone-1").reference, "re_other");
+  }
+});
+
+test("another amount, an old one, a deleted one or another job's is not that refund", async () => {
+  for (const over of [{ amount: -400 }, { received_at: ago(9) }, { deleted_at: ago(0) }, { job_sync_id: "JOB-other" }, { reference: "re_0" }, { method: "CARD" }]) {
+    const db = stripeDb(byHand(over));
+    await send("stripe-webhook", db, stripeRefund());
+    assert.ok(db.tables.payment_records.some((r) => r.sync_id === "stripe-refund-re_1"), JSON.stringify(over));
+  }
+});
+
+// --------------------------------------------------------------- chargebacks --
+const dispute = (type, status) => stripe("charge.dispute." + type, { id: "dp_1", payment_intent: "pi_1", amount: 300000, currency: "usd", status, reason: "fraudulent", created: 1 });
+
+test("a chargeback is never taken for a refund recorded by hand", async () => {
+  const db = stripeDb(byHand({ amount: -3000 }));
+  await send("stripe-webhook", db, dispute("funds_withdrawn", "needs_response"));
+  assert.ok(db.tables.payment_records.some((r) => r.sync_id === "stripe-refund-dispute-dp_1"));
+});
+
+for (const order of [["closed", "funds_reinstated"], ["funds_reinstated", "closed"]]) {
+  test(`a chargeback he won is closed and the job paid again (${order.join(", then ")})`, async () => {
+    const db = fakeDb({ payments: [request("stripe", "pi_1")], ledger: [row("stripe-pi_1", 3000)], job: { contract_total: 3000, payment_status: "PAID_IN_FULL" } });
+    await send("stripe-webhook", db, dispute("funds_withdrawn", "under_review"));
+    const job = db.tables.jobs[0];
+    assert.deepEqual([job.payment_status, job.dispute_closed_at], ["UNPAID", null], "control: open, and the money gone");
+    for (const type of order) await send("stripe-webhook", db, dispute(type, "won"));
+    assert.ok(job.dispute_closed_at, "the office's alert can clear");
+    assert.deepEqual([job.payment_status, net(db)], ["PAID_IN_FULL", 3000]);
+  });
+}
+
+test("the same on Square", async () => {
+  const db = fakeDb({ payments: [request("square", "ord_1")], ledger: [row("square-pay_1", 3000)], job: { contract_total: 3000, payment_status: "PAID_IN_FULL" } });
+  const say = (state) => send("square-webhook", db, { merchant_id: "M1", type: "dispute.state.updated", data: { object: { dispute: {
+    id: "dp_1", state, reason: "FRAUD", amount_money: { amount: 300000, currency: "USD" }, disputed_payment: { payment_id: "pay_1" } } } } });
+  await say("LOST");
+  assert.equal(db.tables.jobs[0].payment_status, "UNPAID");
+  await say("WON");
+  assert.deepEqual([db.tables.jobs[0].payment_status, net(db)], ["PAID_IN_FULL", 3000]);
+});

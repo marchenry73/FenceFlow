@@ -107,7 +107,7 @@ const json = (body: unknown, status = 200) =>
     headers: { ...cors, "Content-Type": "application/json" },
   });
 
-const env = (k: string) => Deno.env.get(k) ?? "";
+const env = (k: string) => (Deno.env.get(k) ?? "").trim();
 
 type Sender = "resend" | "brevo";
 const asSender = (v: unknown): Sender | null =>

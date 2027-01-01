@@ -133,8 +133,8 @@ Deno.serve(async (req) => {
        disagreed, so every hourly run was refused 401 and nobody was ever
        notified. Reading both keeps the server-to-server callers that hold
        NOTIFY_TRIGGER_SECRET working untouched, which rotating it would not. */
-    const expected = Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET")
-      ?? Deno.env.get("NOTIFY_TRIGGER_SECRET");
+    const expected = (Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? "").trim()
+      || (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
     if (!expected) {
       console.error("attention-sweep: NOTIFY_TRIGGER_SECRET is not set; refusing to run.");
       return json({ error: "not configured" }, 503);

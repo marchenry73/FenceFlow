@@ -10047,6 +10047,17 @@ function stillOwed(j, contractTotal){
   return Math.max(0, balanceOf(j, contractTotal));
 }
 
+/** Paid in full, and then she signed extra work that nobody has paid for. The
+    status never steps down by itself (a job marked paid by hand stays so), so
+    such a job was on no unpaid list. Only when what is owed is no more than the
+    extra work: more than that is a job marked paid without every payment being
+    written down. */
+function owesExtraWork(j){
+  if (j.payment_status !== 'PAID_IN_FULL' || j.cancelled_at || j.accepted_total == null) return false;
+  const total = contractTotalOf(j), owed = stillOwed(j, total);
+  return owed > 0.005 && owed <= total - Number(j.accepted_total) + 0.005;
+}
+
 /* ---------- a cancelled job ----------
    Cancelling sets jobs.cancelled_at and leaves the status alone (r45), so a
    job can read ACCEPTED and be over. Anything that asks "is there still work
@@ -10946,6 +10957,14 @@ async function ensureExpensesForJobs(syncIds){
 // once per page load and remembers that it did.
 // False when it could not be read: what is in memory is then only part of it,
 // the strip at the top says so, and no file is made from it (a649).
+/* Hours on a job that was deleted since, or on none. No report counts them, and
+   payroll left them out without a word: approved hours somebody worked. `all`
+   is every job not deleted, the test jobs too (theirs are left out on purpose). */
+let timesOffJobs = [];
+const shiftsOffJobs = (shifts, all) => {
+  const known = new Set(all.map(j => j.sync_id));
+  return shifts.filter(t => !known.has(t.job_sync_id));
+};
 let fullTimesRead = null;   // the one on its way: two screens ask at once, and must get one answer
 async function ensureFullTimes(){
   if (timesFullyLoaded) return true;
@@ -10964,6 +10983,7 @@ async function readFullTimes(){
     if (got.length < PAGE || all.length >= PAGE * 50) break;
   }
   const liveJobs = new Set(jobs.map(j => j.sync_id));
+  timesOffJobs = shiftsOffJobs(all, allJobsLoaded);
   times = all.filter(t => liveJobs.has(t.job_sync_id));
   timesFullyLoaded = true;
   noteLoad('lwOldTimes', false);
@@ -11524,8 +11544,10 @@ async function loadAll(){
   // string: a permission override can grant or remove SEE_PAY independently
   // of the role. An error here falls back to the crew view, which is the
   // safe direction -- it loses the rate, never the shifts.
+  let payUnread = false;
   {
     const seePay = await db.rpc('can_see_employee_pay');
+    payUnread = readFailed(seePay);
     timesTable = (!seePay.error && seePay.data === true) ? 'time_entries' : 'time_entries_crew';
   }
 
@@ -11540,6 +11562,10 @@ async function loadAll(){
   const crewHoldsLoad = loadCrewHolds();
   const declinedAwayLoad = loadDeclinedAway();
   const optionMarksLoad = loadJobOptionMarks();
+  // The crew taken off the list: their hours and their share of a job's feet
+  // are still owed. Only payroll looks at them (employees.gone below).
+  const goneCrewLoad = pagedRows(() => db.from('employees').select('*').not('deleted_at', 'is', null))
+    .catch(error => ({ error }));
 
   const [j,e,r,i,x,p,o,tm,c,ti,mf,se,pay,fc,fjp] = await Promise.all([
     q('jobs', null, JOB_COLUMNS), q('employees'), q('fence_runs'),
@@ -11647,6 +11673,10 @@ async function loadAll(){
   reportLoadIssue('lwFieldChanges', fc);
   reportLoadIssue('lwFailedCards', fjp);
   reportLoadIssue('lwCrewOnJobs', await crewAccessLoad);
+  // Without the crew's pay a payroll file has no per-foot pay and blank rates,
+  // and says neither. Every one of these holds the file back.
+  const goneCrew = await goneCrewLoad;
+  reportLoadIssue('lwCrewPay', payUnread ? { error: {} } : readFailed(e) ? e : goneCrew);
   const asksRead = await cancelAsksLoad;
   reportLoadIssue('lwCancelAsks', asksRead);
   cancelAsks = asksRead.data || [];
@@ -11698,6 +11728,7 @@ async function loadAll(){
     // list is unknown rather than empty, and renderEmployees() says so.
     crewReadFailed = !!roster.error;
   }
+  employees.gone = goneCrew.error ? [] : goneCrew.data;
 
   // Drop anything hanging off a job that was deleted.
   //
@@ -11715,6 +11746,7 @@ async function loadAll(){
   const ofLiveJob = arr => arr.filter(x2 => liveJobs.has(x2.job_sync_id));
   payments = ofLiveJob(payments);
   items    = ofLiveJob(items);
+  timesOffJobs = shiftsOffJobs(times, allJobsLoaded);
   times    = ofLiveJob(times);
   expenses = ofLiveJob(expenses);
   orders   = ofLiveJob(orders);
@@ -13207,7 +13239,7 @@ function renderDash(){
   // waiting on a decision they cannot make is not their attention item.
   if (pendingShifts && hasPerm('APPROVE_TIME')) items.push({ urgent:false, severity:'info', text:pendingShifts===1?tr('attnPendingShiftsSing'):tr('attnPendingShiftsPlur', pendingShifts), id:null, go:'time', key:'pending_shifts', fp:String(pendingShifts) });
   // Finished but not paid in full.
-  jobs.filter(j=>j.status==='COMPLETED' && j.payment_status!=='PAID_IN_FULL')
+  jobs.filter(j=>j.status==='COMPLETED' && (j.payment_status!=='PAID_IN_FULL' || owesExtraWork(j)))
     .forEach(j=>items.push({ urgent:false, severity:'info', text:tr('attnUnpaidFinished', name(j)), id:j.id, key:'unpaid:'+j.id, fp:j.payment_status }));
   // Drafts that never went out.
   jobs.filter(j=>j.status==='DRAFT' && d(j.updated_at||j.created_at) < new Date(weekAgo))
@@ -15197,9 +15229,11 @@ function jobsMatching(){
 /* What the search box looks in. The app's jobMatchesQuery is the same rule.
    Something typed as a phone number is compared digit by digit, so dashes and
    a country code do not matter; from four digits on, or a house number would
-   find half the phone book. */
+   find half the phone book. The name of a Good / Better / Best option is on
+   the row's pill, so it is found too (the office only). */
 function jobHasText(j, q){
-  if ([(j.customer_name||'') + ' ' + (j.address||''), j.email, j.notes]
+  const option = jobOptionMarks.get(String(j.id))?.label || '';
+  if ([(j.customer_name||'') + ' ' + (j.address||'') + ' ' + option, j.email, j.notes]
     .some(t => (t||'').toLowerCase().includes(q))) return true;
   if (!/^[\d\s().+-]+$/.test(q)) return false;
   const digits = s => String(s||'').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
@@ -15898,9 +15932,12 @@ async function exportQuickBooks(){
     won.map((j,i)=>['FF-'+String(j.id).padStart(4,'0'),j.customer_name,
       dt(j.updated_at||j.created_at),dt(j.updated_at||j.created_at),
       'Fence installation',owedAgainstOf(j).toFixed(2)]));
+  // A card row's id starts with the processor's name, so its first eight said
+  // "stripe-p" for every payment. The end of it is that payment's own.
+  const refNo=p=>/^(stripe|square)-/.test(p.sync_id) ? p.sync_id.slice(-12) : p.sync_id.slice(0,8);
   const ledgerRow=p=>{
     const j=jobBySync(p.job_sync_id);
-    return [j?j.customer_name:'',dt(p.received_at),Math.abs(Number(p.amount)).toFixed(2),p.sync_id.slice(0,8)];
+    return [j?j.customer_name:'',dt(p.received_at),Math.abs(Number(p.amount)).toFixed(2),refNo(p)];
   };
   downloadCsv('quickbooks-payments.csv',
     ['Customer','Payment Date','Amount','Ref No.'],
@@ -17037,7 +17074,8 @@ function jobBySync(sid){ return jobs.find(j=>j.sync_id===sid); }
    the two differ. Hiding the original would make the correction invisible to
    the person it affects, which is the whole thing this is meant to prevent. */
 function shiftWhoName(t){
-  const named = (employees.find(e => e.sync_id === t.employee_sync_id) || {}).name;
+  const is = e => e.sync_id === t.employee_sync_id;
+  const named = (employees.find(is) || (employees.gone || []).find(is) || {}).name;
   if (named) return named;
   // Both of these used to read 'Unknown', in English whatever language the
   // office was in, and that one word hid the difference that matters. A blank
@@ -17711,7 +17749,9 @@ function weekStart(iso){
    shiftCountsForPay, perFootShareFeet, perFootPayForJob, perFootCredits) --
    see docs/OFFICE_SPLIT_PLAN.md. Imported at the top of this module. */
 function isPerFootShift(t){
-  return (employees.find(e => e.sync_id === t.employee_sync_id) || {}).pay_type === 'PER_FOOT';
+  // employees.gone: taken off the crew since, and still paid as they were.
+  const is = e => e.sync_id === t.employee_sync_id;
+  return (employees.find(is) || (employees.gone || []).find(is) || {}).pay_type === 'PER_FOOT';
 }
 /** Credits bucketed the way the timesheet and pay tables bucket shifts: by the
     person's crew record, never their name. Two people called Mike are two
@@ -17796,8 +17836,7 @@ function payWeekRows(shifts, pfWeeks, ot){
     else if (t.hourly_rate) { b.rated += h; b.rate += h * Number(t.hourly_rate); }
     buckets.set(key, b);
   }
-  // Per-foot pay lands in the week the worker's last shift on the finished
-  // job fell in. A credit with no shift that week still gets its own row.
+  // Per-foot pay lands in the week perFootCredits dates it to. A credit with no shift that week still gets its own row.
   (pfWeeks || new Map()).forEach((c, key) => {
     const b = buckets.get(key) || { emp: c.emp, who: c.who, ws: c.ws, hours: 0, rate: 0, rated: 0, shifts: 0 };
     b.perFoot = true; b.pf = c;
@@ -17809,7 +17848,7 @@ function payWeekRows(shifts, pfWeeks, ot){
       const otHrs = Math.max(0, b.hours - ot.otAfter);
       if (b.perFoot) {
         const pf = b.pf || { feet: 0, pay: 0, rate: 0, jobs: 0 };
-        const emp = employees.find(e => e.sync_id === b.emp);
+        const emp = [...employees, ...(employees.gone || [])].find(e => e.sync_id === b.emp);
         const ftRate = pf.rate || Number(emp?.per_foot_rate || 0);
         return { ...b, reg, ot: otHrs, rate: ftRate, perFoot: true, feet: pf.feet, pfJobs: pf.jobs, gross: pf.pay };
       }
@@ -17827,7 +17866,16 @@ function renderPay(ot){
   // the same predicate AND the same arithmetic -- payWeekRows() is the one
   // copy of it -- so the table and the export cannot disagree.
   const done = timesInWholeWeeks().filter(t => isPayableShift(t));
-  const rows = payWeekRows(done, perFootByWeek(perFootCredits(jobs, times, employees, runs)), ot);
+  // The per-foot pay of the person, the job and the weeks in view, as the hours
+  // are. Every credit ever earned used to be listed whatever was picked.
+  const { from, to } = timeRangeBounds();
+  const credits = perFootCredits(jobs, times, employees, runs).filter(c => {
+    if ((timeFilter.who && c.who !== timeFilter.who) || (timeFilter.job && c.jobSyncId !== timeFilter.job)) return false;
+    if (from === null || !c.finishedAt) return true;
+    const ws = weekStart(c.finishedAt), next = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 7);
+    return next.getTime() > from && ws.getTime() < to;
+  });
+  const rows = payWeekRows(done, perFootByWeek(credits), ot);
 
   $('payWeekEmpty').style.display = rows.length ? 'none' : 'block';
   $('payWeekRows').innerHTML = rows.map(r => {
@@ -22187,6 +22235,11 @@ async function renderReports(){
   // The dates it was drawn for: the payroll file asks which per-foot pay is in them.
   window._repExport.from = repFrom.getTime();
   window._repExport.to = repTo.getTime();
+  // And its shifts at any hour: "Early" or "Late" on the report took whole
+  // weeks out of the payroll file.
+  window._repExport.dayTimes = times.filter(t => t.ended_at && inPeriod(t.started_at));
+  window._repExport.offJobs = timesOffJobs;
+  window._repExport.payHidden = timesTable !== 'time_entries' || (employees.length > 0 && !employeesHavePay);
 
   // Async (it may wait on business_report()); nothing below depends on it.
   renderBizReport();
@@ -41578,7 +41631,7 @@ function payrollFiledNotes(filed, weeks, credits, shifts){
   // Somebody switched to hourly, or a job no longer here, earns nothing by the
   // foot now, and that is no reason to name everything they were ever paid.
   const paidByFoot = key => {
-    const [emp, job] = key.split(':'), e = employees.find(x => x.sync_id === emp);
+    const [emp, job] = key.split(':'), e = [...employees, ...(employees.gone || [])].find(x => x.sync_id === emp);
     return e?.pay_type === 'PER_FOOT' && Number(e.per_foot_rate) > 0 && jobBySync(job) ? e : null;
   };
   const found = againstFiled({ filed, weeks, credits, shifts, weekOf, perFoot: isPerFootShift, stillPaid: paidByFoot, hoursOf: paidHoursOf });
@@ -41627,11 +41680,17 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // figure in this file are the same figure. Sharing only the predicate is
   // exactly what let them drift; payWeekRows' own comment has the numbers.
   // Pay worked out from part of the hours is somebody paid short.
-  if (window._repExport?.short || loadWarnings.some(k => ['lwJobs','lwRuns','lwTimes','lwOldTimes'].includes(k))) {
+  if (window._repExport?.short || loadWarnings.some(k => ['lwJobs','lwRuns','lwTimes','lwOldTimes','lwCrewPay'].includes(k))) {
     $('payrollNote').textContent = tr('exportShort');
     return;
   }
-  const inWindow=(window._repExport?.times||[]).filter(t=>isPayableShift(t));
+  // A login that cannot see pay would hand out a file of blank rates with the
+  // per-foot crew in it as hourly.
+  if (window._repExport?.payHidden) {
+    $('payrollNote').textContent = tr('payrollPayHidden');
+    return;
+  }
+  const inWindow=(window._repExport?.dayTimes||window._repExport?.times||[]).filter(t=>isPayableShift(t));
   // Per-foot pay opens its own week. Taken from the shifts alone, a job finished
   // in a week nobody clocked in was in no file, and a crew that never clocks in
   // had nothing to pay; the phone's file has both. a803.
@@ -41657,6 +41716,20 @@ $('exportPayroll').addEventListener('click',async ()=>{
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ');
   const weekOf = at => localDayStr(weekStart(at));
   const payable = (times||[]).filter(t => isPayableShift(t));
+  // Approved hours on a job deleted since: in no file and on no screen. Named,
+  // one entry per person and week, and not paid by themselves: a job deleted as
+  // a duplicate may have the same hours on the other one.
+  const offJobsNote = counts => {
+    const sums = new Map();
+    for (const t of window._repExport?.offJobs||[]) {
+      if (!isPayableShift(t) || isPerFootShift(t) || !counts(t)) continue;
+      const key = t.employee_sync_id + '|' + weekOf(t.started_at);
+      const h = sums.get(key) || { who: shiftWhoName(t), week: weekOf(t.started_at), hours: 0 };
+      h.hours += paidHoursOf(t);
+      sums.set(key, h);
+    }
+    return sums.size ? [tr('payrollOffJobs', [...sums.values()].map(h => h.who + ', ' + fmtHrs(h.hours, 2) + ' h (' + h.week + ')').join('; '))] : [];
+  };
   // An empty file downloaded silently is worse than no file: it reads as "no
   // hours were worked" rather than "nothing has been approved yet".
   if (!inWindow.length && !footInWindow.length) {
@@ -41666,7 +41739,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
     // No file here, so nothing in it to look for when the read failed.
     const older = payrollFiledNotes(filed?.failed ? null : filed, new Set(), footPay, payable);
     const left = moved.filter(c => !older.covers(c));
-    $('payrollNote').textContent = [tr('payrollNothing'), ...older.notes, ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
+    $('payrollNote').textContent = [tr('payrollNothing'), ...offJobsNote(t => asked(t.started_at)), ...older.notes, ...(left.length ? [tr('payrollDatedByCompletion', creditsNamed(left))] : [])].join(' ');
     return;
   }
   // WHAT IT LEFT BEHIND, in numbers. Payroll pays approved hours only --
@@ -41678,7 +41751,9 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // forms select the same rows anyway -- approve_time_entry() nulls
   // rejected_at when it approves, so ended-and-not-approved and
   // ended-and-not-payable differ only on a row no server path can produce.
-  const skipped = (window._repExport?.times||[]).filter(t => t.ended_at && !t.approved_at).length;
+  // Counted over the whole weeks the file covers as well as the dates picked:
+  // a Monday before the first date is in the file's week and was not said.
+  const skippedOf = list => new Set(list.filter(t => t.ended_at && !t.approved_at)).size;
   // WHOLE WEEKS, for the reason payWeekRows gives: overtime is a weekly
   // threshold, so a week this report window happens to cut in half would be
   // exported with an overtime figure that is wrong rather than partial -- and
@@ -41688,6 +41763,8 @@ $('exportPayroll').addEventListener('click',async ()=>{
   // figure that covers more than the dates on the picker is never a surprise.
   const wk = t => weekStart(t).toISOString().slice(0,10);
   const weeks = new Set([...inWindow.map(t => wk(t.started_at)), ...footInWindow.map(c => wk(c.finishedAt))]);
+  const skipped = skippedOf([...(window._repExport?.dayTimes||window._repExport?.times||[]),
+    ...(times||[]).filter(t => weeks.has(wk(t.started_at)))]);
   const approved = (times||[]).filter(t => isPayableShift(t) && weeks.has(wk(t.started_at)));
   // Per-foot pay for the jobs finished in those same weeks. Without this a
   // PER_FOOT crew member exports as nothing: their hourly_rate really is 0,
@@ -41720,6 +41797,7 @@ $('exportPayroll').addEventListener('click',async ()=>{
   const twice = countPaidTwice(approved);
   if (twice) notes.push(tr('payOverlapLine', twice));
   if (skipped) notes.push(tr('payrollExcludedLine', skipped));
+  notes.push(...offJobsNote(t => weeks.has(wk(t.started_at))));
   if (rows.length) notes.push(tr('payrollWholeWeeks',
     localDayStr(new Date(Math.min(...rows.map(r => +r.ws))))));
   if (rows.some(r => !r.rate)) notes.push(tr('payrollBlankRate'));

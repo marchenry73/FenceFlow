@@ -70,10 +70,10 @@ Deno.serve(async (req) => {
   if (doorError) console.error(`${FN}: door`, doorError.message);
   if (doorError || open !== true) return json({ error: "unauthorized" }, 401);
 
-  const mailKey = Deno.env.get("MAIL_API_KEY") ?? "";
-  const mailFrom = Deno.env.get("MAIL_FROM") ?? "";
-  const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
-  const officeUrl = `${Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com"}/dashboard.html`;
+  const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
+  const mailFrom = (Deno.env.get("MAIL_FROM") ?? "").trim();
+  const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
+  const officeUrl = `${(Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com"}/dashboard.html`;
   if (!mailKey || !mailFrom) {
     console.error(`${FN}: MAIL_API_KEY/MAIL_FROM not set; refusing to run.`);
     return json({ error: "mail not configured" }, 503);

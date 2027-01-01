@@ -39,7 +39,7 @@ function page(view = {}, { employees = CREW } = {}) {
   const P = load(["jobsMatching", "jobMatchesView", "jobHasText", "jobWhoWhen", "jobOnPerson", "jobInDates",
     "openAssignmentsFor", "localDayInput", "renderJobWhoPicker"], {
     jobs: JOBS, jobView, jobAssignments: ASSIGN, employees, d: (s) => (s ? new Date(s) : null),
-    tr: (k) => k, esc: String, $: () => box,
+    tr: (k) => k, esc: String, $: () => box, jobOptionMarks: new Map(),
   });
   return { P, box, jobView, ids: () => P.jobsMatching().map((j) => j.id) };
 }

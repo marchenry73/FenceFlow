@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { firstTelling, recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, readJobForMoney } from "../_shared/record-payment.ts";
+import { firstTelling, recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -809,7 +809,7 @@ async function notifyPaid(admin: any, job: any, justPaid: number, totalPaid: num
  * an email, and the failure is logged where it happened.
  */
 async function askForReceipt(paymentId: unknown) {
-  const secret = Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "";
+  const secret = (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
   const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
   if (!secret || !base) {
     console.error("stripe-webhook: no receipt sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set");
@@ -939,6 +939,12 @@ Deno.serve(async (req) => {
     console.error("STRIPE_WEBHOOK_SECRET is not set; refusing to trust any event.");
     return new Response("Webhook not configured", { status: 500 });
   }
+  // A value of only spaces or a line end (a blank paste) is not a secret
+  // either: it is a key anybody can guess.
+  if (!signingSecret.trim()) {
+    console.error("STRIPE_WEBHOOK_SECRET is blank; refusing to trust any event.");
+    return new Response("Webhook not configured", { status: 500 });
+  }
 
   // The TEST endpoint's signing secret, and only if somebody deliberately set
   // it.
@@ -961,7 +967,7 @@ Deno.serve(async (req) => {
   // out it was unset could sign their own events. A deployment with only
   // STRIPE_WEBHOOK_SECRET_TEST set is still a deployment with no live secret,
   // and still refuses everything with 500.
-  const testSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET_TEST") ?? "";
+  const testSecret = (Deno.env.get("STRIPE_WEBHOOK_SECRET_TEST") ?? "").trim();
 
   const raw = await req.text();
   const signature = req.headers.get("stripe-signature");
@@ -1396,7 +1402,10 @@ Deno.serve(async (req) => {
         }
 
         const amount = minorToMajor(jobShare(Number(dispute.amount ?? 0), request), String(dispute.currency ?? "usd"));
-        const closed = event.type === "charge.dispute.closed";
+        // By the status too: Stripe promises no order, and "funds reinstated"
+        // arriving after "closed" opened a won dispute again for good.
+        const closed = event.type === "charge.dispute.closed" ||
+          ["won", "lost", "warning_closed"].includes(String(dispute.status ?? ""));
 
         await mustWrite("record the dispute on the job",
           admin.from("jobs").update({
@@ -1441,6 +1450,7 @@ Deno.serve(async (req) => {
               reference: String(dispute.id ?? ""),
               recorded_by: "Stripe",
             }, { onConflict: "company_id,sync_id" }));
+          await raiseStatusAfterMoneyCameBack(admin, request.company_id, request.job_sync_id);
         }
 
         // Told, not left to a bank statement. Same channel as a payment

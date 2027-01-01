@@ -145,8 +145,9 @@ Deno.serve(async (req) => {
   // the device id -- reversible by anyone with a rainbow table of 16-hex
   // strings -- and it would be stable, so the table would quietly fill with
   // weak hashes that a later fix could not undo. Refusing is the safe
-  // direction: no pepper, no demo.
-  if (!url || !service || !pepper) {
+  // direction: no pepper, no demo. Blank is no pepper either; it is only asked,
+  // never trimmed, because another pepper would forget every device on file.
+  if (!url || !service || !pepper.trim()) {
     return json({ error_code: "not_configured", message: "the server is not configured" }, 503);
   }
 

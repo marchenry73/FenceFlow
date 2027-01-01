@@ -185,13 +185,13 @@ Deno.serve(async (req) => {
       throw e;
     }
 
-    const site = Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com";
+    const site = (Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com";
     const redirectTo = `${site}/welcome.html`;
 
-    const mailKey = Deno.env.get("MAIL_API_KEY");
-    const mailFrom = Deno.env.get("MAIL_FROM");
-    const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
-    const fromName = Deno.env.get("MAIL_FROM_NAME") ?? "FenceFlowApp";
+    const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
+    const mailFrom = (Deno.env.get("MAIL_FROM") ?? "").trim();
+    const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
+    const fromName = (Deno.env.get("MAIL_FROM_NAME") ?? "").trim() || "FenceFlowApp";
 
     let sentVia = "supabase";
 

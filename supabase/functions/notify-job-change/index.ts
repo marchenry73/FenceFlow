@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     // in a trigger definition, just to say "a job changed". This secret can do
     // exactly one thing -- ask for a notification to be sent -- so leaking it
     // costs a spam notification rather than the whole database.
-    const expected = Deno.env.get("NOTIFY_TRIGGER_SECRET");
+    const expected = (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
     if (!expected) {
       // Fail closed. A missing secret must never mean "let everyone in".
       console.error("NOTIFY_TRIGGER_SECRET is not set; refusing to run.");

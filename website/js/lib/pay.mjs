@@ -138,7 +138,13 @@ export function perFootPayForJob(jobFeet, workers, rate, completed){
    made just before the change left it for that later week, so the export
    names it there (payrollDatedByCompletion) instead of dropping it unsaid. */
 /** One credit per PER_FOOT worker per COMPLETED job: their share and pay,
-    dated by the job's completion (the old rule before the cutover, above). */
+    dated by the job's completion (the old rule before the cutover, above).
+
+    SOMEBODY TAKEN OFF THE CREW STILL EARNED IT. The page keeps them beside the
+    list (`emps.gone`, deleted_at set) and not in it. Read without them, a job
+    two people built paid the one still here for both halves. A job nobody
+    clocked on is theirs only if it was finished before they were taken off:
+    after that somebody else built it. */
 export function perFootCredits(jobsIn, shifts, emps, allRuns){
   const PAY_BY_COMPLETION_SINCE = '2027-01-03T00:00:00Z';
   const earnedBy = (completedAt, lastShiftEnd) => {
@@ -151,14 +157,15 @@ export function perFootCredits(jobsIn, shifts, emps, allRuns){
     const by = earnedBy(completedAt, lastShiftEnd);
     return (by === 'completion' ? completedAt : by === 'shift' ? lastShiftEnd : updatedAt) || null;
   };
-  const out = [];
+  const out = [], people = [...(emps || []), ...((emps || []).gone || [])];
   (jobsIn || []).forEach(j => {
     if (j.status !== 'COMPLETED' || j.deleted_at) return;
     const mine = (shifts || []).filter(t => t.job_sync_id === j.sync_id && t.employee_sync_id && shiftCountsForPay(t));
     let crew = [...new Set(mine.map(t => t.employee_sync_id))];
     if (!crew.length && j.assigned_employee_sync_id) crew = [j.assigned_employee_sync_id];
-    const pf = crew.map(sid => (emps || []).find(e => e.sync_id === sid))
-      .filter(e => e && e.pay_type === 'PER_FOOT');
+    const pf = crew.map(sid => people.find(e => e.sync_id === sid))
+      .filter(e => e && e.pay_type === 'PER_FOOT')
+      .filter(e => !e.deleted_at || mine.length || Date.parse(j.completed_at) <= Date.parse(e.deleted_at));
     if (!pf.length) return;
     const feet = jobBuiltFeet(j, allRuns);
     pf.forEach(e => {
