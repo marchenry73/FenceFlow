@@ -14,7 +14,7 @@ const JOBS = [
   { id: 3, customer_name: "Cy", address: null, phone: null, email: "cy@other.test", notes: "dog" },
 ];
 const find = (q) => load(["jobHasText", "jobsMatching"], {
-  jobs: JOBS, jobView: { q, status: "ALL", view: "ALL" }, jobMatchesView: () => true,
+  jobs: JOBS, jobView: { q, status: "ALL", view: "ALL" }, jobMatchesView: () => true, jobOptionMarks: new Map(),
 }).jobsMatching().map((j) => j.id);
 
 test("a name or a street, as before", () => {

@@ -15228,9 +15228,12 @@ function jobsMatching(){
 /* What the search box looks in. The app's jobMatchesQuery is the same rule.
    Something typed as a phone number is compared digit by digit, so dashes and
    a country code do not matter; from four digits on, or a house number would
-   find half the phone book. */
+   find half the phone book. The office also looks in a Good / Better / Best
+   option's name, the one on its pill (the phone's list does not carry it):
+   "Better" finds every Better. */
 function jobHasText(j, q){
-  if ([(j.customer_name||'') + ' ' + (j.address||''), j.email, j.notes]
+  const option = jobOptionMarks.get(String(j.id))?.label;
+  if ([(j.customer_name||'') + ' ' + (j.address||''), j.email, j.notes, option]
     .some(t => (t||'').toLowerCase().includes(q))) return true;
   if (!/^[\d\s().+-]+$/.test(q)) return false;
   const digits = s => String(s||'').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
