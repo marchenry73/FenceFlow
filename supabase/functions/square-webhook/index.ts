@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
+import { coversAnOpenDispute, currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, recordRefundCameBack, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -96,6 +96,15 @@ async function quietly(what: string, push: () => Promise<void>): Promise<void> {
   }
 }
 
+/** Every company connected to this Square account: see connectionFor. */
+async function connectionsFor(admin: any, merchantId: string): Promise<any[]> {
+  return await mustRead("look for the Square connection", admin
+    .from("payment_connections")
+    .select("company_id, external_id, access_token, refresh_token, token_expires_at")
+    .eq("processor", "square")
+    .eq("external_id", merchantId)) ?? [];
+}
+
 /**
  * The connection a Square account belongs to, or null when we have none.
  *
@@ -106,12 +115,37 @@ async function quietly(what: string, push: () => Promise<void>): Promise<void> {
  * still holds a token is preferred, because a dispute needs it.
  */
 async function connectionFor(admin: any, merchantId: string): Promise<any | null> {
-  const rows = await mustRead("look for the Square connection", admin
-    .from("payment_connections")
-    .select("company_id, external_id, access_token, refresh_token, token_expires_at")
-    .eq("processor", "square")
-    .eq("external_id", merchantId));
-  return (rows ?? []).find((c: any) => c.access_token) ?? rows?.[0] ?? null;
+  const rows = await connectionsFor(admin, merchantId);
+  return rows.find((c: any) => c.access_token) ?? rows[0] ?? null;
+}
+
+/**
+ * The order a Square payment was for, '' when Square knows no such payment.
+ * Asked with the connected account's own token.
+ *
+ * Not knowing is not the same as its not being ours: a busy Square or an
+ * expired token throws, the event answers 500, and Square sends it again.
+ */
+async function orderOfPayment(admin: any, conn: any, paymentId: string): Promise<string> {
+  const host = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production"
+    ? "https://connect.squareup.com"
+    : "https://connect.squareupsandbox.com";
+  const token = await currentSquareToken(admin, conn, {
+    host, fetch,
+    clientId: Deno.env.get("SQUARE_APPLICATION_ID"),
+    clientSecret: Deno.env.get("SQUARE_APPLICATION_SECRET"),
+  });
+  const payRes = await fetch(`${host}/v2/payments/${paymentId}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Square-Version": "2025-01-23",
+    },
+  });
+  if (!payRes.ok && payRes.status !== 404) {
+    throw new Error("Square would not say which payment this is about: " + payRes.status);
+  }
+  const payBody = await payRes.json().catch(() => ({}));
+  return String(payBody?.payment?.order_id ?? "").trim();
 }
 
 const b64url = (o: unknown) =>
@@ -286,16 +320,23 @@ Deno.serve(async (req) => {
     // makes a new order for every refund, and refund.order_id names that one. It
     // was looked up among our payment requests, matched none, and was answered
     // "not ours": the job went on showing the money as paid. The payment's own
-    // ledger row carries Square's payment id and the job. A refund on a card
-    // taken at the counter has no such row and is not ours to record.
+    // ledger row carries Square's payment id and the job, whichever of the
+    // companies on this Square account took it. No row can also mean a payment
+    // whose own event has not been booked yet, so Square is asked which order
+    // it was for. A refund on a card taken at the counter is for an order we
+    // never made and is not ours to record.
     if (type === "refund.created" || type === "refund.updated") {
       const refund = event?.data?.object?.refund;
-      if (!refund || String(refund.status ?? "") !== "COMPLETED") {
+      // One that was refused gives back what he recorded on the phone meanwhile.
+      const refundStatus = String(refund?.status ?? "");
+      const cameBack = refundStatus === "FAILED" || refundStatus === "REJECTED";
+      if (refundStatus !== "COMPLETED" && !cameBack) {
         return new Response("not a completed refund");
       }
       const merchantId = String(event?.merchant_id ?? "");
       if (!merchantId) return new Response("no merchant on the event");
-      const conn = await connectionFor(admin, merchantId);
+      const conns = await connectionsFor(admin, merchantId);
+      const conn = conns.find((c: any) => c.access_token) ?? conns[0];
       if (!conn?.company_id) return new Response("no company for that merchant");
 
       const refundedPayment = String(refund.payment_id ?? "").trim();
@@ -303,11 +344,23 @@ Deno.serve(async (req) => {
         ? await mustRead("look for the Square payment being refunded", admin
           .from("payment_records")
           .select("job_sync_id, company_id")
-          .eq("company_id", conn.company_id)
+          .in("company_id", conns.map((c: any) => c.company_id))
           .eq("sync_id", "square-" + refundedPayment)
           .limit(1))
         : [];
-      const orderId = String(refund.order_id ?? "").trim();
+      // One company's token may have died while the other's still answers.
+      let asked = "", unanswered: unknown = null;
+      if (!booked?.length && refundedPayment) {
+        for (const c of conns.filter((c: any) => c.access_token)) {
+          try {
+            asked = await orderOfPayment(admin, c, refundedPayment);
+            unanswered = null;
+            break;
+          } catch (e) { unanswered = e; }
+        }
+        if (unanswered) throw unanswered;
+      }
+      const orderId = asked || String(refund.order_id ?? "").trim();
       const requests = booked?.length || !orderId ? booked
         : await mustRead("look for the Square payment this is about", admin
           .from("job_payments")
@@ -319,16 +372,17 @@ Deno.serve(async (req) => {
       const request = requests?.[0];
       if (!request?.job_sync_id) return new Response("not a FenceFlowApp payment request");
 
-      const outcome = await recordRefund(admin, {
+      const outcome = await (cameBack ? recordRefundCameBack : recordRefund)(admin, {
         companyId: request.company_id ?? conn.company_id,
         jobSyncId: request.job_sync_id,
+        madeAt: Date.parse(String(refund.created_at ?? "")),
         amount: minorToMajor(Number(refund?.amount_money?.amount ?? 0), String(refund?.amount_money?.currency ?? "USD")),
         refundId: String(refund.id ?? ""),
         processor: "square",
         reason: String(refund.reason ?? ""),
         liveMode: String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production",
       });
-      return new Response(outcome.reason);
+      return new Response(outcome?.reason ?? "the refund did not go through");
     }
 
     // ---- a customer disputed a charge --------------------------------
@@ -340,7 +394,8 @@ Deno.serve(async (req) => {
     // the seller loses (LOST) or accepts (ACCEPTED) the dispute, and returns
     // it if the seller wins (WON). Booked through the same recordRefund path
     // a refund uses, so money leaves a job one way, not two.
-    if (type === "dispute.created" || type === "dispute.state.updated" || type === "dispute.evidence.added") {
+    if (type === "dispute.created" || type === "dispute.state.updated" || type === "dispute.evidence.added" ||
+      type === "dispute.evidence.created") { // "added" under its newer name
       const dispute = event?.data?.object?.dispute;
       if (!dispute) return new Response("no dispute on the event");
 
@@ -354,29 +409,7 @@ Deno.serve(async (req) => {
       // connected account's token the payment itself was taken with.
       const paymentId = String(dispute?.disputed_payment?.payment_id ?? "");
       if (!paymentId || !conn.access_token) return new Response("no payment on the dispute");
-
-      const host = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production"
-        ? "https://connect.squareup.com"
-        : "https://connect.squareupsandbox.com";
-      const token = await currentSquareToken(admin, conn, {
-        host, fetch,
-        clientId: Deno.env.get("SQUARE_APPLICATION_ID"),
-        clientSecret: Deno.env.get("SQUARE_APPLICATION_SECRET"),
-      });
-      const payRes = await fetch(`${host}/v2/payments/${paymentId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Square-Version": "2025-01-23",
-        },
-      });
-      // Not knowing which payment it was is not the same as its not being
-      // ours: a busy Square or an expired token answered 200 here, and the
-      // chargeback reached nobody. Only "no such payment" is an answer.
-      if (!payRes.ok && payRes.status !== 404) {
-        throw new Error("Square would not say which payment is disputed: " + payRes.status);
-      }
-      const payBody = await payRes.json().catch(() => ({}));
-      const orderId = String(payBody?.payment?.order_id ?? "").trim();
+      const orderId = await orderOfPayment(admin, conn, paymentId);
       if (!orderId) return new Response("could not resolve the disputed payment to an order");
 
       const requests = await mustRead("look for the Square payment this is about", admin
@@ -400,7 +433,20 @@ Deno.serve(async (req) => {
       const liveMode = String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production";
       const disputeId = String(dispute?.dispute_id ?? dispute?.id ?? paymentId);
 
-      await mustWrite("record the dispute on the job",
+      // An old telling that came late: it would open a decided dispute again for
+      // good. Won, lost and accepted are final at Square, so nothing is hidden;
+      // a closed inquiry is not, because the bank can still make it a dispute.
+      // The same dispute is the one opened at the same moment.
+      const openedAt = Date.parse(String(dispute.created_at ?? ""));
+      const known = await mustRead("read the dispute on the job", admin.from("jobs")
+        .select("dispute_opened_at, dispute_closed_at, dispute_status")
+        .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
+      if (!closed && ["WON", "LOST", "ACCEPTED"].includes(String(known?.dispute_status ?? "")) &&
+          Date.parse(String(known.dispute_opened_at)) === openedAt) {
+        return new Response("this dispute is already decided");
+      }
+
+      if (!coversAnOpenDispute(known, openedAt, closed)) await mustWrite("record the dispute on the job",
         admin.from("jobs").update({
           dispute_opened_at: new Date(dispute.created_at ? Date.parse(dispute.created_at) : Date.now()).toISOString(),
           dispute_closed_at: closed ? new Date().toISOString() : null,

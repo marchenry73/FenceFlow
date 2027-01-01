@@ -102,6 +102,8 @@ const STYLE = `
   svg{display:block;margin:6px 0;break-inside:avoid}
   .posts{margin:10px 0}
   .posts p{margin:4px 0;break-inside:avoid;overflow-wrap:anywhere}
+  .weekday h2{break-after:avoid}
+  .weekday tr{break-inside:avoid}
   @media print{body{padding:0}}
 `;
 
@@ -113,7 +115,7 @@ function head(m, fx, title) {
   <div class="co">${c.logo ? `<img src="${esc(c.logo)}" alt="">` : ''}
     <div><b>${esc(c.name || '')}</b>${contact ? `<span class="muted">${contact}</span>` : ''}</div></div>
   <div class="doc"><h1>${esc(title)}</h1>
-    <div>${esc(t('paperNo', m.ref))}</div>
+    ${m.ref ? `<div>${esc(t('paperNo', m.ref))}</div>` : ''}
     <div class="muted">${esc(t('paperDated', m.printedOn))}</div></div>
 </header>`;
 }
@@ -148,6 +150,9 @@ function page(lang, title, body) {
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
 <title>${title}</title><style>${STYLE}</style></head><body>${body}</body></html>`;
 }
+
+/** For the week's sheet (week-sheet.mjs): the same paper, with no number on it. */
+export { head as paperHead, page as paperPage };
 
 /**
  * The customer's bill. m: {lang, company:{name, phone, email, logo}, ref,

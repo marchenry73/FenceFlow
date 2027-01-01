@@ -3055,6 +3055,7 @@
             <!-- The week by crew (js/lib/cal-crew.mjs): a row per person.
                  Shown in the week only; remembered like the view. -->
             <button class="btn btn-sm btn-grey" id="calCrewToggle" data-t="calCrewBtn" aria-pressed="false" style="display:none">By crew</button>
+            <button class="btn btn-sm btn-grey" id="calPrint" data-t="calPrintBtn" style="display:none">Print week</button>
             <button class="btn btn-sm btn-grey" id="calPrev" aria-label="Previous month" data-t-title="calPrevTitle" title="Previous month">‹</button>
             <button class="btn btn-sm btn-grey" id="calToday" data-t="calTodayBtn">Today</button>
             <button class="btn btn-sm btn-grey" id="calNext" aria-label="Next month" data-t-title="calNextTitle" title="Next month">›</button>
@@ -3299,6 +3300,19 @@
              JS below instead of the page's generic msg() helper, which only
              ever sets textContent -- the 503 case needs an actual button. -->
         <div id="crewInviteNotice" class="msg"></div>
+      </div>
+
+      <!-- The team code (supabase_r18_join_door.sql): what an installer types
+           under "Join the team". loadTeamCode() shows it only to who may see it. -->
+      <div class="panel" id="teamCodePanel" style="margin-top:12px;display:none">
+        <h2 style="margin:0 0 6px" data-t="teamCodeHead">Team code</h2>
+        <p class="sub" style="margin-top:0" data-t="teamCodeBody">Somebody new installs the app, creates an account, taps "Join the team" and enters this code. They start as Crew. Anyone who has the code can join, so give it only to your own people.</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <code id="teamCodeValue" style="font-family:ui-monospace,monospace;background:var(--surface);border:1px solid var(--line);padding:8px 12px;border-radius:6px;overflow-wrap:anywhere;user-select:all"></code>
+          <button class="btn btn-sm" type="button" id="teamCodeCopy" data-t="empCopyCodeBtn">Copy code</button>
+          <button class="btn btn-sm btn-grey" type="button" id="teamCodeReplace" style="display:none" data-t="teamCodeReplaceBtn">Replace code</button>
+        </div>
+        <div class="msg" id="teamCodeMsg"></div>
       </div>
 
       <!-- Crew asking to see a job they are not on (supabase_crew_job_scope.sql).
@@ -5656,6 +5670,8 @@
     </div>
     <div class="panel" id="custMoneyPanel"><h2 data-t="custSecMoney">Money</h2>
       <div id="custMoney"></div>
+      <button class="btn btn-sm btn-grey" id="custStatement" type="button" style="margin-top:10px;min-height:44px" data-t="stBtn">Statement (PDF)</button>
+      <div class="msg" id="custStMsg" role="status"></div>
       <h3 style="margin:14px 0 0" data-t="custSecPayments">Payments received</h3>
       <div id="custPayments"></div>
     </div>
@@ -6402,6 +6418,8 @@ import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } f
 import { readOptionGroups, optionMarks, optionMarkWords, optionCsvCell } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
+import { weekSheetDays, weekSheetHtml } from './js/lib/week-sheet.mjs';
+import { statementOf, customerStatementHtml } from './js/lib/statement.mjs';
 import { postLayout } from './js/lib/post-layout.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
@@ -11194,6 +11212,7 @@ const JOB_COLUMNS = [
 let jobAssignments = [];   // open rows only (ended_at is null)
 let accessRequests = [];   // PENDING, plus anything answered in the last ACCESS_ANSWERED_SHOWN_MS
 let crewRoster = [];       // crew_roster(), only when the employees read cannot be the whole crew
+let crewRosterUnread = false; // it was asked for and failed: some names on jobs are unknown here
 let crewAccessReady = false;
 // Crew days off (r129): the rows, 'syncId|YYYY-MM-DD' keys, and whether the
 // database answered at all (loadCrewDaysOff).
@@ -11349,6 +11368,7 @@ async function loadJobCrewAccess(){
     // The roster only widens the pickers; without it they fall back to the
     // employees read, which is what they showed before.
     crewRoster = (roster && !roster.error) ? (roster.data || []) : [];
+    crewRosterUnread = !!(roster && roster.error);
     if (isNotDeployedYet(a.error) || isNotDeployedYet(r.error)) return { error: null };
     if (a.error || r.error) return { error: a.error || r.error };
     jobAssignments = a.data || [];
@@ -12220,6 +12240,7 @@ async function loadBilling(){
   renderBilling();
   // Not awaited: Stripe's answer must not hold up the rest of the tab.
   loadPlanEnd().catch(e => console.error('loadPlanEnd threw:', e));
+  loadTeamCode().catch(e => console.error('loadTeamCode threw:', e));
   await loadJobPayments();
   await loadSeats();
   await loadDeviceKeys();
@@ -12376,8 +12397,8 @@ async function loadSeats(){
   const owner = profile?.role === 'OWNER';
 
   // Removing the wrong person must not be a one-way door. Before this, Remove
-  // did not actually revoke anything -- the invite code is the company id and
-  // never changes, so the person walked straight back in. Now it is
+  // did not actually revoke anything -- the invite code was the company id and
+  // never changed, so the person walked straight back in. Now it is
   // remembered, which means there has to be somewhere to change your mind.
   if (owner) {
     const { data: gone } = await db.rpc('removed_people');
@@ -12485,6 +12506,60 @@ async function loadSeats(){
       msg('seatMsg', tr('seatRemovedOk', who), 'ok');
       try { await loadSeats(); } catch (e) { /* removed; the list catches up on the next load */ }
     }));
+}
+
+/* The team code: what lets somebody join as crew (r18). crew_join_code() is
+   refused without SHARE_INVITE_CODE and rotate_join_code() to anybody but the
+   owner; the panel and its Replace button only mirror that. */
+let teamCode = '', teamCodeAsk = 0;
+function showTeamCode(code){
+  teamCode = code;
+  $('teamCodeValue').textContent = code;
+  $('teamCodeValue').style.display = code ? '' : 'none';
+  $('teamCodeCopy').disabled = $('teamCodeReplace').disabled = !code;
+  $('teamCodeReplace').style.display = profile?.role === 'OWNER' ? '' : 'none';
+  $('teamCodePanel').style.display = '';
+}
+/** The code that works now, on screen; '' when it could not be read, null when
+    a newer request overtook this one and nothing is known yet. */
+async function loadTeamCode(){
+  if (!hasPerm('SHARE_INVITE_CODE')) { $('teamCodePanel').style.display = 'none'; return ''; }
+  const mine = ++teamCodeAsk;
+  let data, error;
+  try { ({ data, error } = await db.rpc('crew_join_code')); } catch (e) { error = e; }
+  if (mine !== teamCodeAsk) return null;
+  // Not on this database: nothing to show, as with the product keys below.
+  if (error && /could not find the function|in the schema cache|PGRST20[0-9]/i.test(error.message + ' ' + error.code)) return '';
+  showTeamCode(error ? '' : String(data || ''));
+  if (teamCode) $('teamCodeMsg').className = 'msg';
+  else {
+    console.error('loadTeamCode failed:', error);
+    // Not msg(): this runs at every page load, and a toast about it is noise.
+    $('teamCodeMsg').textContent = tr('teamCodeUnread');
+    $('teamCodeMsg').className = 'msg err';
+  }
+  return teamCode;
+}
+async function copyTeamCode(){
+  if (!teamCode) return;
+  try {
+    await navigator.clipboard.writeText(teamCode);
+    msg('teamCodeMsg', tr('teamCodeCopied'), 'ok');
+  } catch (e) { msg('teamCodeMsg', tr('teamCodeCopyFailed'), 'err'); }
+}
+async function replaceTeamCode(){
+  const old = teamCode;
+  if (!old || !(await ask({ title: tr('teamCodeReplaceQ'), body: tr('teamCodeReplaceBody'),
+    confirmLabel: tr('teamCodeReplaceBtn'), danger: true }))) return;
+  $('teamCodeCopy').disabled = $('teamCodeReplace').disabled = true;
+  let data, error;
+  try { ({ data, error } = await db.rpc('rotate_join_code')); } catch (e) { error = e; }
+  if (!error && data) { teamCodeAsk++; showTeamCode(String(data)); }
+  // The answer can be lost after the code was changed: what is on screen must
+  // be the one that works, so it is asked again before anything is said.
+  else if (!((await loadTeamCode()) ?? (await loadTeamCode()))) return;
+  if (teamCode !== old) return msg('teamCodeMsg', tr('teamCodeReplaced'), 'ok');
+  msg('teamCodeMsg', tr('teamCodeReplaceFailed', plainError(error?.message || '') || tr('errNetwork')), 'err');
 }
 
 /* Product keys. mint_device_key, revoke_device_key and list_device_keys each
@@ -14784,6 +14859,7 @@ const custJobName = j => j.address || j.customer_name || tr('jobUntitled');
 async function openCustomer(job){
   if (!job) return;
   const page = custPage = { job, mail: null, mailMissed: false, paid: null };
+  $('custStMsg').className = 'msg'; $('custStMsg').textContent = '';
   paintCustomer();
   $('custOverlay').classList.add('on');
   const { sure } = jobsOfCustomer(job, jobs);
@@ -15054,11 +15130,7 @@ async function printJobPaper(kind){
   if (!w) return say('paperBlocked');
   $('paperMsg').className = 'msg'; $('paperMsg').textContent = '';
   try { w.document.body.textContent = tr('paperPreparing'); } catch (e) { /* nothing to show it in yet */ }
-  let company = { name: '', phone: '', logo: null };
-  try {
-    const [facts, logo] = await Promise.all([quoteSendCompanyFacts(), companyLogoUrl()]);
-    company = { name: facts.companyName, phone: facts.companyPhone, logo };
-  } catch (e) { console.warn('paper heading not read', e); }
+  const company = await paperCompany();
   if (w.closed) return;
   if (openJob !== j) { w.close(); return; }
   const base = { lang: LANG, company, ref: invoiceNo(j.id), printedOn: new Date().toLocaleDateString(dateLocale()), sides: paperSides(j) };
@@ -15086,6 +15158,20 @@ async function printJobPaper(kind){
         .map(p => String(p.description || '').trim()).filter(Boolean),
     }, fx);
   }
+  await showPaper(w, html);
+}
+
+/** The heading of a paper. What could not be read is left off it. */
+async function paperCompany(){
+  try {
+    const [facts, logo] = await Promise.all([quoteSendCompanyFacts(), companyLogoUrl()]);
+    return { name: facts.companyName, phone: facts.companyPhone, logo };
+  } catch (e) { console.warn('paper heading not read', e); }
+  return { name: '', phone: '', logo: null };
+}
+
+/** Puts a paper in the window opened for it, and asks to print it. */
+async function showPaper(w, html){
   // Parsed, not written: nothing on this page writes markup into a document
   // (tests/mail-render). Scripts in parsed markup never run, and there are none.
   const paper = new DOMParser().parseFromString(html, 'text/html');
@@ -15096,6 +15182,65 @@ async function printJobPaper(kind){
   await Promise.race([Promise.all(waits), new Promise(res => setTimeout(res, 3000))]);
   if (!w.closed) { w.focus(); w.print(); }
 }
+
+/** One customer's jobs, what they paid and what is left: js/lib/statement.mjs.
+    The jobs this page counts as theirs, never the "maybe" ones. */
+async function printStatement(){
+  if (!custPage || !canSeeMoney()) return;
+  const say = (text, kind = 'err') => msg('custStMsg', text, kind);
+  // A job, an order or a price missing here is money missing on the sheet.
+  if (['lwJobs', 'lwOrders', 'lwItems'].some(k => loadWarnings.includes(k))) return say(tr('stUnread'));
+  if (custPage.paid === null) return say(tr('stWait'));
+  // The row as it is now: a reload behind this sheet makes new ones.
+  const job = jobs.find(j => j.id === custPage.job.id) || custPage.job;
+  const { sure } = jobsOfCustomer(job, jobs);
+  const st = statementOf(sure, custPage.paid ? payments : [], { total: contractTotalOf, kept: cancelledKeptOf, paid: netPaid });
+  const names = list => list.map(custJobName).join('; ');
+  const leftOut = st.leftOut.length ? tr('stLeftOut', names(st.leftOut.map(x => x.j))) : '';
+  if (!st.jobs.length) return say(leftOut || tr('stNothing'));
+  const customer = nextJobFor(job, sure);
+  // Opened in the click itself, or the browser takes it for a pop-up.
+  const w = window.open('', '_blank');
+  if (!w) return say(tr('paperBlocked'));
+  const check = [leftOut, st.markedPaid.length ? tr('stMarkedPaid', names(st.markedPaid)) : '',
+    st.disputed.length ? tr('stDisputed', names(st.disputed)) : '', st.payments ? '' : tr('stNoList')].filter(Boolean).join(' ');
+  say(check, check ? 'err' : 'ok');
+  try { w.document.body.textContent = tr('paperPreparing'); } catch (e) { /* nothing to show it in yet */ }
+  const company = await paperCompany();
+  if (w.closed) return;
+  await showPaper(w, customerStatementHtml({ lang: LANG, company, printedOn: new Date().toLocaleDateString(dateLocale()), st,
+    customer: { name: customer.customer_name, phone: customer.phone, email: customer.email } }, { t: tr, esc, money, day: paperDay }));
+}
+$('custStatement').addEventListener('click', printStatement);
+
+/** The week on screen as one sheet: js/lib/week-sheet.mjs. */
+async function printWeek(){
+  const from = calWeekStart(calMonth);
+  const dates = Array.from({ length: 7 }, (_, i) => localIso(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i)));
+  // The schedule's own rule (renderCal): who goes is known once the crew was read.
+  const crewKnown = crewAccessReady && hasPerm('SCHEDULE_AND_ASSIGN');
+  const people = crewKnown && crewDaysOffReady ? assignableWorkers(employees, crewRoster) : [];
+  const days = weekSheetDays(dates, jobs, {
+    dayOf: localDayInput, asked: askedToCancel,
+    crewOf: crewKnown ? j => jobCrewList(j, jobAssignments, workerBySync) : null,
+    offOn: day => people.filter(p => isOff(crewDaysOffKeys, p.sync_id, day)).map(p => p.name || tr('jobCrewUnnamed')),
+  });
+  if (!days.some(x => x.jobs.length)) return msg('calMsg', tr('weekEmpty'), 'err');
+  // Opened in the click itself, or the browser takes it for a pop-up.
+  const w = window.open('', '_blank');
+  if (!w) return msg('calMsg', tr('paperBlocked'), 'err');
+  msg('calMsg', '', 'ok');
+  try { w.document.body.textContent = tr('paperPreparing'); } catch (e) { /* nothing to show it in yet */ }
+  const company = await paperCompany();
+  if (w.closed) return;
+  const words = (day, how) => { const [y, m, dd] = day.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(dateLocale(), how); };
+  await showPaper(w, weekSheetHtml({ lang: LANG, company, printedOn: new Date().toLocaleDateString(dateLocale()), days,
+    title: words(dates[0], { month:'short', day:'numeric' }) + ' – ' + words(dates[6], { month:'short', day:'numeric', year:'numeric' }),
+    short: crewRosterUnread || crewDaysOffStale
+      || ['lwJobs', 'lwRuns', 'lwCrewOnJobs', 'lwCancelAsks'].some(k => loadWarnings.includes(k)),
+  }, { t: tr, esc, sides: paperSides, dayName: day => words(day, { weekday:'long', month:'long', day:'numeric' }) }));
+}
+$('calPrint').addEventListener('click', printWeek);
 $('j_paper_invoice').addEventListener('click', () => printJobPaper('invoice'));
 $('j_paper_work').addEventListener('click', () => printJobPaper('work'));
 $('custClose').addEventListener('click', closeCustomer);
@@ -16258,6 +16403,7 @@ function renderCal(){
   // without them every job would sit under "Nobody booked yet".
   const crewKnown = crewAccessReady && hasPerm('SCHEDULE_AND_ASSIGN');
   const byCrew = week && calByCrew && crewKnown;
+  if ($('calPrint')) $('calPrint').style.display = week ? '' : 'none';
   const crewToggle = $('calCrewToggle');
   if (crewToggle) {
     crewToggle.style.display = week && crewKnown ? '' : 'none';
@@ -35614,9 +35760,9 @@ async function sendCrewInviteNow(emp){
     return;
   }
   if(status === 503 && body.code){
-    // Not configured yet, not a failure -- the code is the same value the
-    // app's own Account screen already shows under "Team invite code", so
-    // there is always something to hand over even with no mail provider.
+    // Not configured yet, not a failure -- the code is the one under "Team
+    // code" on this tab, so there is always something to hand over even with
+    // no mail provider.
     showCrewInviteNotice(
       `${esc(body.error||tr('empEmailNotSetUpMsg'))}
        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -41324,6 +41470,8 @@ $('impFile').addEventListener('change',async e=>{
 });
 $('newEmp').addEventListener('click',()=>showEmp(null));
 $('daysOffAdd').addEventListener('click', addDaysOff);
+$('teamCodeCopy').addEventListener('click', copyTeamCode);
+$('teamCodeReplace').addEventListener('click', replaceTeamCode);
 $('dkMintBtn').addEventListener('click', mintDeviceKey);
 // Wired beside the button it sits next to, so a switch that is drawn is a
 // switch that does something. A control that silently does nothing is the
@@ -41809,6 +41957,16 @@ $('exportPayroll').addEventListener('click',async ()=>{
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
   if (datedByCompletion.length) notes.push(tr('payrollDatedByCompletion', creditsNamed(datedByCompletion)));
+  // Taken off the crew and added again is two records, and nothing says they
+  // are one person: two with one name on a job take two shares of its feet, and
+  // whoever built it with them is paid short. Asked, never put right unasked:
+  // they may be a father and a son.
+  const sameName = (a, b) => a.jobSyncId === b.jobSyncId && a.empSyncId !== b.empSyncId
+    && a.who.trim().toLowerCase() === b.who.trim().toLowerCase();
+  const twoRecords = credits.filter(c => (employees.gone||[]).some(e => e.sync_id === c.empSyncId)
+    && credits.some(o => sameName(c, o)));
+  if (twoRecords.length) notes.push(tr('payrollTwoRecords', [...new Set(twoRecords.map(c =>
+    [c.who, jobBySync(c.jobSyncId)?.customer_name].filter(Boolean).join(', ')))].join('; ')));
   // The disclaimer the Pay tab carries (payBody) travels with the file by
   // sitting beside the button that makes it, because it cannot travel INSIDE
   // the file: see below.

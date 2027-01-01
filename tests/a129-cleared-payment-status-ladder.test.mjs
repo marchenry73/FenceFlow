@@ -70,9 +70,12 @@ const jobRow = (over = {}) => ({
   deposit_amount: 0, contract_total: 0, refunded_amount: 0, payment_status: "UNPAID", ...over,
 });
 
+// The status the job is left with by the write. An unchanged one is not sent
+// since 1 Jan 2027 (a821: it was put back over a refund's), so the job keeps
+// the one it had; a lowered one would still be in the patch.
 const statusWritten = (admin) => {
   const u = admin.state.updates.find((x) => x.table === "jobs");
-  return u ? u.patch.payment_status : undefined;
+  return u ? { ...admin.state.job, ...u.patch }.payment_status : undefined;
 };
 
 // --------------------------------------------------------------- the bug ---

@@ -59,7 +59,10 @@ export async function currentSquareToken(
 ): Promise<string | null> {
   const held = conn?.access_token || null;
   const refresh = refreshTokenIn(conn?.refresh_token);
-  if (!conn || !held || !refresh || !square.clientId || !square.clientSecret) return held;
+  // Trimmed as square-oauth does when it connects: a pasted line end would let
+  // a company connect and have every renewal refused.
+  const clientId = square.clientId?.trim(), clientSecret = square.clientSecret?.trim();
+  if (!conn || !held || !refresh || !clientId || !clientSecret) return held;
   // An unreadable date counts as due.
   if (Date.parse(String(conn.token_expires_at ?? "")) - Date.now() > RENEW_UNDER_MS) return held;
 
@@ -68,8 +71,8 @@ export async function currentSquareToken(
       method: "POST",
       headers: { "Content-Type": "application/json", "Square-Version": "2025-01-23" },
       body: JSON.stringify({
-        client_id: square.clientId,
-        client_secret: square.clientSecret,
+        client_id: clientId,
+        client_secret: clientSecret,
         grant_type: "refresh_token",
         refresh_token: refresh,
       }),

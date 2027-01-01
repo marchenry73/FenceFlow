@@ -1,8 +1,57 @@
-# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-31-office)
+# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2027-01-01-office)
+
+## START HERE (1 Jan 2027, night)
+
+**Next free: test a829 (up to a849), SQL r149.** Nothing below is live, pushed or deployed. r147 and r148 are NOT APPLIED.
+
+**Read before deploying last evening's fixes (782142ec): take this commit with them.** A fresh reader went through 782142ec and found nine faults; I checked each in the code. Three came in with 782142ec itself (the refund told twice, the person added again, the Square renewal); the rest are older and LIVE. For refunds, 782142ec is no worse than what is live; the person added again is a new fault in payroll.
+
+- [x] **One refund told twice in the same moment was still booked twice** when he had also recorded it by hand: $500 back read as $1,000. Two refunds recorded by hand and told together became three. Reproduced with a test, fixed (a821).
+- [x] **A Square refund told before its payment was booked was dropped for good.** Square is now asked which order the payment was for; if it does not answer, the refund is asked for again (a821).
+- [x] **Two companies on one Square account:** the refund was looked for under the first one only (a821).
+- [x] **A Stripe refund the customer's bank turned down stayed booked**, and she was asked for the money again. It is booked back in a row of its own (a821). Works with `refund.updated`; `refund.failed` too, if the endpoint in Stripe is subscribed to it (not checked).
+- [x] **A refund that stayed pending for more than a week** no longer matched the one recorded by hand. The week is counted from the day it was made (a821).
+- [x] **Somebody removed from Team and added again counts as two people on a job**, so they get two shares of the feet and the others too little. Nothing in the data says the two records are one person, so the payroll export now asks (a823, en/es/fr). r147 counts the same way.
+- [x] A payment told again could put "Paid in full" back over the "Unpaid" its refund had just set (a821, Stripe and Square). Two checks of a129 now read the status the job ends with, because an unchanged status is no longer sent.
+- [x] Two ledger rows in the same moment could leave one of them out of the job's total: **r148, NOT APPLIED** (a826 reads the SQL as text; try it on the copy with two windows, as the file says).
+- [x] The Square renewal now trims its two settings as the connect step does (`square-token.ts`).
+- [x] **Team code on the Team tab** (a825): Copy, and for the owner Replace, which asks first. A manager sees it only with the "Share the team invite code" permission. If the answer to Replace is lost, the page asks for the code again, so it never shows one that no longer works. The comment in `invite-crew-email.ts` is corrected.
+- [x] **The post counts that are one too many:** written down with drawings, the exact change in both engines and what would move, in `docs/post-counts-2027-01-01/README.md`. No engine file was changed. By reading, none of the shared price examples would move. A third case was found in the same place: 16 ft with a gate at each end orders 6 posts where 4 stand.
+- [x] Morning email: money a bank has taken back is marked "card payment in dispute" until it is decided (a802).
+- [x] **Second fresh reader, on the commit above (a8856e10):** six findings, all in the fixes of tonight. Fixed (a821, a825): a refund he recorded on the phone that was refused while still pending now comes back too, Stripe and Square; a payment or refund that lands while another payment is being booked is no longer written over, in the total and in the status (r148 alone did not cover that); with two companies on one Square account the second one's token is tried; "Replace code" no longer says the old code works when a page refresh overtakes it. Written in r148's header: a possible deadlock with "Recalculate totals", and run it again if r19 is ever run after it.
+- [x] **Print week** (new; a827): Schedule, Week, "Print week". One sheet: day by day the job, address, what to build, who goes and who is off, and in bold what is not ready (not approved yet, on hold, customer asked to cancel, no 811 ticket or one that does not cover the day). No money, phone numbers or gate codes, because it hangs on a wall. en/es/fr. Website push only, no SQL. It says so when a list behind it could not be read. A login that may not edit jobs never sees requests to cancel, so its sheet does not carry them. Strongest argument against: a job with a start time shows only its day, as everywhere in the office.
+- [ ] Left: a refund recorded on the phone AFTER the processor said it failed stays on the job.
+- [x] **A late "dispute opened" message reopened a dispute already decided** (LIVE; a821). Stripe is asked what the dispute is now, so a real new one still opens. Square: won, lost and accepted are final there; the same dispute (same opening moment) stays closed, and a closed inquiry may still become a dispute.
+- [x] **Two disputes on one job** (LIVE; a821; found by a fresh reader): deciding the first took the open second one off the job, and its alert with it. The open one stays now. Money taken by a chargeback is booked before Stripe is asked anything.
+- [ ] Left: a job has room for one dispute, so an older one still open is not shown once the newer is decided, until its next message. On Square a late message about a dispute older than the last decided one can still open it. Two messages in the same instant can still cross. The durable fix is a table of disputes (SQL, M).
+- [x] **Square chargebacks probably never reached us** (LIVE; a526). Square's [reference](https://developer.squareup.com/reference/square/disputes-api/webhooks/dispute.created) asks DISPUTES_READ for these events, its [troubleshooting page](https://developer.squareup.com/docs/webhooks/troubleshooting) says an event without its permission is not delivered, and we never asked for it. (An older Square table says PAYMENTS_READ, which we have; not tried against Square.) Connecting asks for it now, read only. Square's newer event name `dispute.evidence.created` is taken too.
+- [ ] Left: a Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
+- [x] **Last review of the night (05:05 to 05:25), of Print week, the statement, the team code and the dispute fixes.** One fault fixed: when the company's name could not be read, the statement ended "Please pay the balance due to ." The sentence is left off then; the balance stays (a828). Print week and the team code: read by me, nothing found.
+- [ ] Left, disputes (a fresh reader, by reading only; none touches money, all are the one-dispute-per-job limit above and go away with a table of disputes): (1) certain: the NEWER of two disputes decided while the older is open closes the job's dispute, as already written above; (2) suspected: after a decided dispute's "closed" was skipped because an older one is open, a late message about the decided one with an open state puts it on the job, and the older one's messages are then skipped as older, so the job stays "in dispute" (stripe-webhook near 1465, square-webhook near 444); (3) suspected, Square: a late open message about a lost dispute reopens it when the job shows another, closed one; (4) two Stripe disputes opened in the same second count as one.
+
+**Tests, last run on the final code (~04:25-05:02):** the offline suite, 780 files: 779 pass, 0 fail, 1 out of time (a65, on the phone's code; passes alone). 35 files need live services and were not run. Not run: a browser, Deno's type check, Stripe, Square, any SQL.
+
+**Next for a fresh cycle:** a table of disputes (below, "Left"), then the open ideas of 2027-01-01. Nothing of the website was seen in a browser tonight.
+
+**OWNER, after the deploy:** every company on Square has to press "Connect Square again" once (Settings, Billing), or its chargebacks stay unseen. In the Square developer console the webhook must also be subscribed to the dispute events (not checked).
+
+**To deploy, added to the list below:** square-oauth (the new permission), stripe-webhook and square-webhook (as listed), create-payment-link (it also carries the Square renewal), morning-email. invite-crew changed in a comment only. Then the website.
+
+**OWNER:** yes or no to the three post counts, and which post comes off the bill (the README's "What the owner has to say").
+
+**Refused tonight:** running `docs/post-counts-2027-01-01/measure.mjs`. It checks that README on the real engine, without writing anything, and has never run.
 
 **THE RELEASE IS LIVE since 31 Dec** (main 96689eaa; app 1.1783 for the owner's company, 1.1573 for everybody else; SQL r125 to r146 but r137; 17 functions; price engine 2026.12.31). Every older line below that says NOT APPLIED, "not live" or "needs a push" about those is out of date. What is under "Done 31 Dec, evening" is on this branch only: nothing pushed, nothing deployed.
 
-**Next free: test a825 (up to a849), SQL r148.** The other half (the phone, `app/`) works in its own copy.
+The other half (the phone, `app/`) works in its own copy.
+
+## Ideas 2027-01-01 (no competitor search made tonight)
+
+- [x] Print week: a sheet of the week for the shop wall or a crew without the app (owner, crew; S-M). Built, above.
+- [x] A customer's statement (a828): "All about this customer", Money, "Statement (PDF)". Every job they agreed to with its price, what was paid and what is left, then the payments (left off when they do not add up). Same rule as the invoice and the customer page. The office is told which jobs are not on it, and which are marked paid in full with payments missing. Money logins only. en/es/fr. Website push only. Strongest argument against: which jobs are one customer's is worked out from phone, email and name, so read the sheet before sending it. A fresh reader found four faults in it, fixed: a job turned down after a yes was billed, a job approved while the page was open was missing, and money in dispute or a payments list left off was not said. Left: two options of one quote that were both agreed (r125 names how) are two debts on it, as on the customer page; an invoice can still be made for a job turned down after a yes, as before.
+- [ ] The week as a calendar file (.ics) for the owner's own phone calendar (S; quote.html already writes one for the customer).
+- [ ] Inspection date on a job, in the calendar and the morning email (permit towns; M, SQL).
+- [ ] A note on the Billing tab when a Square account was connected before the chargeback permission was asked for (S; needs the day of the deploy).
 
 ## LIVE: faults that cost money, found 31 Dec evening. All fixed on this branch, none deployed
 
@@ -149,7 +198,7 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 - [x] Per-foot pay by completion: needs a record of which credits a payroll file has paid. Built 30 Dec (r145, a814, above).
 - **OWNER:** `PAY_BY_COMPLETION_SINCE` still switches on by itself on 3 Jan 2027 if this branch goes live first. The record only knows files made after r145 and the push, so the first weeks after the switch-over still need a look by hand.
-- [ ] Morning email, known limits: money owed does not take a card dispute off; a browser time zone Postgres does not know is refused with the plain "Not saved" line.
+- [ ] Morning email, known limit: a browser time zone Postgres does not know is refused with the plain "Not saved" line.
 - Owner first: may Sales and the accountant put any payment link on a customer's quote page (gap (h); a salesperson could put their own)? the panel-width post count; the change-order price before and after acceptance.
 
 ## For the phone worker
@@ -164,7 +213,15 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 - The phone's payroll file has the credits in the right weeks already, but not the office's new warning about a job worked on after the week it was first marked finished (`payrollDatedEarlier`, a803).
 
+- Posts (only after the owner's yes): `PostLayout.kt` has to close the same gaps as the engine, see `docs/post-counts-2027-01-01/README.md`.
+- Pay: adding back somebody who was removed makes a second record. Offering to bring the old one back would end the double share for good, on the phone and in the office.
+
 ## See it on screen
+
+- Statement: open a job, "All about this customer", then "Statement (PDF)" under Money. Look for the same totals as on the page. Check the button in dark mode and at 360px.
+- Print week: Schedule, press Week, then "Print week". A new window opens with the sheet and the print box. Look for the days in order, two-day jobs marked "day 1 of 2", and who is off. At 360px the button should wrap under the others.
+- Team code: the Team tab, under the crew list. Look for "Team code", the long code, "Copy code" and, as the owner, "Replace code". Press Replace, then Cancel: nothing changes. At 360px the code should wrap inside its box. Check dark mode.
+- Payroll, added again: two per-foot people on one finished job, one of them removed and added again under the same name, both records with a shift on it. Export that week. Look under the button for "Check the shares before you pay".
 
 - Jobs list: on a company with a Good/Better/Best quote, type an option's name ("Better") in the search box. Only jobs with that pill should stay, plus any with the word in the name, address, email or notes.
 - Payroll, somebody removed: two per-foot people clock on one finished job; remove one under Team; Reports, "Payroll CSV". Look for both names, each with half.
@@ -193,6 +250,17 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 - Gate with no width: New client, Runs, add a gate, clear its width, "Add this run". Look for the gate-width line and no run added.
 
 ## Log
+
+**1 Jan, 05:05 to 05:25 (last review; 25 minutes were left).** Clean tree at 374c6b64. I read statement.mjs, week-sheet.mjs, their page code and the team code; a fresh agent read the dispute changes of 97fb9853 and 7c9f34d5 (reading only). Run: a828 alone, 9 pass. The whole suite was NOT run again after this one-line change (it takes over 20 minutes); it last ran 04:25 to 05:02 on 374c6b64, and only a828 reads statement.mjs. The new case was not run against the old line. Not checked: a browser, so the statement and the week sheet have still never been seen on paper, in dark mode or at 360px. Strongest argument against: a statement with no company name at all should perhaps not print; the invoice prints without one too, so it was left the same.
+
+**1 Jan, 02:15 to 02:40 (second review, of a8856e10).** Whole suite on the final tree: 6687 tests, 6555 pass, 0 fail, 130 skipped, 2 todo. Page gates 28/28. Not checked: the same list as below. These last fixes were read by me only, not by a third fresh reader. Strongest argument against: every booked payment now reads the ledger once more.
+
+**1 Jan, 00:05 to 02:15 (review of 782142ec, team code, post counts).** Clean tree at 782142ec.
+- Whole suite under the sandbox on the final tree: 6682 tests, 6550 pass, 0 fail, 130 skipped, 2 todo (22 min). Page gates 28/28. `run-offline-tests.mjs` skips 220 files, most of the function tests among them: use `node --test --import ./scripts/sandbox/register.mjs "tests/**/*.test.mjs"`.
+- Seen failing before its fix: the refund told twice. The other new cases were not run against the old code; that they fail there is by reading.
+- a525 failed once beside 18 other files and passed alone: its events are built when the file loads and count as old on a slow PC.
+- Not checked: no browser, phone, Postgres, Deno type check, Stripe or Square. r148 never ran.
+- Strongest arguments against: a refund of a card taken at the counter now costs one question to Square, and while Square does not answer, that event is sent again and again. The "added again" note also shows for two different people with the same name.
 
 **30 Dec, 18:40 cycle (the company's own clock).** Clean tree at 14386023.
 - a817: 11 pass. Page gates 28/28 on the final page. WHOLE SUITE ON THE FINAL TREE: NOT FINISHED when this was written (19:52). If this line still stands, the work is uncommitted: run the suite first, then commit.

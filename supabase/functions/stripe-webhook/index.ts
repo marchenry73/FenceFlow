@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { firstTelling, recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney } from "../_shared/record-payment.ts";
+import { coversAnOpenDispute, firstTelling, recordRefund, recordRefundCameBack, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney, settleAfterPayment } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -306,7 +306,8 @@ async function applyPaymentToJob(admin: any, payment: any) {
   await mustWrite("mark the job paid",
     admin.from("jobs").update({
     amount_paid: paidDollars,
-    payment_status: nextStatus,
+    // Only when it moves: a refund may have lowered it since it was read.
+    ...(nextStatus === job.payment_status ? {} : { payment_status: nextStatus }),
     // Latches the paid figure read-only in the app. What the processor reports
     // is the record; typing over it is not a correction, it is a discrepancy
     // that only surfaces when the customer disputes the bill.
@@ -315,6 +316,8 @@ async function applyPaymentToJob(admin: any, payment: any) {
     // money arriving is not an edit. The shared recorder stopped sending it
     // this morning; this copy had kept on.
   }).eq("id", job.id));
+  await settleAfterPayment(admin, payment.company_id, payment.job_sync_id, job.id, paidDollars,
+    nextStatus === job.payment_status ? null : nextStatus);
 
 
   await quietly("payment received", () =>
@@ -344,6 +347,7 @@ async function stripeGet(
   path: string,
   query: Record<string, string>,
   account?: string,
+  signal?: AbortSignal,
 ): Promise<any> {
   const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
   // Named rather than "something went wrong": this function is only reachable
@@ -354,7 +358,7 @@ async function stripeGet(
   if (account) headers["Stripe-Account"] = account;
 
   const qs = new URLSearchParams(query).toString();
-  const res = await fetch("https://api.stripe.com/v1" + path + (qs ? "?" + qs : ""), { headers });
+  const res = await fetch("https://api.stripe.com/v1" + path + (qs ? "?" + qs : ""), { headers, signal });
   const body = await res.json();
   if (!res.ok) throw new Error(body?.error?.message ?? "Stripe rejected the read");
   return body;
@@ -1323,10 +1327,17 @@ Deno.serve(async (req) => {
       // stable id, so two partial refunds on one charge are two rows.
       // charge.refunded is deliberately not used: it carries the charge's
       // CUMULATIVE amount_refunded and would double-count the second one.
+      //
+      // One that succeeded can still fail later, when the customer's bank will
+      // not take it: refund.updated says so (and refund.failed, where the
+      // endpoint is subscribed to it).
       case "refund.created":
-      case "refund.updated": {
+      case "refund.updated":
+      case "refund.failed": {
         const refund = event.data.object;
-        if (String(refund?.status ?? "") !== "succeeded") break;
+        const status = String(refund?.status ?? "");
+        let cameBack = status === "failed" || status === "canceled";
+        if (status !== "succeeded" && !cameBack) break;
         const intent = String(refund?.payment_intent ?? "");
         if (!intent) break;
         const rows = await mustRead("look for the payment being refunded", admin.from("job_payments")
@@ -1339,9 +1350,22 @@ Deno.serve(async (req) => {
         // one taken before the intent was being kept: nothing to place it
         // against, and nothing to retry.
         if (!request?.job_sync_id) break;
-        await recordRefund(admin, {
+        // Stripe promises no order: "succeeded" told after "failed" took money
+        // off the job that never left. So it is asked how the refund stands
+        // now. No answer books it as told: a key that may not read refunds
+        // must not keep a real one off the books.
+        if (!cameBack && event.livemode === true) {
+          try {
+            const now = await stripeGet("/refunds/" + refund.id, {}, undefined, AbortSignal.timeout(5000));
+            cameBack = now?.status === "failed" || now?.status === "canceled";
+          } catch (e) {
+            console.error("stripe-webhook: refund booked as told, Stripe did not say how it stands:", String(e));
+          }
+        }
+        await (cameBack ? recordRefundCameBack : recordRefund)(admin, {
           companyId: request.company_id,
           jobSyncId: request.job_sync_id,
+          madeAt: Number(refund.created) * 1000 || undefined,
           amount: minorToMajor(jobShare(Number(refund.amount ?? 0), request), String(refund.currency ?? "usd")),
           refundId: String(refund.id ?? ""),
           processor: "stripe",
@@ -1367,7 +1391,7 @@ Deno.serve(async (req) => {
       case "charge.dispute.closed":
       case "charge.dispute.funds_withdrawn":
       case "charge.dispute.funds_reinstated": {
-        const dispute = event.data.object;
+        let dispute = event.data.object;
         const intent = String(dispute?.payment_intent ?? "");
         if (!intent) break;
         const rows = await mustRead("look for the payment being disputed", admin.from("job_payments")
@@ -1402,24 +1426,10 @@ Deno.serve(async (req) => {
         }
 
         const amount = minorToMajor(jobShare(Number(dispute.amount ?? 0), request), String(dispute.currency ?? "usd"));
-        // By the status too: Stripe promises no order, and "funds reinstated"
-        // arriving after "closed" opened a won dispute again for good.
-        const closed = event.type === "charge.dispute.closed" ||
-          ["won", "lost", "warning_closed"].includes(String(dispute.status ?? ""));
 
-        await mustWrite("record the dispute on the job",
-          admin.from("jobs").update({
-            dispute_opened_at: new Date((Number(dispute.created ?? 0) * 1000) || Date.now()).toISOString(),
-            dispute_closed_at: closed ? new Date().toISOString() : null,
-            dispute_status: String(dispute.status ?? ""),
-            dispute_reason: String(dispute.reason ?? ""),
-            dispute_amount: amount,
-            // Deliberately not touching amount_paid here. On most of these
-            // events the money has not moved, and quietly reducing the paid
-            // figure on a dispute the company then WINS would leave the job
-            // understated with nobody to tell them.
-          }).eq("sync_id", request.job_sync_id).eq("company_id", request.company_id));
-
+        // THE MONEY FIRST, before anything below asks Stripe a question: a key
+        // that may not read disputes must not keep a chargeback off the books.
+        //
         // The money has actually gone. Booked as a negative ledger row through
         // the same path a refund uses, so there is one way money leaves a job
         // rather than two that can disagree.
@@ -1451,6 +1461,41 @@ Deno.serve(async (req) => {
               recorded_by: "Stripe",
             }, { onConflict: "company_id,sync_id" }));
           await raiseStatusAfterMoneyCameBack(admin, request.company_id, request.job_sync_id);
+        }
+
+        // By the status too: Stripe promises no order, and "funds reinstated"
+        // arriving after "closed" opened a won dispute again for good.
+        const isClosed = () => event.type === "charge.dispute.closed" ||
+          ["won", "lost", "warning_closed"].includes(String(dispute.status ?? ""));
+        let closed = isClosed();
+        const known = await mustRead("read the dispute on the job", admin.from("jobs")
+          .select("dispute_opened_at, dispute_closed_at")
+          .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
+
+        // An open one, on a job whose dispute is closed: a new dispute, or an
+        // old telling that came late and would open a decided one for good.
+        // Only Stripe knows which, so it is asked; not knowing throws.
+        if (!closed && dispute.id && known?.dispute_closed_at) {
+          dispute = { ...dispute, status: (await stripeGet("/disputes/" + dispute.id, {}))?.status };
+          closed = isClosed();
+          // Nothing new, and no money in it: the job already says how it ended.
+          if (closed && !event.type.startsWith("charge.dispute.funds_")) break;
+        }
+
+        const openedAt = Number(dispute.created ?? 0) * 1000;
+        if (!coversAnOpenDispute(known, openedAt, closed)) {
+          await mustWrite("record the dispute on the job",
+            admin.from("jobs").update({
+              dispute_opened_at: new Date(openedAt || Date.now()).toISOString(),
+              dispute_closed_at: closed ? new Date().toISOString() : null,
+              dispute_status: String(dispute.status ?? ""),
+              dispute_reason: String(dispute.reason ?? ""),
+              dispute_amount: amount,
+              // Deliberately not touching amount_paid here. On most of these
+              // events the money has not moved, and quietly reducing the paid
+              // figure on a dispute the company then WINS would leave the job
+              // understated with nobody to tell them.
+            }).eq("sync_id", request.job_sync_id).eq("company_id", request.company_id));
         }
 
         // Told, not left to a bank statement. Same channel as a payment
