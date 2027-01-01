@@ -65,7 +65,12 @@ function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
 const PAYMENTS = { pay_1: "ord_1", pay_counter: "ord_counter" };
 // What Stripe says a dispute is now, when it is asked.
 let disputeNow = null;
+// And a refund. Null: it does not answer.
+let refundNow = null;
 async function squareApi(u, init) {
+  if (u.startsWith("https://api.stripe.com/v1/refunds/")) {
+    return refundNow ? Response.json({ id: "re_1", status: refundNow }) : Response.json({}, { status: 503 });
+  }
   if (u.startsWith("https://api.stripe.com/v1/disputes/")) {
     return disputeNow ? Response.json({ id: "dp_1", status: disputeNow }) : Response.json({}, { status: 503 });
   }
@@ -260,6 +265,28 @@ test("recorded on the phone while pending, and then refused: the money is back o
   const test = stripeDb(byHand());
   await send("stripe-webhook", test, { ...stripe("refund.updated", refused), livemode: false });
   assert.equal(net(test), 2500, "a test refund touches nothing");
+});
+
+test("a refund that failed is not booked by its own 'succeeded' arriving late", async () => {
+  const refund = stripeRefund().data.object;
+  try {
+    for (const now of ["failed", "canceled"]) {
+      refundNow = now;
+      const db = stripeDb();
+      await send("stripe-webhook", db, stripe("refund.updated", { ...refund, status: "failed" }));
+      await send("stripe-webhook", db, stripe("refund.created", refund));
+      assert.deepEqual([net(db), db.tables.payment_records.length], [3000, 1], now);
+    }
+    // Good, or Stripe cannot say: the money went, and it is booked.
+    for (const now of ["succeeded", null]) {
+      refundNow = now;
+      const db = stripeDb();
+      await send("stripe-webhook", db, stripe("refund.created", refund));
+      assert.equal(net(db), 2500, String(now));
+    }
+  } finally {
+    refundNow = null;
+  }
 });
 
 test("the second company's Square token is tried when the first one's is dead", async () => {

@@ -347,6 +347,7 @@ async function stripeGet(
   path: string,
   query: Record<string, string>,
   account?: string,
+  signal?: AbortSignal,
 ): Promise<any> {
   const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
   // Named rather than "something went wrong": this function is only reachable
@@ -357,7 +358,7 @@ async function stripeGet(
   if (account) headers["Stripe-Account"] = account;
 
   const qs = new URLSearchParams(query).toString();
-  const res = await fetch("https://api.stripe.com/v1" + path + (qs ? "?" + qs : ""), { headers });
+  const res = await fetch("https://api.stripe.com/v1" + path + (qs ? "?" + qs : ""), { headers, signal });
   const body = await res.json();
   if (!res.ok) throw new Error(body?.error?.message ?? "Stripe rejected the read");
   return body;
@@ -1335,7 +1336,7 @@ Deno.serve(async (req) => {
       case "refund.failed": {
         const refund = event.data.object;
         const status = String(refund?.status ?? "");
-        const cameBack = status === "failed" || status === "canceled";
+        let cameBack = status === "failed" || status === "canceled";
         if (status !== "succeeded" && !cameBack) break;
         const intent = String(refund?.payment_intent ?? "");
         if (!intent) break;
@@ -1349,6 +1350,18 @@ Deno.serve(async (req) => {
         // one taken before the intent was being kept: nothing to place it
         // against, and nothing to retry.
         if (!request?.job_sync_id) break;
+        // Stripe promises no order: "succeeded" told after "failed" took money
+        // off the job that never left. So it is asked how the refund stands
+        // now. No answer books it as told: a key that may not read refunds
+        // must not keep a real one off the books.
+        if (!cameBack && event.livemode === true) {
+          try {
+            const now = await stripeGet("/refunds/" + refund.id, {}, undefined, AbortSignal.timeout(5000));
+            cameBack = now?.status === "failed" || now?.status === "canceled";
+          } catch (e) {
+            console.error("stripe-webhook: refund booked as told, Stripe did not say how it stands:", String(e));
+          }
+        }
         await (cameBack ? recordRefundCameBack : recordRefund)(admin, {
           companyId: request.company_id,
           jobSyncId: request.job_sync_id,
