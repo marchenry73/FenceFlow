@@ -910,7 +910,8 @@
     <string name="jd_refund_too_much">Más de lo cobrado en este trabajo.</string>
     <string name="jd_reason">Motivo</string>
     <string name="jd_reason_placeholder">Pagó de más, portón cancelado, cortesía...</string>
-    <string name="jd_refund_note">Solo registra el reembolso; devuelve el dinero desde tu panel de Stripe.</string>
+    <string name="jd_refund_note">Un pago por enlace que reembolsas en Stripe o Square se registra solo: usa esto para todo lo demás.</string>
+    <string name="jd_refund_already">Stripe o Square ya registró una devolución de $%1$s en este trabajo en la última semana. Regístrala otra vez solo si es un segundo reembolso.</string>
     <string name="jd_record">Registrar</string>
     <string name="jd_stale_sig_title">Este trabajo cambió después de firmarse</string>
     <string name="jd_stale_sig_body">Desde que %1$s firmó, %2$s. La firma guardada es del trabajo anterior -- consigue una nueva antes de facturar.</string>

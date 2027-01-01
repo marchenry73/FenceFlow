@@ -910,7 +910,8 @@
     <string name="jd_refund_too_much">Plus que ce qui a été encaissé sur ce chantier.</string>
     <string name="jd_reason">Motif</string>
     <string name="jd_reason_placeholder">Trop-perçu, portail annulé, geste commercial...</string>
-    <string name="jd_refund_note">Enregistre seulement le remboursement ; renvoyez l\'argent depuis votre tableau de bord Stripe.</string>
+    <string name="jd_refund_note">Un paiement par lien remboursé dans Stripe ou Square s\'enregistre seul : utilisez ceci pour tout le reste.</string>
+    <string name="jd_refund_already">Stripe ou Square a déjà enregistré %1$s $ rendus sur ce chantier depuis une semaine. Enregistrez-le encore seulement s\'il s\'agit d\'un second remboursement.</string>
     <string name="jd_record">Enregistrer</string>
     <string name="jd_stale_sig_title">Ce chantier a changé après la signature</string>
     <string name="jd_stale_sig_body">Depuis la signature de %1$s, %2$s. La signature enregistrée correspond à l\'ancien chantier -- obtenez-en une nouvelle avant de facturer.</string>

@@ -948,7 +948,8 @@
     <string name="jd_refund_too_much">More than has been collected on this job.</string>
     <string name="jd_reason">Reason</string>
     <string name="jd_reason_placeholder">Overpaid, cancelled gate, goodwill...</string>
-    <string name="jd_refund_note">Records the refund only; send the money back from your Stripe dashboard.</string>
+    <string name="jd_refund_note">A payment by link that you refund in Stripe or Square records itself: use this for everything else.</string>
+    <string name="jd_refund_already">$%1$s already went back on this job in the last week, recorded by Stripe or Square. Record it again only if this is a second refund.</string>
     <string name="jd_record">Record</string>
     <string name="jd_stale_sig_title">This job changed after it was signed</string>
     <string name="jd_stale_sig_body">Since %1$s signed, %2$s. The signature on file is for the old job -- get a new one before you bill.</string>
