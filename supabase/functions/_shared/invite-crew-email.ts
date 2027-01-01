@@ -5,11 +5,12 @@
 // `npx -y tsx tests/invite-crew.test.mjs` and check the wording without
 // standing up an Edge Function or a Supabase project.
 //
-// What the joiner types is the company's TEAM CODE, never its id: a random uuid
-// in company_join_codes (supabase_r18_join_door.sql). join_company kept its
-// parameter name, target_company_id, and refuses a company id like any other
-// wrong value. The owner can replace the code (rotate_join_code(), "Team code"
-// on the office's Team tab), which ends every invitation sent before.
+// What the joiner types is the team code: since supabase_r18_join_door.sql
+// (live) a secret of its own in company_join_codes, read by
+// crew_join_code_for_invite(), NOT the company's id, which opens nothing.
+// join_company's first parameter keeps its old name, target_company_id, so
+// installed apps still bind. The office shows the same code on the Crew tab
+// (js/lib/team-code.mjs), the app on its Account screen (TeamCode.kt).
 
 export interface InviteCrewEmailInput {
   /** The business the recipient is joining. */
@@ -23,7 +24,8 @@ export interface InviteCrewEmailInput {
    *  otherwise: join_company attaches to whichever auth account calls it,
    *  so the wrong email creates a second, empty login instead of this one. */
   recipientEmail: string;
-  /** The team code crew_join_code_for_invite() answered. */
+  /** The team code (crew_join_code_for_invite), what join_company takes.
+   *  A uuid, not a human-friendly code. */
   code: string;
   /** Where the APK actually lives (app_releases.download_url, normally an
    *  apk-proxy URL). Empty when no release has ever been published with a

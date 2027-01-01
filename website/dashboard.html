@@ -3302,19 +3302,6 @@
         <div id="crewInviteNotice" class="msg"></div>
       </div>
 
-      <!-- The team code (supabase_r18_join_door.sql): what an installer types
-           under "Join the team". loadTeamCode() shows it only to who may see it. -->
-      <div class="panel" id="teamCodePanel" style="margin-top:12px;display:none">
-        <h2 style="margin:0 0 6px" data-t="teamCodeHead">Team code</h2>
-        <p class="sub" style="margin-top:0" data-t="teamCodeBody">Somebody new installs the app, creates an account, taps "Join the team" and enters this code. They start as Crew. Anyone who has the code can join, so give it only to your own people.</p>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <code id="teamCodeValue" style="font-family:ui-monospace,monospace;background:var(--surface);border:1px solid var(--line);padding:8px 12px;border-radius:6px;overflow-wrap:anywhere;user-select:all"></code>
-          <button class="btn btn-sm" type="button" id="teamCodeCopy" data-t="empCopyCodeBtn">Copy code</button>
-          <button class="btn btn-sm btn-grey" type="button" id="teamCodeReplace" style="display:none" data-t="teamCodeReplaceBtn">Replace code</button>
-        </div>
-        <div class="msg" id="teamCodeMsg"></div>
-      </div>
-
       <!-- Crew asking to see a job they are not on (supabase_crew_job_scope.sql).
            renderAccessRequests() shows it only to someone who can answer, and
            only once that SQL is applied. -->
@@ -3414,6 +3401,24 @@
             the same code again.</p>
           <div id="removedRows"></div>
         </div>
+      </div>
+
+      <!-- The team code: js/lib/team-code.mjs. Since r18 it is its own secret,
+           not the company's id; crew_join_code() hands it to whoever has
+           SHARE_INVITE_CODE, rotate_join_code() replaces it (owner only). -->
+      <div class="panel" id="teamCodePanel" style="margin-top:12px;display:none">
+        <h2 style="margin:0 0 6px" data-t="tcHead">Team code</h2>
+        <p class="sub" style="margin-top:0" data-t="tcBody">A new crew member installs the app, creates an account, chooses “Join the team” and types this code. Invitations sent by email carry it already. Codes sent from an older version of the app no longer work: send this one.</p>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <code id="tcCode" style="font-family:ui-monospace,monospace;background:var(--surface);border:1px solid var(--line);
+                padding:8px 10px;border-radius:6px;word-break:break-all;user-select:all"></code>
+          <button class="btn btn-sm btn-grey" type="button" id="tcCopyBtn" style="display:none;min-height:44px" data-t="empCopyCodeBtn">Copy code</button>
+          <button class="btn btn-sm btn-grey" type="button" id="tcRetryBtn" style="display:none;min-height:44px" data-t="tcRetryBtn">Try again</button>
+        </div>
+        <div id="tcOwnerRow" style="display:none;margin-top:10px">
+          <button class="btn btn-sm btn-ghost" type="button" id="tcReplaceBtn" style="min-height:44px" data-t="tcReplaceBtn">Replace the code</button>
+        </div>
+        <div class="msg" id="tcMsg"></div>
       </div>
 
       <!-- "Product key" is the owner's own word for this, so it leads
@@ -6410,6 +6415,7 @@ import { createCrewChat } from './js/lib/crew-chat.mjs';
 import { buildCancelEmail } from './js/lib/cancel-email.mjs';
 import { soldCosts, profitStatement, keyPoints, keyPointsHtml, statementHtml, mastheadHtml, pageRule } from './js/lib/report-face.mjs';
 import { createLettingGo, endedNoticeHtml } from './js/lib/letting-go.mjs';
+import { createTeamCode } from './js/lib/team-code.mjs';
 import { colourOptions, matchColour } from './js/lib/fence-colours.mjs';
 import { asItems, sendItem, documentName } from './js/lib/job-files.mjs';
 import { LOST_REASONS, lostLabelKey, lostRows } from './js/lib/lost-reasons.mjs';
@@ -10029,6 +10035,16 @@ $('closeLeave').addEventListener('click', () => lettingGo.close());
 $('leaveSave').addEventListener('click', () => lettingGo.save());
 $('leaveBack').addEventListener('click', () => lettingGo.putBack());
 
+const teamCode = createTeamCode({
+  db, $, tr, ask, msg, plainError,
+  clipboard: () => navigator.clipboard,
+  mayShow: () => hasPerm('SHARE_INVITE_CODE'),
+  isOwner: () => profile?.role === 'OWNER',
+});
+$('tcCopyBtn').addEventListener('click', () => teamCode.copy());
+$('tcRetryBtn').addEventListener('click', () => teamCode.load());
+$('tcReplaceBtn').addEventListener('click', () => teamCode.replace());
+
 function repaintChatForLang(){ crewChat.repaint(); }
 const crewChat = createCrewChat({
   db, $, tr, esc, dateLocale,
@@ -12240,7 +12256,8 @@ async function loadBilling(){
   renderBilling();
   // Not awaited: Stripe's answer must not hold up the rest of the tab.
   loadPlanEnd().catch(e => console.error('loadPlanEnd threw:', e));
-  loadTeamCode().catch(e => console.error('loadTeamCode threw:', e));
+  // The Crew tab's team code; not awaited, it says its own failures.
+  teamCode.load();
   await loadJobPayments();
   await loadSeats();
   await loadDeviceKeys();
@@ -12506,60 +12523,6 @@ async function loadSeats(){
       msg('seatMsg', tr('seatRemovedOk', who), 'ok');
       try { await loadSeats(); } catch (e) { /* removed; the list catches up on the next load */ }
     }));
-}
-
-/* The team code: what lets somebody join as crew (r18). crew_join_code() is
-   refused without SHARE_INVITE_CODE and rotate_join_code() to anybody but the
-   owner; the panel and its Replace button only mirror that. */
-let teamCode = '', teamCodeAsk = 0;
-function showTeamCode(code){
-  teamCode = code;
-  $('teamCodeValue').textContent = code;
-  $('teamCodeValue').style.display = code ? '' : 'none';
-  $('teamCodeCopy').disabled = $('teamCodeReplace').disabled = !code;
-  $('teamCodeReplace').style.display = profile?.role === 'OWNER' ? '' : 'none';
-  $('teamCodePanel').style.display = '';
-}
-/** The code that works now, on screen; '' when it could not be read, null when
-    a newer request overtook this one and nothing is known yet. */
-async function loadTeamCode(){
-  if (!hasPerm('SHARE_INVITE_CODE')) { $('teamCodePanel').style.display = 'none'; return ''; }
-  const mine = ++teamCodeAsk;
-  let data, error;
-  try { ({ data, error } = await db.rpc('crew_join_code')); } catch (e) { error = e; }
-  if (mine !== teamCodeAsk) return null;
-  // Not on this database: nothing to show, as with the product keys below.
-  if (error && /could not find the function|in the schema cache|PGRST20[0-9]/i.test(error.message + ' ' + error.code)) return '';
-  showTeamCode(error ? '' : String(data || ''));
-  if (teamCode) $('teamCodeMsg').className = 'msg';
-  else {
-    console.error('loadTeamCode failed:', error);
-    // Not msg(): this runs at every page load, and a toast about it is noise.
-    $('teamCodeMsg').textContent = tr('teamCodeUnread');
-    $('teamCodeMsg').className = 'msg err';
-  }
-  return teamCode;
-}
-async function copyTeamCode(){
-  if (!teamCode) return;
-  try {
-    await navigator.clipboard.writeText(teamCode);
-    msg('teamCodeMsg', tr('teamCodeCopied'), 'ok');
-  } catch (e) { msg('teamCodeMsg', tr('teamCodeCopyFailed'), 'err'); }
-}
-async function replaceTeamCode(){
-  const old = teamCode;
-  if (!old || !(await ask({ title: tr('teamCodeReplaceQ'), body: tr('teamCodeReplaceBody'),
-    confirmLabel: tr('teamCodeReplaceBtn'), danger: true }))) return;
-  $('teamCodeCopy').disabled = $('teamCodeReplace').disabled = true;
-  let data, error;
-  try { ({ data, error } = await db.rpc('rotate_join_code')); } catch (e) { error = e; }
-  if (!error && data) { teamCodeAsk++; showTeamCode(String(data)); }
-  // The answer can be lost after the code was changed: what is on screen must
-  // be the one that works, so it is asked again before anything is said.
-  else if (!((await loadTeamCode()) ?? (await loadTeamCode()))) return;
-  if (teamCode !== old) return msg('teamCodeMsg', tr('teamCodeReplaced'), 'ok');
-  msg('teamCodeMsg', tr('teamCodeReplaceFailed', plainError(error?.message || '') || tr('errNetwork')), 'err');
 }
 
 /* Product keys. mint_device_key, revoke_device_key and list_device_keys each
@@ -35760,9 +35723,9 @@ async function sendCrewInviteNow(emp){
     return;
   }
   if(status === 503 && body.code){
-    // Not configured yet, not a failure -- the code is the one under "Team
-    // code" on this tab, so there is always something to hand over even with
-    // no mail provider.
+    // Not configured yet, not a failure -- the code is the team code the
+    // Crew tab's "Team code" panel shows (r18: not the company id), so
+    // there is always something to hand over even with no mail provider.
     showCrewInviteNotice(
       `${esc(body.error||tr('empEmailNotSetUpMsg'))}
        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -41470,8 +41433,6 @@ $('impFile').addEventListener('change',async e=>{
 });
 $('newEmp').addEventListener('click',()=>showEmp(null));
 $('daysOffAdd').addEventListener('click', addDaysOff);
-$('teamCodeCopy').addEventListener('click', copyTeamCode);
-$('teamCodeReplace').addEventListener('click', replaceTeamCode);
 $('dkMintBtn').addEventListener('click', mintDeviceKey);
 // Wired beside the button it sits next to, so a switch that is drawn is a
 // switch that does something. A control that silently does nothing is the

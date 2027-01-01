@@ -61,6 +61,19 @@ function secretMatches(supplied: string | null, expected: string): boolean {
   return diff === 0;
 }
 
+/** The first of `names` holding more than white space, trimmed; "" when none does.
+ *  `own ?? shared` fell back only when the own name was ABSENT, so an own secret
+ *  set blank shut the clock out (503 or 401 every run, nobody told). a821; the
+ *  same few lines are in send-follow-ups and create-payment-link, inline because
+ *  the tests load each file with its own fixed list of imports. */
+function firstSecret(...names: string[]): string {
+  for (const name of names) {
+    const value = (Deno.env.get(name) ?? "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
 const b64 = (o: unknown) =>
   btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 
@@ -133,8 +146,7 @@ Deno.serve(async (req) => {
        disagreed, so every hourly run was refused 401 and nobody was ever
        notified. Reading both keeps the server-to-server callers that hold
        NOTIFY_TRIGGER_SECRET working untouched, which rotating it would not. */
-    const expected = (Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? "").trim()
-      || (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
+    const expected = firstSecret("ATTENTION_SWEEP_TRIGGER_SECRET", "NOTIFY_TRIGGER_SECRET");
     if (!expected) {
       console.error("attention-sweep: NOTIFY_TRIGGER_SECRET is not set; refusing to run.");
       return json({ error: "not configured" }, 503);

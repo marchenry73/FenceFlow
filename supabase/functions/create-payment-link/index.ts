@@ -785,6 +785,19 @@ function secretMatches(supplied: string, expected: string): boolean {
   return diff === 0;
 }
 
+/** The first of `names` holding more than white space, trimmed; "" when none does.
+ *  `own ?? shared` fell back only when the own name was ABSENT, so an own secret
+ *  set blank shut the clock out (503 or 401 every run, nobody told). a821; the
+ *  same few lines are in attention-sweep and send-follow-ups, inline because
+ *  the tests load each file with its own fixed list of imports. */
+function firstSecret(...names: string[]): string {
+  for (const name of names) {
+    const value = (Deno.env.get(name) ?? "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
 /** Cancelled, deleted or Declined, the quote ran out, the customer asked to
  *  cancel, or she said yes to another option of the same quote. */
 type WhyClose = "over" | "expired" | "asked" | "option";
@@ -1193,8 +1206,7 @@ Deno.serve(async (req) => {
     // The request names no job.
     const clockSecret = req.headers.get("x-fenceflow-trigger");
     if (clockSecret !== null) {
-      const expected = (Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? "").trim()
-        || (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
+      const expected = firstSecret("ATTENTION_SWEEP_TRIGGER_SECRET", "NOTIFY_TRIGGER_SECRET");
       if (!expected) return json({ error: "not configured" }, 503);
       if (!secretMatches(clockSecret, expected)) return json({ error: "unauthorized" }, 401);
       if (body?.closeStaleLinks !== true) return json({ error: "closeStaleLinks is required" }, 400);

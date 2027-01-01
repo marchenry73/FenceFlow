@@ -78,6 +78,19 @@ function secretMatches(supplied: string | null, expected: string): boolean {
   return diff === 0;
 }
 
+/** The first of `names` holding more than white space, trimmed; "" when none does.
+ *  `own ?? shared` fell back only when the own name was ABSENT, so an own secret
+ *  set blank shut the clock out (503 or 401 every run, nobody told). a821; the
+ *  same few lines are in attention-sweep and create-payment-link, inline because
+ *  the tests load each file with its own fixed list of imports. */
+function firstSecret(...names: string[]): string {
+  for (const name of names) {
+    const value = (Deno.env.get(name) ?? "").trim();
+    if (value) return value;
+  }
+  return "";
+}
+
 /** "Acme Fence <noreply@x>" -- copied verbatim from invite-crew/index.ts so
  *  the two functions cannot drift on how a company's display name is
  *  sanitized before going into a From header. */
@@ -591,9 +604,8 @@ Deno.serve(async (req) => {
     //
     // Now the scheduler has a secret of its own, set on both sides on
     // 19 October 2026. The fallback keeps an older deployment working if the
-    // new one is ever missing, or blank.
-    const expected = (Deno.env.get("FOLLOWUPS_TRIGGER_SECRET") ?? "").trim()
-      || (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
+    // new one is ever missing.
+    const expected = firstSecret("FOLLOWUPS_TRIGGER_SECRET", "NOTIFY_TRIGGER_SECRET");
     if (!expected) {
       console.error("send-follow-ups: neither FOLLOWUPS_TRIGGER_SECRET nor NOTIFY_TRIGGER_SECRET is set; refusing to run.");
       return json({ error: "not configured" }, 503);
