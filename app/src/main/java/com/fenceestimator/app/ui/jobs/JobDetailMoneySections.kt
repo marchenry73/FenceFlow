@@ -1454,6 +1454,11 @@ internal fun RefundControl(job: Job, contractTotal: Double, viewModel: JobDetail
         var reason by remember { mutableStateOf("") }
         val amount = com.fenceestimator.app.ui.components.typedAmount(amountText) ?: 0.0
         val tooMuch = amount > netPaid + 0.005
+        // Stripe and Square book their own refunds: typed here as well, the
+        // customer is asked for the money a second time. Only a warning, a
+        // second refund of the same amount is possible.
+        val ledger by viewModel.payments.collectAsState()
+        val alreadyBooked = JobMoney.refundAlreadyBooked(ledger, amount)
 
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -1489,6 +1494,13 @@ internal fun RefundControl(job: Job, contractTotal: Double, viewModel: JobDetail
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (alreadyBooked) {
+                        Text(
+                            stringResource(R.string.jd_refund_already, Money.format(amount).removePrefix("$")),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -1498,7 +1510,7 @@ internal fun RefundControl(job: Job, contractTotal: Double, viewModel: JobDetail
                         viewModel.recordRefund(amount, reason.trim())
                         showDialog = false
                     }
-                ) { Text(stringResource(R.string.jd_record)) }
+                ) { Text(stringResource(if (alreadyBooked) R.string.jd_add_anyway else R.string.jd_record)) }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showDialog = false }) { Text(stringResource(R.string.action_cancel)) }
