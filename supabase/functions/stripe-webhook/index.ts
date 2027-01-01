@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { firstTelling, recordRefund, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney } from "../_shared/record-payment.ts";
+import { firstTelling, recordRefund, recordRefundCameBack, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -306,7 +306,8 @@ async function applyPaymentToJob(admin: any, payment: any) {
   await mustWrite("mark the job paid",
     admin.from("jobs").update({
     amount_paid: paidDollars,
-    payment_status: nextStatus,
+    // Only when it moves: a refund may have lowered it since it was read.
+    ...(nextStatus === job.payment_status ? {} : { payment_status: nextStatus }),
     // Latches the paid figure read-only in the app. What the processor reports
     // is the record; typing over it is not a correction, it is a discrepancy
     // that only surfaces when the customer disputes the bill.
@@ -1323,10 +1324,17 @@ Deno.serve(async (req) => {
       // stable id, so two partial refunds on one charge are two rows.
       // charge.refunded is deliberately not used: it carries the charge's
       // CUMULATIVE amount_refunded and would double-count the second one.
+      //
+      // One that succeeded can still fail later, when the customer's bank will
+      // not take it: refund.updated says so (and refund.failed, where the
+      // endpoint is subscribed to it).
       case "refund.created":
-      case "refund.updated": {
+      case "refund.updated":
+      case "refund.failed": {
         const refund = event.data.object;
-        if (String(refund?.status ?? "") !== "succeeded") break;
+        const status = String(refund?.status ?? "");
+        const cameBack = status === "failed" || status === "canceled";
+        if (status !== "succeeded" && !cameBack) break;
         const intent = String(refund?.payment_intent ?? "");
         if (!intent) break;
         const rows = await mustRead("look for the payment being refunded", admin.from("job_payments")
@@ -1339,9 +1347,20 @@ Deno.serve(async (req) => {
         // one taken before the intent was being kept: nothing to place it
         // against, and nothing to retry.
         if (!request?.job_sync_id) break;
+        if (cameBack) {
+          // Only a refund booked here is reversed, and a test one never was.
+          await recordRefundCameBack(admin, {
+            companyId: request.company_id,
+            jobSyncId: request.job_sync_id,
+            refundId: String(refund.id ?? ""),
+            processor: "stripe",
+          });
+          break;
+        }
         await recordRefund(admin, {
           companyId: request.company_id,
           jobSyncId: request.job_sync_id,
+          madeAt: Number(refund.created) * 1000 || undefined,
           amount: minorToMajor(jobShare(Number(refund.amount ?? 0), request), String(refund.currency ?? "usd")),
           refundId: String(refund.id ?? ""),
           processor: "stripe",

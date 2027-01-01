@@ -222,6 +222,8 @@ export interface ProcessorRefund {
   processor: string;
   liveMode: boolean;
   reason?: string;
+  /** When the refund was asked for at the processor (ms). It can complete weeks later. */
+  madeAt?: number;
 }
 
 export interface RecordOutcome {
@@ -361,7 +363,10 @@ export async function recordClearedPayment(
   await mustWrite("mark the job paid",
     admin.from("jobs").update({
     amount_paid: paid,
-    payment_status: nextStatus,
+    // Only when it moves. Square tells about the payment again around its
+    // refund, and sending back the status read a moment ago put "Paid in full"
+    // over the "Unpaid" the refund had just written.
+    ...(nextStatus === job.payment_status ? {} : { payment_status: nextStatus }),
     // Latches the figure read-only in the app: what the processor reports is
     // the record, and typing over it is a discrepancy, not a correction.
     payments_from_processor: true,
@@ -375,7 +380,11 @@ export async function recordClearedPayment(
   return { recorded: true, reason: "recorded against the job", paidAfter: paid };
 }
 
-/** How long after "Record refund" the processor's word still means that refund. */
+/**
+ * How long after "Record refund" a refund made at the processor still means
+ * that one. Counted from when it was MADE there: a refund can stay pending for
+ * weeks, and is told to us as money gone only at the end of them.
+ */
 const BY_HAND_REFUND_MS = 7 * 86_400_000;
 
 /**
@@ -387,10 +396,11 @@ const BY_HAND_REFUND_MS = 7 * 86_400_000;
  * link asked the customer for the difference.
  *
  * His row is taken for this refund when it is on the same job, for the same
- * amount, a week old at most and names no refund yet. It then carries the
- * processor's id, so a second refund of the same amount is its own row, and the
- * same one told again finds it. The phone writes such rows as OTHER with no
- * reference. A chargeback is nobody's "Record refund" and never matches.
+ * amount, from a week before the refund at most, and names no refund yet. It
+ * then carries the processor's id, so a second refund of the same amount is its
+ * own row, and the same one told again finds it. The phone writes such rows as
+ * OTHER with no reference. A chargeback is nobody's "Record refund" and never
+ * matches.
  */
 // deno-lint-ignore no-explicit-any
 async function refundRecordedByHand(admin: any, r: ProcessorRefund): Promise<{ sync_id: string; reference: string | null } | null> {
@@ -403,11 +413,14 @@ async function refundRecordedByHand(admin: any, r: ProcessorRefund): Promise<{ s
   // deno-lint-ignore no-explicit-any
   const same = (rows ?? []).filter((row: any) => row.method === "OTHER" &&
     Math.abs(Number(row.amount) + Math.abs(Number(r.amount))) < 0.005);
+  const now = Date.now(), madeAt = Number.isFinite(r.madeAt) ? Math.min(Number(r.madeAt), now) : now;
   // deno-lint-ignore no-explicit-any
   return same.find((row: any) => row.reference === r.refundId) ??
     // deno-lint-ignore no-explicit-any
-    same.find((row: any) => !row.reference &&
-      Math.abs(Date.now() - Date.parse(String(row.received_at))) <= BY_HAND_REFUND_MS) ?? null;
+    same.find((row: any) => {
+      const written = Date.parse(String(row.received_at));
+      return !row.reference && written >= madeAt - BY_HAND_REFUND_MS && written <= now + BY_HAND_REFUND_MS;
+    }) ?? null;
 }
 
 /**
@@ -431,6 +444,46 @@ export async function raiseStatusAfterMoneyCameBack(admin: any, companyId: strin
     await mustWrite("step the job's payment status back up",
       admin.from("jobs").update({ payment_status: should }).eq("id", job.id));
   }
+}
+
+/**
+ * A refund that was booked and then failed: the customer's bank would not take
+ * it, and the processor put the money back in the company's balance. The job
+ * went on reading $500 short, and the balance link asked her for money she had
+ * never been given.
+ *
+ * Booked back the way a won chargeback is: a row of its own beside the refund,
+ * and only when a refund of ours is there to reverse, for what it took. That
+ * row carries the refund's id as its reference, whether the webhook wrote it
+ * or took over the one recorded on the phone.
+ */
+// deno-lint-ignore no-explicit-any
+export async function recordRefundCameBack(admin: any,
+  r: { companyId: string; jobSyncId: string; refundId: string; processor: string }): Promise<void> {
+  if (!r.refundId) return;
+  const rows = await mustRead("look for the refund that failed", admin.from("payment_records")
+    .select("sync_id, amount")
+    .eq("company_id", r.companyId)
+    .eq("job_sync_id", r.jobSyncId)
+    .eq("reference", r.refundId)
+    .is("deleted_at", null));
+  // deno-lint-ignore no-explicit-any
+  const taken = (rows ?? []).find((row: any) => Number(row.amount) < 0);
+  if (!taken) return;
+  const ledgerId = `${r.processor}-refund-returned-${r.refundId}`;
+  const once = await firstTelling(admin, r.companyId, ledgerId, "the refund did not go through");
+  await mustWrite("book the refund that came back",
+    admin.from("payment_records").upsert({
+      sync_id: ledgerId,
+      company_id: r.companyId,
+      job_sync_id: r.jobSyncId,
+      amount: Math.abs(Number(taken.amount)),
+      method: "CARD",
+      ...once,
+      reference: r.refundId,
+      recorded_by: r.processor === "square" ? "Square" : "Stripe",
+    }, { onConflict: "company_id,sync_id" }));
+  await raiseStatusAfterMoneyCameBack(admin, r.companyId, r.jobSyncId);
 }
 
 /**
@@ -469,16 +522,22 @@ export async function recordRefund(
   const ledgerId = `${r.processor}-refund-${r.refundId}`;
   const once = await firstTelling(admin, r.companyId, ledgerId, String(r.reason ?? ""));
   // once.received_at: this refund has no row of its own yet.
-  const byHand = once.received_at ? await refundRecordedByHand(admin, r) : null;
+  let byHand = once.received_at ? await refundRecordedByHand(admin, r) : null;
   let booked = byHand?.reference === r.refundId;
-  if (byHand && !booked) {
+  for (let tries = 0; byHand && !booked && tries < 5; tries++) {
     // Only while it still names no refund: another refund of the same amount,
-    // told at the same moment, may have taken it since it was read.
+    // told at the same moment, may have taken it since it was read. So may this
+    // very refund, told twice at once (created and updated), which is why it is
+    // looked at again before a row of its own is written.
     const mark = admin.from("payment_records").update({ reference: r.refundId })
       .eq("company_id", r.companyId).eq("sync_id", byHand.sync_id);
     const marked = await mustRead("mark the refund already in the ledger",
       (byHand.reference == null ? mark.is("reference", null) : mark.eq("reference", byHand.reference)).select("sync_id"));
     booked = (marked ?? []).length > 0;
+    if (!booked) {
+      byHand = await refundRecordedByHand(admin, r);
+      booked = byHand?.reference === r.refundId;
+    }
   }
   if (!booked) {
     await mustWrite("record the refund in the ledger",

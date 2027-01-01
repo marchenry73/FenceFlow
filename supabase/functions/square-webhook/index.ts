@@ -96,6 +96,15 @@ async function quietly(what: string, push: () => Promise<void>): Promise<void> {
   }
 }
 
+/** Every company connected to this Square account: see connectionFor. */
+async function connectionsFor(admin: any, merchantId: string): Promise<any[]> {
+  return await mustRead("look for the Square connection", admin
+    .from("payment_connections")
+    .select("company_id, external_id, access_token, refresh_token, token_expires_at")
+    .eq("processor", "square")
+    .eq("external_id", merchantId)) ?? [];
+}
+
 /**
  * The connection a Square account belongs to, or null when we have none.
  *
@@ -106,12 +115,37 @@ async function quietly(what: string, push: () => Promise<void>): Promise<void> {
  * still holds a token is preferred, because a dispute needs it.
  */
 async function connectionFor(admin: any, merchantId: string): Promise<any | null> {
-  const rows = await mustRead("look for the Square connection", admin
-    .from("payment_connections")
-    .select("company_id, external_id, access_token, refresh_token, token_expires_at")
-    .eq("processor", "square")
-    .eq("external_id", merchantId));
-  return (rows ?? []).find((c: any) => c.access_token) ?? rows?.[0] ?? null;
+  const rows = await connectionsFor(admin, merchantId);
+  return rows.find((c: any) => c.access_token) ?? rows[0] ?? null;
+}
+
+/**
+ * The order a Square payment was for, '' when Square knows no such payment.
+ * Asked with the connected account's own token.
+ *
+ * Not knowing is not the same as its not being ours: a busy Square or an
+ * expired token throws, the event answers 500, and Square sends it again.
+ */
+async function orderOfPayment(admin: any, conn: any, paymentId: string): Promise<string> {
+  const host = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production"
+    ? "https://connect.squareup.com"
+    : "https://connect.squareupsandbox.com";
+  const token = await currentSquareToken(admin, conn, {
+    host, fetch,
+    clientId: Deno.env.get("SQUARE_APPLICATION_ID"),
+    clientSecret: Deno.env.get("SQUARE_APPLICATION_SECRET"),
+  });
+  const payRes = await fetch(`${host}/v2/payments/${paymentId}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Square-Version": "2025-01-23",
+    },
+  });
+  if (!payRes.ok && payRes.status !== 404) {
+    throw new Error("Square would not say which payment this is about: " + payRes.status);
+  }
+  const payBody = await payRes.json().catch(() => ({}));
+  return String(payBody?.payment?.order_id ?? "").trim();
 }
 
 const b64url = (o: unknown) =>
@@ -286,8 +320,11 @@ Deno.serve(async (req) => {
     // makes a new order for every refund, and refund.order_id names that one. It
     // was looked up among our payment requests, matched none, and was answered
     // "not ours": the job went on showing the money as paid. The payment's own
-    // ledger row carries Square's payment id and the job. A refund on a card
-    // taken at the counter has no such row and is not ours to record.
+    // ledger row carries Square's payment id and the job, whichever of the
+    // companies on this Square account took it. No row can also mean a payment
+    // whose own event has not been booked yet, so Square is asked which order
+    // it was for. A refund on a card taken at the counter is for an order we
+    // never made and is not ours to record.
     if (type === "refund.created" || type === "refund.updated") {
       const refund = event?.data?.object?.refund;
       if (!refund || String(refund.status ?? "") !== "COMPLETED") {
@@ -295,7 +332,8 @@ Deno.serve(async (req) => {
       }
       const merchantId = String(event?.merchant_id ?? "");
       if (!merchantId) return new Response("no merchant on the event");
-      const conn = await connectionFor(admin, merchantId);
+      const conns = await connectionsFor(admin, merchantId);
+      const conn = conns.find((c: any) => c.access_token) ?? conns[0];
       if (!conn?.company_id) return new Response("no company for that merchant");
 
       const refundedPayment = String(refund.payment_id ?? "").trim();
@@ -303,11 +341,12 @@ Deno.serve(async (req) => {
         ? await mustRead("look for the Square payment being refunded", admin
           .from("payment_records")
           .select("job_sync_id, company_id")
-          .eq("company_id", conn.company_id)
+          .in("company_id", conns.map((c: any) => c.company_id))
           .eq("sync_id", "square-" + refundedPayment)
           .limit(1))
         : [];
-      const orderId = String(refund.order_id ?? "").trim();
+      const orderId = (!booked?.length && refundedPayment && conn.access_token
+        ? await orderOfPayment(admin, conn, refundedPayment) : "") || String(refund.order_id ?? "").trim();
       const requests = booked?.length || !orderId ? booked
         : await mustRead("look for the Square payment this is about", admin
           .from("job_payments")
@@ -322,6 +361,7 @@ Deno.serve(async (req) => {
       const outcome = await recordRefund(admin, {
         companyId: request.company_id ?? conn.company_id,
         jobSyncId: request.job_sync_id,
+        madeAt: Date.parse(String(refund.created_at ?? "")),
         amount: minorToMajor(Number(refund?.amount_money?.amount ?? 0), String(refund?.amount_money?.currency ?? "USD")),
         refundId: String(refund.id ?? ""),
         processor: "square",
@@ -354,29 +394,7 @@ Deno.serve(async (req) => {
       // connected account's token the payment itself was taken with.
       const paymentId = String(dispute?.disputed_payment?.payment_id ?? "");
       if (!paymentId || !conn.access_token) return new Response("no payment on the dispute");
-
-      const host = (Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production"
-        ? "https://connect.squareup.com"
-        : "https://connect.squareupsandbox.com";
-      const token = await currentSquareToken(admin, conn, {
-        host, fetch,
-        clientId: Deno.env.get("SQUARE_APPLICATION_ID"),
-        clientSecret: Deno.env.get("SQUARE_APPLICATION_SECRET"),
-      });
-      const payRes = await fetch(`${host}/v2/payments/${paymentId}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Square-Version": "2025-01-23",
-        },
-      });
-      // Not knowing which payment it was is not the same as its not being
-      // ours: a busy Square or an expired token answered 200 here, and the
-      // chargeback reached nobody. Only "no such payment" is an answer.
-      if (!payRes.ok && payRes.status !== 404) {
-        throw new Error("Square would not say which payment is disputed: " + payRes.status);
-      }
-      const payBody = await payRes.json().catch(() => ({}));
-      const orderId = String(payBody?.payment?.order_id ?? "").trim();
+      const orderId = await orderOfPayment(admin, conn, paymentId);
       if (!orderId) return new Response("could not resolve the disputed payment to an order");
 
       const requests = await mustRead("look for the Square payment this is about", admin

@@ -79,6 +79,16 @@ test("a job nobody clocked on is theirs only when it was finished before they le
   assert.deepEqual(paid(11), [], "finished after they left: somebody else built it");
 });
 
+test("somebody taken off and added again is two records: asked about beside the file", async () => {
+  const again = { ...GUS, sync_id: "gus2", name: "gus " };
+  const times = [shift("fay", 11), shift("gus", 11), shift("gus2", 12)];
+  const r = await run({ times, employees: crew([FAY, again], [left(GUS, 11)]) });
+  assert.equal(r.pay.Fay, "266.67", "control: a third, not a half");
+  assert.match(r.note, /payrollTwoRecords\|Gus, Miller(?!;)/);
+  const quiet = await run({ times: times.slice(0, 2), employees: crew([FAY], [left(GUS, 14)]) });
+  assert.doesNotMatch(quiet.note, /payrollTwoRecords/);
+});
+
 test("the page reads who was taken off, and holds the file back when it cannot read the crew's pay", async () => {
   assert.match(src, /pagedRows\(\(\) => db\.from\('employees'\)\.select\('\*'\)\.not\('deleted_at', 'is', null\)\)/);
   assert.match(src, /employees\.gone = goneCrew\.error \? \[\] : goneCrew\.data;/);
@@ -156,7 +166,7 @@ test("extra work signed after 'Paid in full' is on the unpaid list again; a job 
 test("the new sentences are in all three languages", () => {
   for (const t of [en, es, fr]) {
     const table = t.en ?? t.es ?? t.fr ?? t;
-    assert.equal(table.payrollOffJobs.split("%s").length, 2);
+    for (const k of ["payrollOffJobs", "payrollTwoRecords"]) assert.equal(table[k].split("%s").length, 2);
     for (const k of ["payrollPayHidden", "lwCrewPay"]) assert.ok(table[k]);
   }
 });

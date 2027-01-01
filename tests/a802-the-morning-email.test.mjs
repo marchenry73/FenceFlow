@@ -90,6 +90,17 @@ test("money is the agreed price less what was paid, and only for who may see mon
   assert.ok(nothingToSay(facts(jobs, { seesMoney: false })));
 });
 
+test("money her bank took back is marked as in dispute until it is decided", () => {
+  const taken = { status: "COMPLETED", contract_total: 3000, amount_paid: 3000, refunded_amount: 3000, dispute_opened_at: ago(3) };
+  const f = facts([job({ ...taken, customer_name: "Open" }), job({ ...taken, customer_name: "Lost", dispute_closed_at: ago(1) })]);
+  assert.deepEqual(f.owed.map((l) => [l.name, l.owed, !!l.disputed]), [["Open", 3000, true], ["Lost", 3000, false]]);
+  for (const [lang, words] of [["en", "card payment in dispute"], ["es", "pago con tarjeta en disputa"], ["fr", "paiement par carte contesté"]]) {
+    const { text } = buildMorningEmail(f, { lang, companyName: "T", now: NOW, timeZone: NY, officeUrl: "https://example.com/" });
+    assert.equal(text.split(words).length, 2, lang);
+  }
+  for (const c of ["dispute_opened_at", "dispute_closed_at"]) assert.ok(mail.MORNING_JOB_COLUMNS.includes(c));
+});
+
 test("the letter: every language, six lines and a count, nothing of a stranger's left as markup", () => {
   const many = Array.from({ length: 8 }, () => job({ status: "ACCEPTED", scheduled_date: NOW.toISOString() }));
   const evil = job({ referral_source: "Website", created_at: ago(1), customer_name: "<b>x</b>\nBcc: a", address: "" });

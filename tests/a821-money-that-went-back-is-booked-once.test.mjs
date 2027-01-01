@@ -40,6 +40,7 @@ function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
     order() { return this; }
     limit() { return this; }
     eq(k, v) { this.tests.push((r) => String(r[k]) === String(v)); return this; }
+    in(k, list) { this.tests.push((r) => list.map(String).includes(String(r[k]))); return this; }
     is(k) { this.tests.push((r) => r[k] == null); return this; }
     update(p) { return Object.assign(this, { op: "update", p }); }
     upsert(p, o) { return Object.assign(this, { op: "upsert", p, key: o.onConflict.split(",") }); }
@@ -60,7 +61,16 @@ function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
   return { tables: t, from: (name) => new Query(name), rpc: async () => ({ data: true, error: null }) };
 }
 
-async function send(fn, db, event) {
+// What Square answers about a payment: ours, one taken at the counter, or none.
+const PAYMENTS = { pay_1: "ord_1", pay_counter: "ord_counter" };
+async function squareApi(u) {
+  const id = /\/v2\/payments\/([^/]+)$/.exec(u)?.[1];
+  if (!id) throw new Error("unexpected fetch: " + u);
+  if (id === "pay_busy") return Response.json({}, { status: 503 });
+  return PAYMENTS[id] ? Response.json({ payment: { order_id: PAYMENTS[id] } }) : Response.json({}, { status: 404 });
+}
+
+async function send(fn, db, event, status = 200) {
   const given = { createClient: () => db, moneyDevices: async () => [], jobDevices: async () => [] };
   const js = stripTypeScriptTypes(readFileSync(new URL(`../supabase/functions/${fn}/index.ts`, import.meta.url), "utf8"))
     .replace(/^import\s*\{([\s\S]*?)\}\s*from\s*"([^"]+)";?[ \t]*$/gm, (_, list) => {
@@ -69,14 +79,13 @@ async function send(fn, db, event) {
     }).replace(/^export /gm, "");
   let handler;
   new Function("Deno", "fetch", ...Object.keys(given), js)({ env: { get: (k) => ENV[k] }, serve: (h) => { handler = h; } },
-    async (u) => { if (/\/v2\/payments\/pay_1$/.test(u)) return Response.json({ payment: { order_id: "ord_1" } }); throw new Error("unexpected fetch: " + u); },
-    ...Object.values(given));
+    squareApi, ...Object.values(given));
   const raw = JSON.stringify(event), at = Math.floor(Date.now() / 1000);
   const headers = fn === "stripe-webhook"
     ? { "stripe-signature": `t=${at},v1=${createHmac("sha256", KEY).update(`${at}.${raw}`).digest("hex")}` }
     : { "x-square-hmacsha256-signature": createHmac("sha256", KEY).update(SQUARE_URL + raw).digest("base64") };
   const res = await handler(new Request("https://fn.test/", { method: "POST", headers, body: raw }));
-  assert.equal(res.status, 200);
+  assert.equal(res.status, status);
   return res.text();
 }
 
@@ -107,6 +116,25 @@ test("a Square refund of a card taken at the counter is still not ours", async (
   // Another company's ledger row with the same payment id places nothing.
   const other = fakeDb({ payments: [], ledger: [row("square-pay_1", 3000, { company_id: "another" })] });
   assert.match(await send("square-webhook", other, square()), /not a FenceFlowApp payment/);
+});
+
+test("a Square refund told before its payment was booked is placed by the order Square names", async () => {
+  const db = fakeDb({ payments: [request("square", "ord_1")] });
+  await send("square-webhook", db, square());
+  assert.deepEqual(db.tables.payment_records.map((r) => [r.sync_id, r.job_sync_id, r.amount]), [["square-refund-re_1", JOB, -500]]);
+  // Square too busy to say: asked again later, never answered "not ours".
+  const busy = fakeDb({ payments: [request("square", "ord_1")] });
+  await send("square-webhook", busy, square({ payment_id: "pay_busy" }), 500);
+  // Square knows no such payment: not ours, and not asked for ever.
+  assert.match(await send("square-webhook", busy, square({ payment_id: "pay_gone" })), /not a FenceFlowApp payment/);
+  assert.equal(busy.tables.payment_records.length, 0);
+});
+
+test("two companies on one Square account: the refund goes to the one that was paid", async () => {
+  const db = squareDb();
+  db.tables.payment_connections.unshift({ company_id: "first", processor: "square", external_id: "M1", access_token: "TESTONLY" });
+  await send("square-webhook", db, square());
+  assert.deepEqual(db.tables.payment_records.map((r) => [r.company_id, r.amount]), [[CO, 3000], [CO, -500]]);
 });
 
 // ------------------------------------------------------- recorded by hand too --
@@ -148,6 +176,86 @@ test("two refunds of the same amount at the same moment do not share his row", a
     assert.equal(net(db), 2000);
     assert.equal(db.tables.payment_records.find((r) => r.sync_id === "phone-1").reference, "re_other");
   }
+});
+
+test("the same refund told twice at the same moment is one refund", async () => {
+  // Created and updated can arrive together. Ours read his row free, and the
+  // other telling marked it with this same refund before our write.
+  for (const [fn, make, event] of [["stripe-webhook", stripeDb, stripeRefund()], ["square-webhook", squareDb, square()]]) {
+    const db = make(byHand());
+    const from = db.from;
+    db.from = (name) => {
+      const q = from(name), update = q.update;
+      q.update = function (p) {
+        if (name === "payment_records") db.tables.payment_records.find((r) => r.sync_id === "phone-1").reference = "re_1";
+        return update.call(this, p);
+      };
+      return q;
+    };
+    await send(fn, db, event);
+    assert.equal(net(db), 2500, fn);
+  }
+});
+
+test("two refunds of one amount, both recorded by hand, told at the same moment: two rows, not three", async () => {
+  const db = stripeDb(byHand(), byHand({ sync_id: "phone-2" }));
+  const from = db.from;
+  db.from = (name) => {
+    const q = from(name), update = q.update;
+    q.update = function (p) {
+      if (name === "payment_records") db.tables.payment_records.find((r) => r.sync_id === "phone-1").reference = "re_other";
+      return update.call(this, p);
+    };
+    return q;
+  };
+  await send("stripe-webhook", db, stripeRefund());
+  assert.equal(net(db), 2000);
+  assert.deepEqual(db.tables.payment_records.map((r) => r.reference), ["", "re_other", "re_1"]);
+});
+
+test("recorded by hand, and completed by the bank weeks later: still one refund", async () => {
+  const made = Date.now() - 20 * 86_400_000;
+  for (const [fn, db, event] of [
+    ["stripe-webhook", stripeDb(byHand({ received_at: ago(20) })), stripe("refund.updated", { ...stripeRefund().data.object, created: Math.floor(made / 1000) })],
+    ["square-webhook", squareDb(byHand({ received_at: ago(20) })), square({ created_at: new Date(made).toISOString() })]]) {
+    await send(fn, db, event);
+    assert.equal(net(db), 2500, fn);
+  }
+});
+
+test("a refund the bank would not take is booked back, once, whoever wrote it down", async () => {
+  for (const mine of [[], [byHand()]]) {
+    const db = fakeDb({ payments: [request("stripe", "pi_1")], ledger: [row("stripe-pi_1", 3000), ...mine], job: { contract_total: 3000, payment_status: "PAID_IN_FULL" } });
+    const refund = stripeRefund().data.object;
+    await send("stripe-webhook", db, stripe("refund.created", refund));
+    assert.deepEqual([net(db), db.tables.jobs[0].payment_status], [2500, "DEPOSIT_PAID"], "control: gone");
+    for (const type of ["refund.updated", "refund.failed"]) await send("stripe-webhook", db, stripe(type, { ...refund, status: "failed" }));
+    assert.deepEqual([net(db), db.tables.jobs[0].payment_status], [3000, "PAID_IN_FULL"]);
+    // The first telling again, late: nothing moves.
+    await send("stripe-webhook", db, stripe("refund.updated", refund));
+    assert.equal(net(db), 3000);
+  }
+  // One that never went through was never booked, so nothing comes back.
+  const db = stripeDb();
+  await send("stripe-webhook", db, stripe("refund.updated", { ...stripeRefund().data.object, status: "failed" }));
+  assert.equal(net(db), 3000);
+});
+
+test("a payment told again does not put back the status its refund has just lowered", async () => {
+  const db = fakeDb({ payments: [request("square", "ord_1")], ledger: [row("square-pay_1", 3000)], job: { contract_total: 3000, payment_status: "PAID_IN_FULL" } });
+  // The refund lands between this telling's read of the job and its write.
+  const from = db.from;
+  db.from = (name) => {
+    const q = from(name), update = q.update;
+    q.update = function (p) {
+      if (name === "jobs") db.tables.jobs[0].payment_status = "UNPAID";
+      return update.call(this, p);
+    };
+    return q;
+  };
+  await send("square-webhook", db, { merchant_id: "M1", type: "payment.updated", data: { object: { payment: {
+    id: "pay_1", status: "COMPLETED", order_id: "ord_1", amount_money: { amount: 300000, currency: "USD" } } } } });
+  assert.equal(db.tables.jobs[0].payment_status, "UNPAID");
 });
 
 test("another amount, an old one, a deleted one or another job's is not that refund", async () => {

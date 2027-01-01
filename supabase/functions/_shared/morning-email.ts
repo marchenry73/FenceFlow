@@ -20,7 +20,7 @@ export type Lang = "en" | "es" | "fr";
 export const MORNING_JOB_COLUMNS =
   "sync_id, status, customer_name, address, created_at, referral_source, first_contact_at, scheduled_date, " +
   "estimated_duration_hours, assigned_employee_sync_id, cancelled_at, quote_sent_at, quote_last_sent_at, quote_viewed_at, quote_approved_at, signed_at, " +
-  "reapproval_required_at";
+  "reapproval_required_at, dispute_opened_at, dispute_closed_at";
 /** Every column with a price in it; only "owed" reads them (under seesMoney). */
 export const MORNING_MONEY_COLUMNS =
   ", accepted_total, signed_contract_total, amount_paid, contract_total, refunded_amount, deposit_amount";
@@ -43,6 +43,8 @@ export interface MorningJob {
   quote_approved_at?: string | null;
   signed_at?: string | null;
   reapproval_required_at?: string | null;
+  dispute_opened_at?: string | null;
+  dispute_closed_at?: string | null;
   accepted_total?: number | null;
   signed_contract_total?: number | null;
   amount_paid?: number | null;
@@ -67,6 +69,9 @@ export interface MorningLine {
   opened?: boolean;
   /** Money: what is left to pay. */
   owed?: number;
+  /** Money: her bank has taken a card payment back and has not decided. She is
+   *  answered through the bank, not asked to pay again. */
+  disputed?: boolean;
 }
 
 export interface MorningFacts {
@@ -179,6 +184,7 @@ export function morningFacts(
     .filter((j) => j.status === "COMPLETED")
     .map((j) => ({
       ...line(j),
+      ...(j.dispute_opened_at && !j.dispute_closed_at ? { disputed: true } : {}),
       owed: depositFigures({
         depositAmount: j.deposit_amount, contractTotal: j.contract_total, amountPaid: j.amount_paid,
         refundedAmount: j.refunded_amount, acceptedTotal: j.accepted_total, signedAt: j.signed_at,
@@ -207,7 +213,7 @@ interface Words {
   part: (day: number, of: number) => string;
   requests: string; unscheduled: string; quotes: string;
   owed: (total: string) => string;
-  days: (n: number) => string; opened: string; notOpened: string; left: (amount: string) => string;
+  days: (n: number) => string; opened: string; notOpened: string; left: (amount: string) => string; disputed: string;
   more: (n: number) => string; noName: string; open: string; stop: string;
 }
 
@@ -220,7 +226,7 @@ const WORDS: Record<Lang, Words> = {
     requests: "Website requests nobody has answered", unscheduled: "Agreed, with no day yet",
     quotes: "Quotes waiting for an answer", owed: (t) => `Finished and not paid in full: ${t}`,
     days: (n) => n < 1 ? "less than a day" : n === 1 ? "1 day" : `${n} days`,
-    opened: "opened", notOpened: "not opened yet", left: (a) => `${a} left to pay`,
+    opened: "opened", notOpened: "not opened yet", left: (a) => `${a} left to pay`, disputed: "card payment in dispute",
     more: (n) => `and ${n} more`, noName: "No name", open: "Open the office",
     stop: "You switched this email on. To stop it: Settings, Your alerts, in the office.",
   },
@@ -232,7 +238,7 @@ const WORDS: Record<Lang, Words> = {
     requests: "Solicitudes de la web sin responder", unscheduled: "Aceptados, sin fecha todavía",
     quotes: "Presupuestos que esperan respuesta", owed: (t) => `Terminados y no pagados del todo: ${t}`,
     days: (n) => n < 1 ? "menos de un día" : n === 1 ? "1 día" : `${n} días`,
-    opened: "visto", notOpened: "sin abrir", left: (a) => `faltan ${a}`,
+    opened: "visto", notOpened: "sin abrir", left: (a) => `faltan ${a}`, disputed: "pago con tarjeta en disputa",
     more: (n) => `y ${n} más`, noName: "Sin nombre", open: "Abrir la oficina",
     stop: "Usted activó este correo. Para dejar de recibirlo: Ajustes, Sus alertas, en la oficina.",
   },
@@ -244,7 +250,7 @@ const WORDS: Record<Lang, Words> = {
     requests: "Demandes du site restées sans réponse", unscheduled: "Acceptés, sans date",
     quotes: "Devis en attente d’une réponse", owed: (t) => `Terminés et pas entièrement payés : ${t}`,
     days: (n) => n < 1 ? "moins d’un jour" : n === 1 ? "1 jour" : `${n} jours`,
-    opened: "ouvert", notOpened: "pas encore ouvert", left: (a) => `reste ${a}`,
+    opened: "ouvert", notOpened: "pas encore ouvert", left: (a) => `reste ${a}`, disputed: "paiement par carte contesté",
     more: (n) => `et ${n} de plus`, noName: "Sans nom", open: "Ouvrir le bureau",
     stop: "Vous avez activé ce courriel. Pour l’arrêter : Paramètres, Vos alertes, dans le bureau.",
   },
@@ -280,6 +286,7 @@ export function buildMorningEmail(
     l.days !== undefined ? w.days(l.days) : "",
     l.opened !== undefined ? (l.opened ? w.opened : w.notOpened) : "",
     l.owed !== undefined ? w.left(money(l.owed)) : "",
+    l.disputed ? w.disputed : "",
   ].filter(Boolean).join(" · ");
   const section = (head: string, lines: MorningLine[]) => ({
     head,

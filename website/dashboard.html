@@ -3301,6 +3301,19 @@
         <div id="crewInviteNotice" class="msg"></div>
       </div>
 
+      <!-- The team code (supabase_r18_join_door.sql): what an installer types
+           under "Join the team". loadTeamCode() shows it only to who may see it. -->
+      <div class="panel" id="teamCodePanel" style="margin-top:12px;display:none">
+        <h2 style="margin:0 0 6px" data-t="teamCodeHead">Team code</h2>
+        <p class="sub" style="margin-top:0" data-t="teamCodeBody">Somebody new installs the app, creates an account, taps "Join the team" and enters this code. They start as Crew. Anyone who has the code can join, so give it only to your own people.</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <code id="teamCodeValue" style="font-family:ui-monospace,monospace;background:var(--surface);border:1px solid var(--line);padding:8px 12px;border-radius:6px;overflow-wrap:anywhere;user-select:all"></code>
+          <button class="btn btn-sm" type="button" id="teamCodeCopy" data-t="empCopyCodeBtn">Copy code</button>
+          <button class="btn btn-sm btn-grey" type="button" id="teamCodeReplace" style="display:none" data-t="teamCodeReplaceBtn">Replace code</button>
+        </div>
+        <div class="msg" id="teamCodeMsg"></div>
+      </div>
+
       <!-- Crew asking to see a job they are not on (supabase_crew_job_scope.sql).
            renderAccessRequests() shows it only to someone who can answer, and
            only once that SQL is applied. -->
@@ -12220,6 +12233,7 @@ async function loadBilling(){
   renderBilling();
   // Not awaited: Stripe's answer must not hold up the rest of the tab.
   loadPlanEnd().catch(e => console.error('loadPlanEnd threw:', e));
+  loadTeamCode().catch(e => console.error('loadTeamCode threw:', e));
   await loadJobPayments();
   await loadSeats();
   await loadDeviceKeys();
@@ -12376,8 +12390,8 @@ async function loadSeats(){
   const owner = profile?.role === 'OWNER';
 
   // Removing the wrong person must not be a one-way door. Before this, Remove
-  // did not actually revoke anything -- the invite code is the company id and
-  // never changes, so the person walked straight back in. Now it is
+  // did not actually revoke anything -- the invite code was the company id and
+  // never changed, so the person walked straight back in. Now it is
   // remembered, which means there has to be somewhere to change your mind.
   if (owner) {
     const { data: gone } = await db.rpc('removed_people');
@@ -12485,6 +12499,59 @@ async function loadSeats(){
       msg('seatMsg', tr('seatRemovedOk', who), 'ok');
       try { await loadSeats(); } catch (e) { /* removed; the list catches up on the next load */ }
     }));
+}
+
+/* The team code: what lets somebody join as crew (r18). crew_join_code() is
+   refused without SHARE_INVITE_CODE and rotate_join_code() to anybody but the
+   owner; the panel and its Replace button only mirror that. */
+let teamCode = '', teamCodeAsk = 0;
+function showTeamCode(code){
+  teamCode = code;
+  $('teamCodeValue').textContent = code;
+  $('teamCodeValue').style.display = code ? '' : 'none';
+  $('teamCodeCopy').disabled = $('teamCodeReplace').disabled = !code;
+  $('teamCodeReplace').style.display = profile?.role === 'OWNER' ? '' : 'none';
+  $('teamCodePanel').style.display = '';
+}
+/** The code that works now, on screen; '' when it could not be read. */
+async function loadTeamCode(){
+  if (!hasPerm('SHARE_INVITE_CODE')) { $('teamCodePanel').style.display = 'none'; return ''; }
+  const mine = ++teamCodeAsk;
+  let data, error;
+  try { ({ data, error } = await db.rpc('crew_join_code')); } catch (e) { error = e; }
+  if (mine !== teamCodeAsk) return teamCode;
+  // Not on this database: nothing to show, as with the product keys below.
+  if (error && /could not find the function|in the schema cache|PGRST20[0-9]/i.test(error.message + ' ' + error.code)) return '';
+  showTeamCode(error ? '' : String(data || ''));
+  if (teamCode) $('teamCodeMsg').className = 'msg';
+  else {
+    console.error('loadTeamCode failed:', error);
+    // Not msg(): this runs at every page load, and a toast about it is noise.
+    $('teamCodeMsg').textContent = tr('teamCodeUnread');
+    $('teamCodeMsg').className = 'msg err';
+  }
+  return teamCode;
+}
+async function copyTeamCode(){
+  if (!teamCode) return;
+  try {
+    await navigator.clipboard.writeText(teamCode);
+    msg('teamCodeMsg', tr('teamCodeCopied'), 'ok');
+  } catch (e) { msg('teamCodeMsg', tr('teamCodeCopyFailed'), 'err'); }
+}
+async function replaceTeamCode(){
+  const old = teamCode;
+  if (!old || !(await ask({ title: tr('teamCodeReplaceQ'), body: tr('teamCodeReplaceBody'),
+    confirmLabel: tr('teamCodeReplaceBtn'), danger: true }))) return;
+  $('teamCodeCopy').disabled = $('teamCodeReplace').disabled = true;
+  let data, error;
+  try { ({ data, error } = await db.rpc('rotate_join_code')); } catch (e) { error = e; }
+  if (!error && data) { teamCodeAsk++; showTeamCode(String(data)); }
+  // The answer can be lost after the code was changed: what is on screen must
+  // be the one that works, so it is asked again before anything is said.
+  else if (!(await loadTeamCode())) return;
+  if (teamCode !== old) return msg('teamCodeMsg', tr('teamCodeReplaced'), 'ok');
+  msg('teamCodeMsg', tr('teamCodeReplaceFailed', plainError(error?.message || '') || tr('errNetwork')), 'err');
 }
 
 /* Product keys. mint_device_key, revoke_device_key and list_device_keys each
@@ -35614,9 +35681,9 @@ async function sendCrewInviteNow(emp){
     return;
   }
   if(status === 503 && body.code){
-    // Not configured yet, not a failure -- the code is the same value the
-    // app's own Account screen already shows under "Team invite code", so
-    // there is always something to hand over even with no mail provider.
+    // Not configured yet, not a failure -- the code is the one under "Team
+    // code" on this tab, so there is always something to hand over even with
+    // no mail provider.
     showCrewInviteNotice(
       `${esc(body.error||tr('empEmailNotSetUpMsg'))}
        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -41324,6 +41391,8 @@ $('impFile').addEventListener('change',async e=>{
 });
 $('newEmp').addEventListener('click',()=>showEmp(null));
 $('daysOffAdd').addEventListener('click', addDaysOff);
+$('teamCodeCopy').addEventListener('click', copyTeamCode);
+$('teamCodeReplace').addEventListener('click', replaceTeamCode);
 $('dkMintBtn').addEventListener('click', mintDeviceKey);
 // Wired beside the button it sits next to, so a switch that is drawn is a
 // switch that does something. A control that silently does nothing is the
@@ -41809,6 +41878,16 @@ $('exportPayroll').addEventListener('click',async ()=>{
     [c.who, jobBySync(c.jobSyncId)?.customer_name, money(c.pay)].filter(Boolean).join(', ')
       + ' (' + localDayStr(weekStart(c.finishedAt)) + ')').join('; ')));
   if (datedByCompletion.length) notes.push(tr('payrollDatedByCompletion', creditsNamed(datedByCompletion)));
+  // Taken off the crew and added again is two records, and nothing says they
+  // are one person: two with one name on a job take two shares of its feet, and
+  // whoever built it with them is paid short. Asked, never put right unasked:
+  // they may be a father and a son.
+  const sameName = (a, b) => a.jobSyncId === b.jobSyncId && a.empSyncId !== b.empSyncId
+    && a.who.trim().toLowerCase() === b.who.trim().toLowerCase();
+  const twoRecords = credits.filter(c => (employees.gone||[]).some(e => e.sync_id === c.empSyncId)
+    && credits.some(o => sameName(c, o)));
+  if (twoRecords.length) notes.push(tr('payrollTwoRecords', [...new Set(twoRecords.map(c =>
+    [c.who, jobBySync(c.jobSyncId)?.customer_name].filter(Boolean).join(', ')))].join('; ')));
   // The disclaimer the Pay tab carries (payBody) travels with the file by
   // sitting beside the button that makes it, because it cannot travel INSIDE
   // the file: see below.
