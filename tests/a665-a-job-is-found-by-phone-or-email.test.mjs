@@ -15,7 +15,14 @@ const JOBS = [
 ];
 const find = (q) => load(["jobHasText", "jobsMatching"], {
   jobs: JOBS, jobView: { q, status: "ALL", view: "ALL" }, jobMatchesView: () => true,
+  jobOptionMarks: new Map([["2", { label: "Better", size: 2 }], ["3", { label: "", size: 2 }]]),
 }).jobsMatching().map((j) => j.id);
+
+test("the name of a Good / Better / Best option, alone or after the customer's", () => {
+  assert.deepEqual(find("better"), [2]);
+  assert.deepEqual(find("550 pine rd better"), [2]);
+  assert.deepEqual(find("undefined"), [], "a job in no group, or with no name on its option");
+});
 
 test("a name or a street, as before", () => {
   assert.deepEqual(find("ruiz"), [1]);

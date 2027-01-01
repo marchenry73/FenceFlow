@@ -3187,7 +3187,10 @@ async function doApprove(thenPay){
       // only thing that knows: LANG is the ?lang / ff_lang / browser pick
       // made at the top of this file, and it is one of en|es|fr, which is
       // exactly what quote-approval-email's pickLang accepts.
+      // The deposit on the button travels too: raised while the page sat open,
+      // she agreed to one amount and was sent to pay another.
       body:JSON.stringify({action:'approve',name,phone4,total:quote?quote.total:undefined,
+        deposit:quote?quote.deposit:undefined,
         lang:LANG,
         ...(signatureDataUrl?{signatureDataUrl}:{})})});
     const j=await r.json().catch(()=>({}));
@@ -3217,8 +3220,9 @@ async function doApprove(thenPay){
       throw new Error(known ? tr(known) : (LANG==='en' && j.error) || tr('approvalError'));
     }
     // The exact bytes just sent -- never a re-fetch of something that could,
-    // in principle, have changed between the request and this line.
-    if(signatureDataUrl) lastDrawnSignatureDataUrl=signatureDataUrl;
+    // in principle, have changed between the request and this line. Not when
+    // somebody else approved first: their name stood over this drawing.
+    if(signatureDataUrl && (!j.approvedBy || j.approvedBy===name)) lastDrawnSignatureDataUrl=signatureDataUrl;
     markApproved(j.approvedBy||name);
     // Her approval has landed: nothing about the email line may read as an error.
     try{

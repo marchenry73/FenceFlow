@@ -36,10 +36,10 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const action = url.searchParams.get("action") ?? "start";
 
-  const appId = Deno.env.get("SQUARE_APPLICATION_ID") ?? "";
-  const appSecret = Deno.env.get("SQUARE_APPLICATION_SECRET") ?? "";
-  const site = Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com";
-  const redirectUri = Deno.env.get("SQUARE_REDIRECT_URI") ?? "";
+  const appId = (Deno.env.get("SQUARE_APPLICATION_ID") ?? "").trim();
+  const appSecret = (Deno.env.get("SQUARE_APPLICATION_SECRET") ?? "").trim();
+  const site = (Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com";
+  const redirectUri = (Deno.env.get("SQUARE_REDIRECT_URI") ?? "").trim();
 
   if (!appId || !appSecret || !redirectUri) {
     return json({

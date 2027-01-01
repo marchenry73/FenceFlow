@@ -1,8 +1,43 @@
-# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-30-office)
+# NIGHT SHIFT, OFFICE WEBSITE HALF (branch night-shift-2026-12-31-office)
 
-The other half (the phone, `app/`) works in its own copy. What is open for both is in NIGHT_SHIFT.md; this file says what this half did with it. Nothing here is live.
+**THE RELEASE IS LIVE since 31 Dec** (main 96689eaa; app 1.1783 for the owner's company, 1.1573 for everybody else; SQL r125 to r146 but r137; 17 functions; price engine 2026.12.31). Every older line below that says NOT APPLIED, "not live" or "needs a push" about those is out of date. What is under "Done 31 Dec, evening" is on this branch only: nothing pushed, nothing deployed.
 
-**Next free: test a820 (up to a849), SQL r147.** (Joined 31 Dec with the 31 Dec night half on branch release-2027-01-03; both halves used a812 to a817, so those numbers name two files each.)
+**Next free: test a825 (up to a849), SQL r148.** The other half (the phone, `app/`) works in its own copy.
+
+## LIVE: faults that cost money, found 31 Dec evening. All fixed on this branch, none deployed
+
+All are older than tonight's release; the review found nothing in the release itself that breaks a quote, a payment or payroll. Until the fixes are out, by hand:
+
+1. **LIVE. A refund made in Square's own dashboard is never recorded.** The job goes on showing the money as paid and the balance is too low. Until then: after a Square refund, press "Record refund" on the phone. (Square gives a refund an order of its own and we looked for the payment's: [PaymentRefund](https://developer.squareup.com/reference/square/objects/PaymentRefund). Not tried against a real Square refund.)
+2. **LIVE. A Stripe refund is booked twice when it is also recorded on the phone**, as the phone tells him to do. $500 back reads as $1,000, and the balance link asks the customer for $500 too much. Until then: for a card paid by Stripe, refund in Stripe only and do NOT press "Record refund".
+3. **LIVE. Somebody paid by the foot who was removed from Team with "Delete" loses their unpaid pay, and a colleague on the same job is paid for both halves.** Until then: use "Let them go", not "Delete".
+4. **LIVE. Good/Better/Best: the pay link in the letter of an option she did not choose still takes the deposit**, on the wrong job.
+5. **LIVE. Payroll is exported without per-foot pay, and noted down as made, when the crew list fails to load.** And approved hours on a job deleted since are in no file, unsaid.
+
+**To deploy:** functions stripe-webhook and square-webhook together, create-payment-link then quote-view, and for the blank settings: payment-receipt, morning-email, send-follow-ups, attention-sweep, hoa-letter, invite-crew, invite-company, send-welcome-email, send-signup-email, square-oauth, stripe-connect, guest-trial, notify-job-change, billing-setup, create-checkout-session, admin-mail-send, mail-sync, quote-approval-email. Then the website. No order between functions and website matters. r147 waits for the phone build. Old mistakes are not repaired by themselves: a Square refund never booked, or one booked twice, has to be put right by hand.
+
+## Done 31 Dec, evening: independent review of what went live, and the blank secrets
+
+Three fresh readers (a customer on the quote page, an owner taking a payment, an owner exporting payroll), reading only. I checked each finding in the code before fixing it.
+- [x] **Square refunds are placed by the payment they give back** (a821). Another company's row with the same id places nothing.
+- [x] **A refund recorded by hand and then sent from the dashboard is one refund** (a821, Stripe and Square). Same job, same amount, a week at most, not yet matched: the webhook puts its id on that row instead of adding one. A second refund of the same amount is its own row. The other order (card first, then by hand) is the phone's to stop: see "For the phone worker".
+- [x] **A chargeback he won** no longer stays "open" when Stripe's events come in the other order, and the job goes back to Paid in full, Stripe and Square (a821).
+- [x] **A yes to one option closes the links of the others** (a822): at once from quote-view, and again by the hourly step. A link made after her yes stays.
+- [x] **The deposit raised while her page is open** is refused like a changed price (a822). A page opened before the push sends none and is judged as before.
+- [x] **A new yes by typed name** no longer stands over the drawing made for the old price; somebody else's approval no longer shows her drawing (a822).
+- [x] **Somebody taken off the crew is paid, and only their share** (a823), by name and by the foot. A job nobody clocked on is theirs only when it was finished before they left. r147 (NOT APPLIED) is the same rule for the count a crew phone asks.
+- [x] **No payroll file when the crew's pay could not be read**, or for a login that may not see it (a823). en/es/fr.
+- [x] **Approved hours on a deleted job (or on none) are named** beside the file, never paid by themselves: a job deleted as a duplicate may have the same hours on the other one (a823).
+- [x] "Early" or "Late" on the report no longer takes whole weeks out of payroll; shifts not approved yet are counted over the whole weeks of the file; the Pay tab's per-foot rows follow its person, job and dates; its sentence says the rule of today (a823).
+- [x] QuickBooks: every Stripe payment had the reference "stripe-p". Each has its own now (a823).
+- [x] Extra work signed after "Paid in full" is in "Finished, not paid" again (a823). The pipeline still shows such a job under Paid in Full.
+- [x] **Blank secrets** (a820). A setting of only spaces or a line end is not set, in every function that guards money or mail. The one that mattered: a blank webhook key let anybody who guessed it write a "paid" event (only if it is blank on the server; not checked). A clock's own blank secret no longer hides the shared one. `GUEST_TRIAL_PEPPER` is checked and never trimmed. Left alone: SQUARE_ENVIRONMENT (a stray space reads as sandbox).
+- [x] "Ideas 2026-12-31" idea 2 (post marks on the work order) was already built and live (a813, 30 Dec); its marks give as many sections as the engine orders posts for, over more than 2,000 random drawings (a824; drawings within half an inch of a whole number of sections are left out). Idea 4 is the blank secrets above.
+- [x] A fourth fresh reader went through these fixes before the commit (reading only). Fixed: two refunds of the same amount told at the same moment could both take his one row, and one was lost (a821). Found sound: the deposit check, Square's lookup, payroll, the unpaid list.
+- [x] Idea 3 of "Ideas 2026-12-31": the jobs search finds an option by its name, "Better" or "12 Oak St Better" (a665). Website push only.
+- Limits, left: a refund given in CASH and a card refund of the same amount on the same job within a week read as one, so the job shows too much paid; the fix is the phone asking how it was given (below). If the choice of one option is withdrawn by a new drawing, a link the office made for another option before that moment can be closed by the hourly step; make it again.
+
+**OWNER, new:** a job is assigned to somebody paid by the foot who never clocks in, and an hourly helper clocks one hour on it. Today that cancels the per-foot pay, on the phone, the office and the database alike. Should the assigned person still earn it?
 
 ## OWNER: the order for going live (every SQL file ran twice on a local copy of the live schema, 31 Dec; no fault found)
 
@@ -119,6 +154,9 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## For the phone worker
 
+- **Money (LIVE).** `jd_refund_note` ("Records the refund only; send the money back from your Stripe dashboard") and the overpayment line near strings.xml:840 make the owner book a card refund twice. Say instead that a card refund records itself when it is sent back in Stripe or Square, and that this button is for cash, a check or a transfer. And before `recordRefund` writes, look for a `stripe-refund-…` or `square-refund-…` row on that job with the same amount from the last week, and ask. The server now catches the other order only (by hand first). Ask there how it was given back: a cash refund should be saved as CASH, not OTHER, because the server takes an OTHER row without a reference for the card refund of the same amount.
+- **Pay.** `PayrollFile.kt` and `CrewPay` leave out anybody removed from the crew, as the office did: their per-foot share goes to a colleague. Rule to copy: `perFootCredits` in `website/js/lib/pay.mjs` (a823). r147 goes with that build.
+
 - When r146 is live: an owner or manager signing in could call `note_company_time_zone(p_timezone)` once with the phone's zone (`ZoneId.systemDefault().id`). It does nothing when the company has a settings row. Without it a phone-only company's receipts stay dated by New York.
 - The office now notes down what each payroll file held (r145: `payroll_filed()` and `note_payroll_file(p_weeks, p_shifts, p_credits)`, both SEE_PAY). The phone's file is not noted, so the office can say "in no payroll file made here yet" about pay that a phone file had. When r145 is live, the phone should send the same after sharing its file (shape corrected 30 Dec 16:15, it is what `website/js/lib/payroll-filed.mjs` `fileHeld` sends): Sundays as dates; shifts `{k: "<shift sync id>:<employee sync id>", w: Sunday, h: true if paid by the hour, f: paid hours (hourly only)}`; per-foot pay `{k: "<employee sync id>:<job sync id>", w, f: feet share, p: pay}`, none with pay 0. A shift or pay without `k` or `w` is refused whole (22023).
 - The phone's sign-up says only "Account created" when a confirmation is needed, takes 6-character passwords where the website wants 8, shows a raw database error for a mistyped team code, and its three setup buttons are not held while busy.
@@ -127,6 +165,12 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 - The phone's payroll file has the credits in the right weeks already, but not the office's new warning about a job worked on after the week it was first marked finished (`payrollDatedEarlier`, a803).
 
 ## See it on screen
+
+- Jobs list: on a company with a Good/Better/Best quote, type an option's name ("Better") in the search box. Only jobs with that pill should stay, plus any with the word in the name, address, email or notes.
+- Payroll, somebody removed: two per-foot people clock on one finished job; remove one under Team; Reports, "Payroll CSV". Look for both names, each with half.
+- Payroll, a deleted job: approve a shift, put its job in the trash, export that week. Look under the button for "Not in this file: approved hours on a job that was deleted…". Check it at 360px and in dark mode.
+- Pay tab (Team, Time, Pay): pick "This week", then a person. The per-foot rows should follow.
+- Quote page: open a quote with a deposit, change the deposit in the office, then press Approve on the page still open. Look for "This quote was updated after you opened it."
 
 - Time zone: the Automation tab, pick a Timezone that is not this computer's, Save. Look for the line under the box, "Quiet hours and the dates on receipts go by … but this computer is on …". Pick the right one, Save: the line goes. Check 360px and dark mode.
 - Automation tick boxes: the Automation tab, "Sales follow-up emails" and "Automation rules". Each box should sit right before its words, not far to one side. Check at 360px and in dark mode; this was changed by reading the stylesheet, nobody has looked.

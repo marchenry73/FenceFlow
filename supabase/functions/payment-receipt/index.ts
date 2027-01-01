@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   // The door, before the body is read. An unset secret opens nothing.
-  const expected = Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "";
+  const expected = (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
   if (!expected) {
     console.error(`${FN}: NOTIFY_TRIGGER_SECRET is not set; refusing to run.`);
     return json({ error: "not configured" }, 503);
@@ -152,9 +152,9 @@ Deno.serve(async (req) => {
     return json({ error: "unauthorized" }, 401);
   }
 
-  const mailKey = Deno.env.get("MAIL_API_KEY") ?? "";
-  const mailFrom = Deno.env.get("MAIL_FROM") ?? "";
-  const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
+  const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
+  const mailFrom = (Deno.env.get("MAIL_FROM") ?? "").trim();
+  const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
   if (!url || !serviceKey) return json({ error: "not configured" }, 503);
   if (!mailKey || !mailFrom) {
     console.error(`${FN}: MAIL_API_KEY/MAIL_FROM not set; refusing to run.`);

@@ -591,9 +591,9 @@ Deno.serve(async (req) => {
     //
     // Now the scheduler has a secret of its own, set on both sides on
     // 19 October 2026. The fallback keeps an older deployment working if the
-    // new one is ever missing.
-    const expected = Deno.env.get("FOLLOWUPS_TRIGGER_SECRET")
-      ?? Deno.env.get("NOTIFY_TRIGGER_SECRET");
+    // new one is ever missing, or blank.
+    const expected = (Deno.env.get("FOLLOWUPS_TRIGGER_SECRET") ?? "").trim()
+      || (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
     if (!expected) {
       console.error("send-follow-ups: neither FOLLOWUPS_TRIGGER_SECRET nor NOTIFY_TRIGGER_SECRET is set; refusing to run.");
       return json({ error: "not configured" }, 503);
@@ -602,10 +602,10 @@ Deno.serve(async (req) => {
       return json({ error: "unauthorized" }, 401);
     }
 
-    const mailKey = Deno.env.get("MAIL_API_KEY");
-    const mailFrom = Deno.env.get("MAIL_FROM");
-    const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
-    const siteUrl = Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com";
+    const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
+    const mailFrom = (Deno.env.get("MAIL_FROM") ?? "").trim();
+    const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
+    const siteUrl = (Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com";
     if (!mailKey || !mailFrom) {
       console.error("send-follow-ups: MAIL_API_KEY/MAIL_FROM not set; refusing to run.");
       return json({ error: "mail not configured" }, 503);

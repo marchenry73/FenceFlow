@@ -74,10 +74,10 @@ export interface CustomerReplyResult {
 }
 
 function envReader(given?: (name: string) => string | undefined): (name: string) => string {
-  if (given) return (name) => String(given(name) ?? "");
+  if (given) return (name) => String(given(name) ?? "").trim();
   // deno-lint-ignore no-explicit-any
   const env = (globalThis as any).Deno?.env;
-  return (name) => String(env?.get(name) ?? "");
+  return (name) => String(env?.get(name) ?? "").trim();
 }
 
 /**

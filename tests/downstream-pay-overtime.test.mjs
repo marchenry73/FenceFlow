@@ -142,14 +142,15 @@ function withRenderPay(shifts, employees, ot = { otAfter: 40, otMult: 1.5 }) {
   // narrowed the fixture would quietly change which hours the sums run on.
   const fn = new Function(
     "times", "employees", "d", "$", "esc", "money", "ot", "tr", "jobs", "runs",
-    "timesInWholeWeeks", "dateLocale",
+    "timesInWholeWeeks", "dateLocale", "timeFilter", "timeRangeBounds",
     code + "\nrenderPay(ot);\nreturn {rowsHtml: $('payWeekRows').innerHTML};"
   );
   const d = (s) => (s ? new Date(s) : null);
   const esc = (s) => String(s ?? "");
   const money = (n) => "$" + Number(n).toFixed(2);
   const $ = el;
-  const result = fn(shifts, employees, d, $, esc, money, ot, tr, [], [], () => shifts, () => "en-US");
+  const result = fn(shifts, employees, d, $, esc, money, ot, tr, [], [], () => shifts, () => "en-US",
+    { range: "all", who: "", job: "" }, () => ({ from: null, to: null }));
   return { rowsHtml: result.rowsHtml };
 }
 

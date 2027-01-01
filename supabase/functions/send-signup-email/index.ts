@@ -90,12 +90,12 @@ Deno.serve(async (req) => {
       return json({ error: "bad request" }, 400);
     }
 
-    const mailKey = Deno.env.get("MAIL_API_KEY");
-    const mailFrom = Deno.env.get("MAIL_FROM");
-    const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
-    const fromName = Deno.env.get("MAIL_FROM_NAME") ?? "FenceFlowApp";
-    const site = (Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com").replace(/\/+$/, "");
-    const support = Deno.env.get("SUPPORT_EMAIL") ?? "support@fenceflowapp.com";
+    const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
+    const mailFrom = (Deno.env.get("MAIL_FROM") ?? "").trim();
+    const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
+    const fromName = (Deno.env.get("MAIL_FROM_NAME") ?? "").trim() || "FenceFlowApp";
+    const site = ((Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com").replace(/\/+$/, "");
+    const support = (Deno.env.get("SUPPORT_EMAIL") ?? "").trim() || "support@fenceflowapp.com";
     if (!mailKey || !mailFrom) {
       // Nothing claimed, so nothing is lost but this one email.
       log("not_configured");

@@ -661,7 +661,8 @@ const DECLINED_LINK_GRACE_MS = 24 * 3_600_000;
  *  - on a Declined job, once the link is a day old (DECLINED_LINK_GRACE_MS);
  *  - on a job whose customer asked to cancel and has no answer yet. quote-view
  *    asks for those at once, and this is the second try. A link the office made
- *    after the request stays.
+ *    after the request stays;
+ *  - on an option of a quote whose customer said yes to another option.
  *
  * It starts from the open links, which are few, and not from old jobs, which
  * only grow in number. The answer is counts only, because it is printed in a
@@ -715,6 +716,15 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
       .limit(1000);
     if (asksError && !noRequestsTable(asksError)) return unreadable("the requests to cancel", asksError.message);
     const asked = new Set((asks ?? []).map((r) => key(r.company_id, r.job_sync_id)));
+    // One of several options she has not agreed to. Whether she chose another is
+    // asked when its turn comes. A database without r123 has none.
+    const { data: options, error: optionsError } = await admin.from("jobs")
+      .select("company_id, sync_id, option_group, quote_approved_at")
+      .in("sync_id", ids.slice(i, i + 100))
+      .limit(1000);
+    if (optionsError && !/option_group/.test(String(optionsError.message ?? ""))) return unreadable("the quote options", optionsError.message);
+    const optional = new Set((options ?? []).filter((r) => r.option_group && !r.quote_approved_at)
+      .map((r) => key(r.company_id, r.sync_id)));
     for (const job of data as unknown as Record<string, unknown>[]) {
       // A sync_id is unique per company only, so the pair has to match.
       const found = withLink.get(key(job.company_id, job.sync_id));
@@ -724,6 +734,7 @@ async function closeStaleLinks(admin: ReturnType<typeof createClient>): Promise<
       else if (job.status === "DECLINED") stale.push({ ...found, why: "over", openedBefore: started - DECLINED_LINK_GRACE_MS });
       else if (asked.has(key(job.company_id, job.sync_id))) stale.push({ ...found, why: "asked", openedBefore: Infinity });
       else if (quoteRanOutAt(job) != null) stale.push({ ...found, why: "expired", openedBefore: Infinity });
+      else if (optional.has(key(job.company_id, job.sync_id))) stale.push({ ...found, why: "option", openedBefore: Infinity });
     }
   }
 
@@ -774,15 +785,50 @@ function secretMatches(supplied: string, expected: string): boolean {
   return diff === 0;
 }
 
-/** Cancelled, deleted or Declined, the quote ran out, or the customer asked to cancel. */
-type WhyClose = "over" | "expired" | "asked";
+/** Cancelled, deleted or Declined, the quote ran out, the customer asked to
+ *  cancel, or she said yes to another option of the same quote. */
+type WhyClose = "over" | "expired" | "asked" | "option";
+
+/**
+ * GOOD / BETTER / BEST: when did she say yes to ANOTHER option of this job's
+ * quote (ms), or null while no other option is chosen or this one is itself
+ * agreed. Every option's letter carries its own link, so the deposit for the
+ * fence she did not choose stayed payable: the money landed on the wrong job
+ * and the chosen one went on asking. Agreed is quote-view's optionAgreed and
+ * r125's rule. Without r123's columns there are no options. Throws when it
+ * cannot be read.
+ */
+async function otherOptionChosenAt(
+  admin: ReturnType<typeof createClient>,
+  companyId: string,
+  jobSyncId: string,
+): Promise<number | null> {
+  const { data: me, error } = await admin.from("jobs")
+    .select("option_group, quote_approved_at, signed_at, reapproval_required_at")
+    .eq("company_id", companyId).eq("sync_id", jobSyncId).maybeSingle();
+  if (error && /option_group/.test(String(error.message ?? ""))) return null;
+  if (error) throw new Error(error.message);
+  if (!me?.option_group || me.quote_approved_at || me.signed_at || me.reapproval_required_at) return null;
+  const { data: group, error: groupError } = await admin.from("jobs")
+    .select("sync_id, status, deleted_at, cancelled_at, quote_approved_at, signed_at, reapproval_required_at")
+    .eq("company_id", companyId).eq("option_group", me.option_group);
+  if (groupError || !Array.isArray(group)) throw new Error(groupError?.message ?? "no rows array");
+  // deno-lint-ignore no-explicit-any
+  for (const o of group as any[]) {
+    if (o.sync_id === jobSyncId || o.deleted_at || o.cancelled_at || o.status === "DECLINED") continue;
+    const at = Date.parse(String(o.quote_approved_at ?? o.signed_at ?? o.reapproval_required_at ?? ""));
+    if (Number.isFinite(at)) return at;
+  }
+  return null;
+}
 
 /**
  * A job was cancelled, deleted or marked Declined: switch off every payment
  * link still open on it. With `why` "expired" it does the same for a quote that has run
  * out (closeStaleLinks), and with "asked" for a job whose customer asked to
- * cancel and is still waiting. Both are judged here from the database, and leave
- * alone a link made after that moment: the office sent that one on purpose.
+ * cancel and is still waiting, and with "option" for an option she did not
+ * choose. All are judged here from the database, and leave alone a link made
+ * after that moment: the office sent that one on purpose.
  *
  * Processor links do not expire, so one sent before the cancellation could
  * still be paid in full afterwards. Only ever on a job the DATABASE says is in
@@ -807,7 +853,7 @@ async function closeLinksOnCancelledJob(
   why: WhyClose = "over",
 ): Promise<Response> {
   const { data: job, error: jobError } = await admin.from("jobs")
-    .select(why === "expired" ? EXPIRY_COLUMNS : why === "asked" ? "status" : "cancelled_at, deleted_at, status")
+    .select(why === "expired" ? EXPIRY_COLUMNS : why === "asked" || why === "option" ? "status" : "cancelled_at, deleted_at, status")
     .eq("company_id", companyId)
     .eq("sync_id", jobSyncId)
     .maybeSingle();
@@ -849,6 +895,10 @@ async function closeLinksOnCancelledJob(
       return json({ code: "no_cancel_request", error: "No request to cancel is waiting on this job." }, 409);
     }
     openedBefore =Date.parse(String(waiting.asked_at));
+  } else if (why === "option") {
+    const chosenAt = await otherOptionChosenAt(admin, companyId, jobSyncId);
+    if (chosenAt == null) return json({ code: "no_other_option_chosen", error: "No other option of this quote has been chosen." }, 409);
+    openedBefore = chosenAt;
   } else if (!job.cancelled_at && !job.deleted_at && job.status !== "DECLINED") {
     return json({ code: "job_not_cancelled", error: "This job is not cancelled or declined, so its payment links were left open." }, 409);
   }
@@ -985,8 +1035,13 @@ Deno.serve(async (req) => {
         // before her no: one the office made since, for a fresh quote, is not
         // hers to close, and anyone with the token can send this.
         const declined = qjob.status === "DECLINED";
-        const done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id,
+        let done = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id,
           declined ? await linksOpenedBeforeHerNo(admin, qjob) : Infinity, declined ? "over" : "asked");
+        // Or the moment she says yes to another option of the same quote.
+        if (done.status === 409) {
+          const other = await closeLinksOnCancelledJob(admin, qjob.company_id, qjob.sync_id, Infinity, "option");
+          if (other.status !== 409) done = other;
+        }
         return done.ok ? json({ ok: true }) : await withoutOfficeWords(done);
       }
 
@@ -1138,7 +1193,8 @@ Deno.serve(async (req) => {
     // The request names no job.
     const clockSecret = req.headers.get("x-fenceflow-trigger");
     if (clockSecret !== null) {
-      const expected = Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? Deno.env.get("NOTIFY_TRIGGER_SECRET");
+      const expected = (Deno.env.get("ATTENTION_SWEEP_TRIGGER_SECRET") ?? "").trim()
+        || (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
       if (!expected) return json({ error: "not configured" }, 503);
       if (!secretMatches(clockSecret, expected)) return json({ error: "unauthorized" }, 401);
       if (body?.closeStaleLinks !== true) return json({ error: "closeStaleLinks is required" }, 400);

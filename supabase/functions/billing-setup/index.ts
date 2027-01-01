@@ -43,7 +43,7 @@ function secretMatches(supplied: string | null, expected: string): boolean {
 }
 
 Deno.serve(async (req) => {
-  const expectedToken = Deno.env.get("BILLING_SETUP_TOKEN");
+  const expectedToken = (Deno.env.get("BILLING_SETUP_TOKEN") ?? "").trim();
   // Fail closed: an unset token must never mean "let everyone in" -- see the
   // identical rule in notify-job-change.
   if (!expectedToken || !secretMatches(req.headers.get("x-setup-token"), expectedToken)) {

@@ -253,7 +253,7 @@ export async function triggerSecretMatches(supplied: string | null | undefined, 
  */
 export async function triggerCaller(req: Request, secretName: string): Promise<{ admin: SupabaseClient }> {
   // deno-lint-ignore no-explicit-any
-  const expected = (globalThis as any).Deno?.env?.get(secretName);
+  const expected = String((globalThis as any).Deno?.env?.get(secretName) ?? "").trim();
   if (!expected) throw new MailError("not_configured", `${secretName} is not set.`);
   const env = readEnv();
   if (!(await triggerSecretMatches(req.headers.get("x-fenceflow-trigger"), expected))) throw new MailError("no_session");

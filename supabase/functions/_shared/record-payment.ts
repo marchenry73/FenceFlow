@@ -375,6 +375,64 @@ export async function recordClearedPayment(
   return { recorded: true, reason: "recorded against the job", paidAfter: paid };
 }
 
+/** How long after "Record refund" the processor's word still means that refund. */
+const BY_HAND_REFUND_MS = 7 * 86_400_000;
+
+/**
+ * THE SAME REFUND, ALREADY WRITTEN DOWN ON THE PHONE.
+ *
+ * The phone's "Record refund" says it only records, and sends the owner to the
+ * processor's dashboard for the money itself. He did both, as told: his row and
+ * the webhook's stood side by side, $500 back read as $1,000, and the balance
+ * link asked the customer for the difference.
+ *
+ * His row is taken for this refund when it is on the same job, for the same
+ * amount, a week old at most and names no refund yet. It then carries the
+ * processor's id, so a second refund of the same amount is its own row, and the
+ * same one told again finds it. The phone writes such rows as OTHER with no
+ * reference. A chargeback is nobody's "Record refund" and never matches.
+ */
+// deno-lint-ignore no-explicit-any
+async function refundRecordedByHand(admin: any, r: ProcessorRefund): Promise<{ sync_id: string; reference: string | null } | null> {
+  if (!r.refundId || r.refundId.startsWith("dispute-")) return null;
+  const rows = await mustRead("look for a refund recorded by hand", admin.from("payment_records")
+    .select("sync_id, amount, method, reference, received_at")
+    .eq("company_id", r.companyId)
+    .eq("job_sync_id", r.jobSyncId)
+    .is("deleted_at", null));
+  // deno-lint-ignore no-explicit-any
+  const same = (rows ?? []).filter((row: any) => row.method === "OTHER" &&
+    Math.abs(Number(row.amount) + Math.abs(Number(r.amount))) < 0.005);
+  // deno-lint-ignore no-explicit-any
+  return same.find((row: any) => row.reference === r.refundId) ??
+    // deno-lint-ignore no-explicit-any
+    same.find((row: any) => !row.reference &&
+      Math.abs(Date.now() - Date.parse(String(row.received_at))) <= BY_HAND_REFUND_MS) ?? null;
+}
+
+/**
+ * A chargeback the company won: the money is back in the ledger, and the status
+ * the chargeback lowered goes back up with it. Without this a settled job stayed
+ * on the unpaid lists until somebody opened it on a phone.
+ */
+// deno-lint-ignore no-explicit-any
+export async function raiseStatusAfterMoneyCameBack(admin: any, companyId: string, jobSyncId: string): Promise<void> {
+  const job = await readJobForMoney(admin, "read the job the money came back to", companyId, jobSyncId,
+    "id, amount_paid, refunded_amount, contract_total, payment_status");
+  if (!job) return;
+  const current = String(job.payment_status ?? "UNPAID");
+  const should = nextPaymentStatus({
+    netPaid: Number(job.amount_paid || 0) - Number(job.refunded_amount || 0),
+    contractTotal: await paidInFullAt(admin, companyId, jobSyncId, job),
+    current,
+    direction: "up",
+  });
+  if (should !== current) {
+    await mustWrite("step the job's payment status back up",
+      admin.from("jobs").update({ payment_status: should }).eq("id", job.id));
+  }
+}
+
 /**
  * Money went back. Write it down the way the app already does.
  *
@@ -410,17 +468,31 @@ export async function recordRefund(
 
   const ledgerId = `${r.processor}-refund-${r.refundId}`;
   const once = await firstTelling(admin, r.companyId, ledgerId, String(r.reason ?? ""));
-  await mustWrite("record the refund in the ledger",
-    admin.from("payment_records").upsert({
-    sync_id: ledgerId,
-    company_id: r.companyId,
-    job_sync_id: r.jobSyncId,
-    amount: -Math.abs(Number(r.amount)),
-    method: "CARD",
-    ...once,
-    reference: r.refundId,
-    recorded_by: r.processor === "square" ? "Square" : "Stripe",
-  }, { onConflict: "company_id,sync_id" }));
+  // once.received_at: this refund has no row of its own yet.
+  const byHand = once.received_at ? await refundRecordedByHand(admin, r) : null;
+  let booked = byHand?.reference === r.refundId;
+  if (byHand && !booked) {
+    // Only while it still names no refund: another refund of the same amount,
+    // told at the same moment, may have taken it since it was read.
+    const mark = admin.from("payment_records").update({ reference: r.refundId })
+      .eq("company_id", r.companyId).eq("sync_id", byHand.sync_id);
+    const marked = await mustRead("mark the refund already in the ledger",
+      (byHand.reference == null ? mark.is("reference", null) : mark.eq("reference", byHand.reference)).select("sync_id"));
+    booked = (marked ?? []).length > 0;
+  }
+  if (!booked) {
+    await mustWrite("record the refund in the ledger",
+      admin.from("payment_records").upsert({
+      sync_id: ledgerId,
+      company_id: r.companyId,
+      job_sync_id: r.jobSyncId,
+      amount: -Math.abs(Number(r.amount)),
+      method: "CARD",
+      ...once,
+      reference: r.refundId,
+      recorded_by: r.processor === "square" ? "Square" : "Stripe",
+    }, { onConflict: "company_id,sync_id" }));
+  }
 
   // The trigger has already rebuilt the cached figures from the ledger by the
   // time the upsert returns, so these are post-refund numbers.

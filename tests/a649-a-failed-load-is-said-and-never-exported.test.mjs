@@ -25,7 +25,9 @@ async function reload(answers, held = {}, away = { data: [], error: null }) {
   const strip = { textContent: "", classList: { add() { strip.on = true; }, remove() { strip.on = false; } } };
   const vars = ["e", "mf", "se", "fc", "fjp", ...Object.values(LISTS)];
   const had = { allJobsLoaded: held.jobs || [], declinedAway: held.declinedAway || [], ...Object.fromEntries(Object.keys(LISTS).map((k) => [k, held[k] || []])) };
-  const body = `let loadWarnings = ["lwOldTimes"], fieldChanges, failedJobPayments, manufacturers, stageEvents, cancelAsks, quoteDeclines;
+  // goneCrewLoad and payUnread: who was taken off the crew, and whether the crew's pay could be asked (a823).
+  const body = `const goneCrewLoad = Promise.resolve({ data: [], error: null }), payUnread = false;
+    let loadWarnings = ["lwOldTimes"], fieldChanges, failedJobPayments, manufacturers, stageEvents, cancelAsks, quoteDeclines;
     ${Object.keys(had).map((k) => `let ${k} = had.${k};`).join("\n")}
     ${grabConstLine("readFailed")}
     ${grab("noteLoad")} ${grab("renderLoadWarnings")}
@@ -85,8 +87,8 @@ for (const [fn, key, list] of [["ensureFullTimes", "lwOldTimes", "times"], ["ens
   test(`${fn} says when it could not, and takes it back once it could`, async () => {
     let answer = FAILED, asked = 0;
     const q = { select: () => q, is: () => q, order: () => q, range: () => { asked++; return Promise.resolve(answer); } };
-    const p = load([fn, fn.replace("ensure", "read"), "noteLoad"], { db: { from: () => q }, timesTable: "t", jobs: [{ sync_id: "J" }], renderLoadWarnings() {}, console: { error() {} } },
-      `let loadWarnings = [], timesFullyLoaded = false, paymentsFullyLoaded = false, fullTimesRead = null, fullPaymentsRead = null, times = [1], payments = [1];`,
+    const p = load([fn, fn.replace("ensure", "read"), "noteLoad"], { db: { from: () => q }, timesTable: "t", jobs: [{ sync_id: "J" }], allJobsLoaded: [{ sync_id: "J" }], shiftsOffJobs: () => [], renderLoadWarnings() {}, console: { error() {} } },
+      `let timesOffJobs = [], loadWarnings = [], timesFullyLoaded = false, paymentsFullyLoaded = false, fullTimesRead = null, fullPaymentsRead = null, times = [1], payments = [1];`,
       { warnings: "() => loadWarnings", rows: `() => ${list}` });
     assert.equal(await p[fn](), false);
     assert.equal(await p[fn](), false);

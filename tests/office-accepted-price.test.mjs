@@ -323,7 +323,9 @@ test('business_report()\'s aging moves by exactly what the re-based rows moved, 
 // no jobs rows at all (the RESTRICTIVE jobs_money_hidden_from_crew policy) --
 // and on this page it is only ever turned into "the price" by the money layer,
 // never printed by a screen of its own.
-const READERS = new Set(['anchoredTotalOf', 'anchorOrdersOf', 'anchorArRows']);
+// owesExtraWork (31 Dec 2026) is money layer too: it answers yes or no, "is what is
+// owed no more than the extra work signed since", and hands no figure to a screen.
+const READERS = new Set(['anchoredTotalOf', 'anchorOrdersOf', 'anchorArRows', 'owesExtraWork']);
 // Comments are skipped the way this file writes them: a block comment opens at
 // the start of a line and runs to the first line holding its close; a line
 // comment follows whitespace (so a URL's // inside a string is left alone).

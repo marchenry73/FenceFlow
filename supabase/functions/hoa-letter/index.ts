@@ -273,9 +273,9 @@ Deno.serve(async (req) => {
       console.error(`${FN}: could not build the PDF; sending the letter without it`, String(e));
     }
 
-    const mailKey = Deno.env.get("MAIL_API_KEY");
-    const mailFrom = Deno.env.get("MAIL_FROM");
-    const mailUrl = Deno.env.get("MAIL_API_URL") ?? "https://api.resend.com/emails";
+    const mailKey = (Deno.env.get("MAIL_API_KEY") ?? "").trim();
+    const mailFrom = (Deno.env.get("MAIL_FROM") ?? "").trim();
+    const mailUrl = (Deno.env.get("MAIL_API_URL") ?? "").trim() || "https://api.resend.com/emails";
     if (!mailKey || !mailFrom) {
       return json({ error: "Email is not configured on the server." }, 503);
     }

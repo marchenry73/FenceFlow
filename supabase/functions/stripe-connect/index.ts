@@ -35,10 +35,10 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   const action = url.searchParams.get("action") ?? "start";
 
-  const clientId = Deno.env.get("STRIPE_CONNECT_CLIENT_ID") ?? "";
-  const secretKey = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
-  const site = Deno.env.get("SITE_URL") ?? "https://fenceflowapp.com";
-  const redirectUri = Deno.env.get("STRIPE_CONNECT_REDIRECT_URI") ?? "";
+  const clientId = (Deno.env.get("STRIPE_CONNECT_CLIENT_ID") ?? "").trim();
+  const secretKey = (Deno.env.get("STRIPE_SECRET_KEY") ?? "").trim();
+  const site = (Deno.env.get("SITE_URL") ?? "").trim() || "https://fenceflowapp.com";
+  const redirectUri = (Deno.env.get("STRIPE_CONNECT_REDIRECT_URI") ?? "").trim();
 
   if (!clientId || !secretKey || !redirectUri) {
     return json({

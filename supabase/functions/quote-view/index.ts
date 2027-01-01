@@ -1275,7 +1275,7 @@ async function emailTheContract(
     }
   };
   try {
-    const secret = Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "";
+    const secret = (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
     const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
     if (!secret || !base) {
       console.error(`quote-view: the ${what} was NOT sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set on this function`);
@@ -1576,6 +1576,27 @@ function closeLinksAlreadySent(token: string): void {
     // deno-lint-ignore no-explicit-any
     (globalThis as any).EdgeRuntime?.waitUntil?.(call);
   } catch (_e) { /* no such runtime */ }
+}
+
+/**
+ * She said yes to one option: the links in the other options' letters would
+ * still take a deposit for a fence she did not choose. Never throws; the hourly
+ * step looks again.
+ */
+async function closeLinksOfOtherOptions(admin: ReturnType<typeof createClient>, job: { id: unknown; company_id: string }): Promise<void> {
+  try {
+    const { data: me, error } = await admin.from("jobs").select("option_group").eq("id", job.id).maybeSingle();
+    const group = (me as { option_group?: string | null } | null)?.option_group;
+    if (error || !group) return;
+    const { data: rows } = await admin.from("jobs").select("id, quote_token")
+      .eq("company_id", job.company_id).eq("option_group", group)
+      .is("deleted_at", null).is("cancelled_at", null);
+    for (const r of (rows ?? []) as { id: unknown; quote_token: unknown }[]) {
+      if (r.id !== job.id && r.quote_token) closeLinksAlreadySent(String(r.quote_token));
+    }
+  } catch (e) {
+    console.error("quote-view other options' links", String((e as Error)?.message ?? e));
+  }
 }
 
 async function askToCancel(
@@ -2156,6 +2177,16 @@ Deno.serve(async (req) => {
           error: "This quote was updated after you opened it. Reload the page to see the current price, then approve.",
         }, 409);
       }
+      // The same for the deposit: her button says "Approve & pay" an amount.
+      // Raised while her page sat open, she agreed to one and was sent to pay
+      // another. A page that does not send it is judged as before.
+      const seenDeposit = Number(body?.deposit);
+      if (body?.deposit != null && Number.isFinite(seenDeposit) && Math.abs(seenDeposit - figures.money.asked) > 0.5) {
+        return json({
+          code: "quote_changed",
+          error: "This quote was updated after you opened it. Reload the page to see the current deposit, then approve.",
+        }, 409);
+      }
     }
 
     // -------------------------------------------------- phone gate --------
@@ -2355,7 +2386,10 @@ Deno.serve(async (req) => {
         // Same UPDATE as the name and timestamp above -- never a signature
         // recorded without an approval, or an approval that silently drops
         // the signature it was sent with.
-        ...(signaturePath ? { quote_approved_signature_path: signaturePath } : {}),
+        // And never an OLD one: after a withdrawn approval the drawing made for
+        // the earlier price is still on the row, and a yes given by typing a
+        // name put it under the new price.
+        ...(canRecordSignature ? { quote_approved_signature_path: signaturePath } : {}),
         ...(approvedWithoutPhoneCheck ? { quote_approved_without_phone_check: true } : {}),
         // Approval is acceptance. DRAFT/SENT move forward, and so does DECLINED:
         // a customer who said no and then approves has changed their mind, and a
@@ -2392,6 +2426,9 @@ Deno.serve(async (req) => {
       landed = (written.data ?? []).length > 0;
       if (landed) approvedAtIso = approval.quote_approved_at;
       if (!landed) {
+        if (signaturePath) {
+          try { await admin.storage.from("job-files").remove([signaturePath]); } catch (_e) { /* an orphan file, not a record */ }
+        }
         // Cancelled while she was approving, or somebody else's approval landed
         // first. Theirs stands; say whose.
         const { data: now } = await admin.from("jobs").select("quote_approved_name, cancelled_at").eq("id", job.id).maybeSingle();
@@ -2399,6 +2436,7 @@ Deno.serve(async (req) => {
         approvedBy = now?.quote_approved_name || approvedBy;
       }
     }
+    if (landed) await closeLinksOfOtherOptions(admin, job);
     // The whole point of an approval is somebody hearing about it. Every
     // phone that can open this job gets the push the moment the name goes on
     // the record; failures are swallowed because the approval itself must

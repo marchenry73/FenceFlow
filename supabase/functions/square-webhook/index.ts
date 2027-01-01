@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { currentSquareToken, firstTelling, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
+import { currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -242,10 +242,12 @@ async function notifyPaymentFailed(admin: any, companyId: string, amount: number
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("ok");
 
-  const signatureKey = Deno.env.get("SQUARE_WEBHOOK_SIGNATURE_KEY") ?? "";
+  // Trimmed: a key pasted as a blank line is a key anybody can guess, and
+  // verify() refuses an empty one.
+  const signatureKey = (Deno.env.get("SQUARE_WEBHOOK_SIGNATURE_KEY") ?? "").trim();
   // Must match, character for character, the URL registered with Square --
   // it is part of what was signed.
-  const notificationUrl = Deno.env.get("SQUARE_WEBHOOK_URL") ?? "";
+  const notificationUrl = (Deno.env.get("SQUARE_WEBHOOK_URL") ?? "").trim();
 
   const raw = await req.text();
   const ok = await verify(
@@ -278,9 +280,14 @@ Deno.serve(async (req) => {
     //
     // A refund issued from the contractor's Square dashboard or POS. Only a
     // COMPLETED one is money that has actually left; PENDING can still be
-    // rejected. Placed by the same order id the payment was placed by: a
-    // refund on a card taken at the counter has no FenceFlowApp row and is not
-    // ours to record.
+    // rejected.
+    //
+    // PLACED BY THE PAYMENT IT GIVES BACK, never by its own order alone. Square
+    // makes a new order for every refund, and refund.order_id names that one. It
+    // was looked up among our payment requests, matched none, and was answered
+    // "not ours": the job went on showing the money as paid. The payment's own
+    // ledger row carries Square's payment id and the job. A refund on a card
+    // taken at the counter has no such row and is not ours to record.
     if (type === "refund.created" || type === "refund.updated") {
       const refund = event?.data?.object?.refund;
       if (!refund || String(refund.status ?? "") !== "COMPLETED") {
@@ -291,15 +298,24 @@ Deno.serve(async (req) => {
       const conn = await connectionFor(admin, merchantId);
       if (!conn?.company_id) return new Response("no company for that merchant");
 
+      const refundedPayment = String(refund.payment_id ?? "").trim();
+      const booked = refundedPayment
+        ? await mustRead("look for the Square payment being refunded", admin
+          .from("payment_records")
+          .select("job_sync_id, company_id")
+          .eq("company_id", conn.company_id)
+          .eq("sync_id", "square-" + refundedPayment)
+          .limit(1))
+        : [];
       const orderId = String(refund.order_id ?? "").trim();
-      if (!orderId) return new Response("no order on the refund");
-      const requests = await mustRead("look for the Square payment this is about", admin
-        .from("job_payments")
-        .select("job_sync_id, company_id")
-        .eq("processor", "square")
-        .eq("external_id", orderId)
-        .order("created_at", { ascending: true })
-        .limit(1));
+      const requests = booked?.length || !orderId ? booked
+        : await mustRead("look for the Square payment this is about", admin
+          .from("job_payments")
+          .select("job_sync_id, company_id")
+          .eq("processor", "square")
+          .eq("external_id", orderId)
+          .order("created_at", { ascending: true })
+          .limit(1));
       const request = requests?.[0];
       if (!request?.job_sync_id) return new Response("not a FenceFlowApp payment request");
 
@@ -333,8 +349,7 @@ Deno.serve(async (req) => {
       const conn = await connectionFor(admin, merchantId);
       if (!conn?.company_id) return new Response("no company for that merchant");
 
-      // A dispute names the payment it came from, not the order -- unlike a
-      // refund, which carries the order id directly. One extra call to
+      // A dispute names the payment it came from, not the order. One extra call to
       // Square's own API translates payment id to order id, using the same
       // connected account's token the payment itself was taken with.
       const paymentId = String(dispute?.disputed_payment?.payment_id ?? "");
@@ -460,6 +475,7 @@ Deno.serve(async (req) => {
             reference: disputeId,
             recorded_by: "Square",
           }, { onConflict: "company_id,sync_id" }));
+        await raiseStatusAfterMoneyCameBack(admin, request.company_id, request.job_sync_id);
       }
 
       // Told, not left to a bank statement. Same channel as a payment
@@ -754,7 +770,7 @@ Deno.serve(async (req) => {
  * where it happens.
  */
 async function askForReceipt(paymentId: unknown) {
-  const secret = Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "";
+  const secret = (Deno.env.get("NOTIFY_TRIGGER_SECRET") ?? "").trim();
   const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "");
   if (!secret || !base) {
     console.error("square-webhook: no receipt sent -- NOTIFY_TRIGGER_SECRET or SUPABASE_URL is not set");
