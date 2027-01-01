@@ -78,7 +78,7 @@ ${last(t('paperBalanceDue'), st.due)}${st.back > 0.005 ? last(t('paperOwedBack')
 ${st.payments && st.payments.length ? `<h2>${esc(t('custSecPayments'))}</h2>
 <table><tbody>${st.payments.map((p) => `<tr><td>${esc(p.on ? day(p.on) : '')}</td><td>${esc(place(p.j))}${
     p.amount < 0 ? ` · ${esc(t('stRefund'))}` : ''}</td>${num(p.amount)}</tr>`).join('')}</tbody></table>` : ''}
-${st.due > 0.005 ? `<p class="note">${esc(t('stPayNote', (m.company && m.company.name) || ''))}</p>` : ''}
+${st.due > 0.005 && m.company && m.company.name ? `<p class="note">${esc(t('stPayNote', m.company.name))}</p>` : ''}
 <footer>${esc(t('paperThanks'))}</footer>`;
   return paperPage(m.lang, esc(`${t('stTitle')}${cu.name ? ' - ' + cu.name : ''}`), body);
 }

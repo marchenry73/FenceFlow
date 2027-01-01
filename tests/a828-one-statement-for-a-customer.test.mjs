@@ -69,6 +69,17 @@ test("payments that do not add up to the sum are not listed", () => {
   assert.ok(html.includes("$400.00"));
 });
 
+test("a company name that could not be read leaves no 'pay the balance due to .'", () => {
+  const st = statementOf([job(1)], [], ask);
+  const m = { lang: "en", printedOn: "d", customer: {}, st };
+  assert.ok(customerStatementHtml({ ...m, company: { name: "Acme" } }, fx).includes("balance due to Acme."));
+  for (const company of [{ name: "" }, {}, null]) {
+    const html = customerStatementHtml({ ...m, company }, fx);
+    assert.ok(!html.includes("balance due to"), JSON.stringify(company));
+    assert.ok(html.includes("$1000.00"), "the balance itself is still on it");
+  }
+});
+
 test("typed text cannot become markup", () => {
   const bad = '<img src=x onerror="alert(1)">';
   const st = statementOf([job(1, { address: bad, amount_paid: 1 })], [pay(1, 1)], ask);
