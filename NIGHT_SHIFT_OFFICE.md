@@ -2,7 +2,7 @@
 
 ## START HERE (1 Jan 2027, night)
 
-**Next free: test a828 (up to a849), SQL r149.** Nothing below is live, pushed or deployed. r147 and r148 are NOT APPLIED.
+**Next free: test a829 (up to a849), SQL r149.** Nothing below is live, pushed or deployed. r147 and r148 are NOT APPLIED.
 
 **Read before deploying last evening's fixes (782142ec): take this commit with them.** A fresh reader went through 782142ec and found nine faults; I checked each in the code. Three came in with 782142ec itself (the refund told twice, the person added again, the Square renewal); the rest are older and LIVE. For refunds, 782142ec is no worse than what is live; the person added again is a new fault in payroll.
 
@@ -27,6 +27,10 @@
 - [x] **Square chargebacks probably never reached us** (LIVE; a526). Square's [reference](https://developer.squareup.com/reference/square/disputes-api/webhooks/dispute.created) asks DISPUTES_READ for these events, its [troubleshooting page](https://developer.squareup.com/docs/webhooks/troubleshooting) says an event without its permission is not delivered, and we never asked for it. (An older Square table says PAYMENTS_READ, which we have; not tried against Square.) Connecting asks for it now, read only. Square's newer event name `dispute.evidence.created` is taken too.
 - [ ] Left: a Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
 
+**Tests, last run on the final code (~04:25-05:02):** the offline suite, 780 files: 779 pass, 0 fail, 1 out of time (a65, on the phone's code; passes alone). 35 files need live services and were not run. Not run: a browser, Deno's type check, Stripe, Square, any SQL.
+
+**Next for a fresh cycle:** a table of disputes (below, "Left"), then the open ideas of 2027-01-01. Nothing of the website was seen in a browser tonight.
+
 **OWNER, after the deploy:** every company on Square has to press "Connect Square again" once (Settings, Billing), or its chargebacks stay unseen. In the Square developer console the webhook must also be subscribed to the dispute events (not checked).
 
 **To deploy, added to the list below:** square-oauth (the new permission), stripe-webhook and square-webhook (as listed), create-payment-link (it also carries the Square renewal), morning-email. invite-crew changed in a comment only. Then the website.
@@ -42,7 +46,7 @@ The other half (the phone, `app/`) works in its own copy.
 ## Ideas 2027-01-01 (no competitor search made tonight)
 
 - [x] Print week: a sheet of the week for the shop wall or a crew without the app (owner, crew; S-M). Built, above.
-- [ ] A customer's statement: every job of one customer with what was billed, paid and is left, on one sheet (owner with builders and landlords as customers; S-M, no SQL; the paper and the money rules are there).
+- [x] A customer's statement (a828): "All about this customer", Money, "Statement (PDF)". Every job they agreed to with its price, what was paid and what is left, then the payments (left off when they do not add up). Same rule as the invoice and the customer page. The office is told which jobs are not on it, and which are marked paid in full with payments missing. Money logins only. en/es/fr. Website push only. Strongest argument against: which jobs are one customer's is worked out from phone, email and name, so read the sheet before sending it. A fresh reader found four faults in it, fixed: a job turned down after a yes was billed, a job approved while the page was open was missing, and money in dispute or a payments list left off was not said. Left: two options of one quote that were both agreed (r125 names how) are two debts on it, as on the customer page; an invoice can still be made for a job turned down after a yes, as before.
 - [ ] The week as a calendar file (.ics) for the owner's own phone calendar (S; quote.html already writes one for the customer).
 - [ ] Inspection date on a job, in the calendar and the morning email (permit towns; M, SQL).
 - [ ] A note on the Billing tab when a Square account was connected before the chargeback permission was asked for (S; needs the day of the deploy).
@@ -212,6 +216,7 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## See it on screen
 
+- Statement: open a job, "All about this customer", then "Statement (PDF)" under Money. Look for the same totals as on the page. Check the button in dark mode and at 360px.
 - Print week: Schedule, press Week, then "Print week". A new window opens with the sheet and the print box. Look for the days in order, two-day jobs marked "day 1 of 2", and who is off. At 360px the button should wrap under the others.
 - Team code: the Team tab, under the crew list. Look for "Team code", the long code, "Copy code" and, as the owner, "Replace code". Press Replace, then Cancel: nothing changes. At 360px the code should wrap inside its box. Check dark mode.
 - Payroll, added again: two per-foot people on one finished job, one of them removed and added again under the same name, both records with a shift on it. Export that week. Look under the button for "Check the shares before you pay".
