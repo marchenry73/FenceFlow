@@ -3055,6 +3055,7 @@
             <!-- The week by crew (js/lib/cal-crew.mjs): a row per person.
                  Shown in the week only; remembered like the view. -->
             <button class="btn btn-sm btn-grey" id="calCrewToggle" data-t="calCrewBtn" aria-pressed="false" style="display:none">By crew</button>
+            <button class="btn btn-sm btn-grey" id="calPrint" data-t="calPrintBtn" style="display:none">Print week</button>
             <button class="btn btn-sm btn-grey" id="calPrev" aria-label="Previous month" data-t-title="calPrevTitle" title="Previous month">‹</button>
             <button class="btn btn-sm btn-grey" id="calToday" data-t="calTodayBtn">Today</button>
             <button class="btn btn-sm btn-grey" id="calNext" aria-label="Next month" data-t-title="calNextTitle" title="Next month">›</button>
@@ -6415,6 +6416,7 @@ import { readJobOption, groupForNewOption, saveOptionLabel, OPTION_LABEL_MAX } f
 import { readOptionGroups, optionMarks, optionMarkWords, optionCsvCell } from './js/lib/job-options.mjs';
 import { addingOrders, orderIsOpen, orderTerms, sameTerms } from './js/lib/change-orders.mjs';
 import { invoiceNo, invoiceFigures, invoiceHtml, workOrderHtml } from './js/lib/job-paper.mjs';
+import { weekSheetDays, weekSheetHtml } from './js/lib/week-sheet.mjs';
 import { postLayout } from './js/lib/post-layout.mjs';
 import { quoteHistoryJobs } from './js/lib/declined-away.mjs';
 import { clockPlaceHtml, clockRadiusFt } from './js/lib/clock-place.mjs';
@@ -11207,6 +11209,7 @@ const JOB_COLUMNS = [
 let jobAssignments = [];   // open rows only (ended_at is null)
 let accessRequests = [];   // PENDING, plus anything answered in the last ACCESS_ANSWERED_SHOWN_MS
 let crewRoster = [];       // crew_roster(), only when the employees read cannot be the whole crew
+let crewRosterUnread = false; // it was asked for and failed: some names on jobs are unknown here
 let crewAccessReady = false;
 // Crew days off (r129): the rows, 'syncId|YYYY-MM-DD' keys, and whether the
 // database answered at all (loadCrewDaysOff).
@@ -11362,6 +11365,7 @@ async function loadJobCrewAccess(){
     // The roster only widens the pickers; without it they fall back to the
     // employees read, which is what they showed before.
     crewRoster = (roster && !roster.error) ? (roster.data || []) : [];
+    crewRosterUnread = !!(roster && roster.error);
     if (isNotDeployedYet(a.error) || isNotDeployedYet(r.error)) return { error: null };
     if (a.error || r.error) return { error: a.error || r.error };
     jobAssignments = a.data || [];
@@ -15122,11 +15126,7 @@ async function printJobPaper(kind){
   if (!w) return say('paperBlocked');
   $('paperMsg').className = 'msg'; $('paperMsg').textContent = '';
   try { w.document.body.textContent = tr('paperPreparing'); } catch (e) { /* nothing to show it in yet */ }
-  let company = { name: '', phone: '', logo: null };
-  try {
-    const [facts, logo] = await Promise.all([quoteSendCompanyFacts(), companyLogoUrl()]);
-    company = { name: facts.companyName, phone: facts.companyPhone, logo };
-  } catch (e) { console.warn('paper heading not read', e); }
+  const company = await paperCompany();
   if (w.closed) return;
   if (openJob !== j) { w.close(); return; }
   const base = { lang: LANG, company, ref: invoiceNo(j.id), printedOn: new Date().toLocaleDateString(dateLocale()), sides: paperSides(j) };
@@ -15154,6 +15154,20 @@ async function printJobPaper(kind){
         .map(p => String(p.description || '').trim()).filter(Boolean),
     }, fx);
   }
+  await showPaper(w, html);
+}
+
+/** The heading of a paper. What could not be read is left off it. */
+async function paperCompany(){
+  try {
+    const [facts, logo] = await Promise.all([quoteSendCompanyFacts(), companyLogoUrl()]);
+    return { name: facts.companyName, phone: facts.companyPhone, logo };
+  } catch (e) { console.warn('paper heading not read', e); }
+  return { name: '', phone: '', logo: null };
+}
+
+/** Puts a paper in the window opened for it, and asks to print it. */
+async function showPaper(w, html){
   // Parsed, not written: nothing on this page writes markup into a document
   // (tests/mail-render). Scripts in parsed markup never run, and there are none.
   const paper = new DOMParser().parseFromString(html, 'text/html');
@@ -15164,6 +15178,35 @@ async function printJobPaper(kind){
   await Promise.race([Promise.all(waits), new Promise(res => setTimeout(res, 3000))]);
   if (!w.closed) { w.focus(); w.print(); }
 }
+
+/** The week on screen as one sheet: js/lib/week-sheet.mjs. */
+async function printWeek(){
+  const from = calWeekStart(calMonth);
+  const dates = Array.from({ length: 7 }, (_, i) => localIso(new Date(from.getFullYear(), from.getMonth(), from.getDate() + i)));
+  // The schedule's own rule (renderCal): who goes is known once the crew was read.
+  const crewKnown = crewAccessReady && hasPerm('SCHEDULE_AND_ASSIGN');
+  const people = crewKnown && crewDaysOffReady ? assignableWorkers(employees, crewRoster) : [];
+  const days = weekSheetDays(dates, jobs, {
+    dayOf: localDayInput, asked: askedToCancel,
+    crewOf: crewKnown ? j => jobCrewList(j, jobAssignments, workerBySync) : null,
+    offOn: day => people.filter(p => isOff(crewDaysOffKeys, p.sync_id, day)).map(p => p.name || tr('jobCrewUnnamed')),
+  });
+  if (!days.some(x => x.jobs.length)) return msg('calMsg', tr('weekEmpty'), 'err');
+  // Opened in the click itself, or the browser takes it for a pop-up.
+  const w = window.open('', '_blank');
+  if (!w) return msg('calMsg', tr('paperBlocked'), 'err');
+  msg('calMsg', '', 'ok');
+  try { w.document.body.textContent = tr('paperPreparing'); } catch (e) { /* nothing to show it in yet */ }
+  const company = await paperCompany();
+  if (w.closed) return;
+  const words = (day, how) => { const [y, m, dd] = day.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString(dateLocale(), how); };
+  await showPaper(w, weekSheetHtml({ lang: LANG, company, printedOn: new Date().toLocaleDateString(dateLocale()), days,
+    title: words(dates[0], { month:'short', day:'numeric' }) + ' – ' + words(dates[6], { month:'short', day:'numeric', year:'numeric' }),
+    short: crewRosterUnread || crewDaysOffStale
+      || ['lwJobs', 'lwRuns', 'lwCrewOnJobs', 'lwCancelAsks'].some(k => loadWarnings.includes(k)),
+  }, { t: tr, esc, sides: paperSides, dayName: day => words(day, { weekday:'long', month:'long', day:'numeric' }) }));
+}
+$('calPrint').addEventListener('click', printWeek);
 $('j_paper_invoice').addEventListener('click', () => printJobPaper('invoice'));
 $('j_paper_work').addEventListener('click', () => printJobPaper('work'));
 $('custClose').addEventListener('click', closeCustomer);
@@ -16326,6 +16369,7 @@ function renderCal(){
   // without them every job would sit under "Nobody booked yet".
   const crewKnown = crewAccessReady && hasPerm('SCHEDULE_AND_ASSIGN');
   const byCrew = week && calByCrew && crewKnown;
+  if ($('calPrint')) $('calPrint').style.display = week ? '' : 'none';
   const crewToggle = $('calCrewToggle');
   if (crewToggle) {
     crewToggle.style.display = week && crewKnown ? '' : 'none';

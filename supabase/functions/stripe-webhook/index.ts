@@ -10,7 +10,7 @@
 // Deploy with JWT verification OFF -- Stripe calls this, not a signed-in user.
 // The signature check below is what authenticates the caller instead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { firstTelling, recordRefund, recordRefundCameBack, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney, settleAfterPayment } from "../_shared/record-payment.ts";
+import { coversAnOpenDispute, firstTelling, recordRefund, recordRefundCameBack, minorToMajor, mustRead, nextPaymentStatus, paidInFullAt, raiseStatusAfterMoneyCameBack, readJobForMoney, settleAfterPayment } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -1413,40 +1413,10 @@ Deno.serve(async (req) => {
         }
 
         const amount = minorToMajor(jobShare(Number(dispute.amount ?? 0), request), String(dispute.currency ?? "usd"));
-        // By the status too: Stripe promises no order, and "funds reinstated"
-        // arriving after "closed" opened a won dispute again for good.
-        const isClosed = () => event.type === "charge.dispute.closed" ||
-          ["won", "lost", "warning_closed"].includes(String(dispute.status ?? ""));
-        let closed = isClosed();
 
-        // An open one, on a job whose dispute is closed: a new dispute, or an
-        // old telling that came late and would open a decided one for good.
-        // Only Stripe knows which, so it is asked; not knowing throws.
-        if (!closed && dispute.id) {
-          const known = await mustRead("read the dispute on the job", admin.from("jobs")
-            .select("dispute_closed_at")
-            .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
-          if (known?.dispute_closed_at) {
-            dispute = { ...dispute, status: (await stripeGet("/disputes/" + dispute.id, {}))?.status };
-            closed = isClosed();
-            // Nothing new, and no money in it: the job already says how it ended.
-            if (closed && !event.type.startsWith("charge.dispute.funds_")) break;
-          }
-        }
-
-        await mustWrite("record the dispute on the job",
-          admin.from("jobs").update({
-            dispute_opened_at: new Date((Number(dispute.created ?? 0) * 1000) || Date.now()).toISOString(),
-            dispute_closed_at: closed ? new Date().toISOString() : null,
-            dispute_status: String(dispute.status ?? ""),
-            dispute_reason: String(dispute.reason ?? ""),
-            dispute_amount: amount,
-            // Deliberately not touching amount_paid here. On most of these
-            // events the money has not moved, and quietly reducing the paid
-            // figure on a dispute the company then WINS would leave the job
-            // understated with nobody to tell them.
-          }).eq("sync_id", request.job_sync_id).eq("company_id", request.company_id));
-
+        // THE MONEY FIRST, before anything below asks Stripe a question: a key
+        // that may not read disputes must not keep a chargeback off the books.
+        //
         // The money has actually gone. Booked as a negative ledger row through
         // the same path a refund uses, so there is one way money leaves a job
         // rather than two that can disagree.
@@ -1478,6 +1448,41 @@ Deno.serve(async (req) => {
               recorded_by: "Stripe",
             }, { onConflict: "company_id,sync_id" }));
           await raiseStatusAfterMoneyCameBack(admin, request.company_id, request.job_sync_id);
+        }
+
+        // By the status too: Stripe promises no order, and "funds reinstated"
+        // arriving after "closed" opened a won dispute again for good.
+        const isClosed = () => event.type === "charge.dispute.closed" ||
+          ["won", "lost", "warning_closed"].includes(String(dispute.status ?? ""));
+        let closed = isClosed();
+        const known = await mustRead("read the dispute on the job", admin.from("jobs")
+          .select("dispute_opened_at, dispute_closed_at")
+          .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
+
+        // An open one, on a job whose dispute is closed: a new dispute, or an
+        // old telling that came late and would open a decided one for good.
+        // Only Stripe knows which, so it is asked; not knowing throws.
+        if (!closed && dispute.id && known?.dispute_closed_at) {
+          dispute = { ...dispute, status: (await stripeGet("/disputes/" + dispute.id, {}))?.status };
+          closed = isClosed();
+          // Nothing new, and no money in it: the job already says how it ended.
+          if (closed && !event.type.startsWith("charge.dispute.funds_")) break;
+        }
+
+        const openedAt = Number(dispute.created ?? 0) * 1000;
+        if (!coversAnOpenDispute(known, openedAt, closed)) {
+          await mustWrite("record the dispute on the job",
+            admin.from("jobs").update({
+              dispute_opened_at: new Date(openedAt || Date.now()).toISOString(),
+              dispute_closed_at: closed ? new Date().toISOString() : null,
+              dispute_status: String(dispute.status ?? ""),
+              dispute_reason: String(dispute.reason ?? ""),
+              dispute_amount: amount,
+              // Deliberately not touching amount_paid here. On most of these
+              // events the money has not moved, and quietly reducing the paid
+              // figure on a dispute the company then WINS would leave the job
+              // understated with nobody to tell them.
+            }).eq("sync_id", request.job_sync_id).eq("company_id", request.company_id));
         }
 
         // Told, not left to a bank statement. Same channel as a payment

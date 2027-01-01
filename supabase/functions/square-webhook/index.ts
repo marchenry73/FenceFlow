@@ -11,7 +11,7 @@
  * product once had a job reading $42,301 paid against $10,755 of records.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-import { currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, recordRefundCameBack, minorToMajor, mustRead } from "../_shared/record-payment.ts";
+import { coversAnOpenDispute, currentSquareToken, firstTelling, raiseStatusAfterMoneyCameBack, recordClearedPayment, recordRefund, recordRefundCameBack, minorToMajor, mustRead } from "../_shared/record-payment.ts";
 import { moneyDevices } from "../_shared/push-recipients.ts";
 
 /**
@@ -437,17 +437,16 @@ Deno.serve(async (req) => {
       // good. Won, lost and accepted are final at Square, so nothing is hidden;
       // a closed inquiry is not, because the bank can still make it a dispute.
       // The same dispute is the one opened at the same moment.
-      if (!closed && dispute.created_at) {
-        const known = await mustRead("read the dispute on the job", admin.from("jobs")
-          .select("dispute_opened_at, dispute_status")
-          .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
-        if (["WON", "LOST", "ACCEPTED"].includes(String(known?.dispute_status ?? "")) &&
-            Date.parse(String(known.dispute_opened_at)) === Date.parse(dispute.created_at)) {
-          return new Response("this dispute is already decided");
-        }
+      const openedAt = Date.parse(String(dispute.created_at ?? ""));
+      const known = await mustRead("read the dispute on the job", admin.from("jobs")
+        .select("dispute_opened_at, dispute_closed_at, dispute_status")
+        .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
+      if (!closed && ["WON", "LOST", "ACCEPTED"].includes(String(known?.dispute_status ?? "")) &&
+          Date.parse(String(known.dispute_opened_at)) === openedAt) {
+        return new Response("this dispute is already decided");
       }
 
-      await mustWrite("record the dispute on the job",
+      if (!coversAnOpenDispute(known, openedAt, closed)) await mustWrite("record the dispute on the job",
         admin.from("jobs").update({
           dispute_opened_at: new Date(dispute.created_at ? Date.parse(dispute.created_at) : Date.now()).toISOString(),
           dispute_closed_at: closed ? new Date().toISOString() : null,

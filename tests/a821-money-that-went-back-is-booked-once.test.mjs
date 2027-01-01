@@ -352,14 +352,39 @@ test("a dispute already decided is not opened again by an old telling; a new one
   await send("stripe-webhook", db, dispute("funds_withdrawn", "needs_response"));
   assert.ok(job.dispute_closed_at);
   assert.equal(net(db), 0);
-  // Stripe cannot say: asked again later, nothing changed.
+  // Stripe cannot say: asked again later, nothing changed. Money that went
+  // does not wait for that answer.
   disputeNow = null;
+  await send("stripe-webhook", db, stripe("charge.dispute.funds_withdrawn",
+    { id: "dp_2", payment_intent: "pi_1", amount: 20000, currency: "usd", status: "needs_response", created: 9 }), 500);
+  assert.ok(db.tables.payment_records.some((r) => r.sync_id === "stripe-refund-dispute-dp_2" && r.amount === -200));
   await send("stripe-webhook", db, dispute("created", "needs_response"), 500);
   assert.equal(job.dispute_status, "lost");
   // Another dispute on the same job really is open.
   disputeNow = "needs_response";
   await send("stripe-webhook", db, dispute("created", "needs_response"));
   assert.deepEqual([job.dispute_closed_at, job.dispute_status], [null, "needs_response"]);
+});
+
+test("two disputes on one job: deciding the first does not take the open second off it", async () => {
+  const say = (id, created, type, status) => stripe("charge.dispute." + type, { id, payment_intent: "pi_1", amount: created * 100, currency: "usd", status, created });
+  const db = stripeDb(), job = db.tables.jobs[0];
+  await send("stripe-webhook", db, say("dp_1", 100, "created", "needs_response"));
+  await send("stripe-webhook", db, say("dp_2", 200, "created", "needs_response"));
+  await send("stripe-webhook", db, say("dp_1", 100, "updated", "under_review"));
+  await send("stripe-webhook", db, say("dp_1", 100, "closed", "lost"));
+  assert.deepEqual([job.dispute_closed_at, job.dispute_amount], [null, 200]);
+  await send("stripe-webhook", db, say("dp_2", 200, "closed", "won"));
+  assert.ok(job.dispute_closed_at);
+
+  const sq = squareDb();
+  const tell = (id, state, day) => send("square-webhook", sq, { merchant_id: "M1", type: "dispute.state.updated", data: { object: { dispute: {
+    id, state, created_at: `2026-12-${day}T10:00:00Z`, amount_money: { amount: 10000, currency: "USD" }, disputed_payment: { payment_id: "pay_1" } } } } });
+  await tell("a", "EVIDENCE_REQUIRED", "01");
+  await tell("b", "EVIDENCE_REQUIRED", "05");
+  await tell("a", "LOST", "01");
+  assert.deepEqual([sq.tables.jobs[0].dispute_closed_at, sq.tables.jobs[0].dispute_status], [null, "EVIDENCE_REQUIRED"]);
+  assert.ok(sq.tables.payment_records.some((r) => r.sync_id === "square-refund-dispute-a"), "its money is booked all the same");
 });
 
 test("the same on Square, where a closed inquiry can still become a dispute", async () => {

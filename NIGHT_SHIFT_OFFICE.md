@@ -2,7 +2,7 @@
 
 ## START HERE (1 Jan 2027, night)
 
-**Next free: test a827 (up to a849), SQL r149.** Nothing below is live, pushed or deployed. r147 and r148 are NOT APPLIED.
+**Next free: test a828 (up to a849), SQL r149.** Nothing below is live, pushed or deployed. r147 and r148 are NOT APPLIED.
 
 **Read before deploying last evening's fixes (782142ec): take this commit with them.** A fresh reader went through 782142ec and found nine faults; I checked each in the code. Three came in with 782142ec itself (the refund told twice, the person added again, the Square renewal); the rest are older and LIVE. For refunds, 782142ec is no worse than what is live; the person added again is a new fault in payroll.
 
@@ -19,8 +19,11 @@
 - [x] **The post counts that are one too many:** written down with drawings, the exact change in both engines and what would move, in `docs/post-counts-2027-01-01/README.md`. No engine file was changed. By reading, none of the shared price examples would move. A third case was found in the same place: 16 ft with a gate at each end orders 6 posts where 4 stand.
 - [x] Morning email: money a bank has taken back is marked "card payment in dispute" until it is decided (a802).
 - [x] **Second fresh reader, on the commit above (a8856e10):** six findings, all in the fixes of tonight. Fixed (a821, a825): a refund he recorded on the phone that was refused while still pending now comes back too, Stripe and Square; a payment or refund that lands while another payment is being booked is no longer written over, in the total and in the status (r148 alone did not cover that); with two companies on one Square account the second one's token is tried; "Replace code" no longer says the old code works when a page refresh overtakes it. Written in r148's header: a possible deadlock with "Recalculate totals", and run it again if r19 is ever run after it.
+- [x] **Print week** (new; a827): Schedule, Week, "Print week". One sheet: day by day the job, address, what to build, who goes and who is off, and in bold what is not ready (not approved yet, on hold, customer asked to cancel, no 811 ticket or one that does not cover the day). No money, phone numbers or gate codes, because it hangs on a wall. en/es/fr. Website push only, no SQL. It says so when a list behind it could not be read. A login that may not edit jobs never sees requests to cancel, so its sheet does not carry them. Strongest argument against: a job with a start time shows only its day, as everywhere in the office.
 - [ ] Left: a refund recorded on the phone AFTER the processor said it failed stays on the job.
 - [x] **A late "dispute opened" message reopened a dispute already decided** (LIVE; a821). Stripe is asked what the dispute is now, so a real new one still opens. Square: won, lost and accepted are final there; the same dispute (same opening moment) stays closed, and a closed inquiry may still become a dispute.
+- [x] **Two disputes on one job** (LIVE; a821; found by a fresh reader): deciding the first took the open second one off the job, and its alert with it. The open one stays now. Money taken by a chargeback is booked before Stripe is asked anything.
+- [ ] Left: a job has room for one dispute, so an older one still open is not shown once the newer is decided, until its next message. On Square a late message about a dispute older than the last decided one can still open it. Two messages in the same instant can still cross. The durable fix is a table of disputes (SQL, M).
 - [x] **Square chargebacks probably never reached us** (LIVE; a526). Square's [reference](https://developer.squareup.com/reference/square/disputes-api/webhooks/dispute.created) asks DISPUTES_READ for these events, its [troubleshooting page](https://developer.squareup.com/docs/webhooks/troubleshooting) says an event without its permission is not delivered, and we never asked for it. (An older Square table says PAYMENTS_READ, which we have; not tried against Square.) Connecting asks for it now, read only. Square's newer event name `dispute.evidence.created` is taken too.
 - [ ] Left: a Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
 
@@ -35,6 +38,14 @@
 **THE RELEASE IS LIVE since 31 Dec** (main 96689eaa; app 1.1783 for the owner's company, 1.1573 for everybody else; SQL r125 to r146 but r137; 17 functions; price engine 2026.12.31). Every older line below that says NOT APPLIED, "not live" or "needs a push" about those is out of date. What is under "Done 31 Dec, evening" is on this branch only: nothing pushed, nothing deployed.
 
 The other half (the phone, `app/`) works in its own copy.
+
+## Ideas 2027-01-01 (no competitor search made tonight)
+
+- [x] Print week: a sheet of the week for the shop wall or a crew without the app (owner, crew; S-M). Built, above.
+- [ ] A customer's statement: every job of one customer with what was billed, paid and is left, on one sheet (owner with builders and landlords as customers; S-M, no SQL; the paper and the money rules are there).
+- [ ] The week as a calendar file (.ics) for the owner's own phone calendar (S; quote.html already writes one for the customer).
+- [ ] Inspection date on a job, in the calendar and the morning email (permit towns; M, SQL).
+- [ ] A note on the Billing tab when a Square account was connected before the chargeback permission was asked for (S; needs the day of the deploy).
 
 ## LIVE: faults that cost money, found 31 Dec evening. All fixed on this branch, none deployed
 
@@ -201,6 +212,7 @@ The afternoon cycle was cut off before it committed or wrote anything here. The 
 
 ## See it on screen
 
+- Print week: Schedule, press Week, then "Print week". A new window opens with the sheet and the print box. Look for the days in order, two-day jobs marked "day 1 of 2", and who is off. At 360px the button should wrap under the others.
 - Team code: the Team tab, under the crew list. Look for "Team code", the long code, "Copy code" and, as the owner, "Replace code". Press Replace, then Cancel: nothing changes. At 360px the code should wrap inside its box. Check dark mode.
 - Payroll, added again: two per-foot people on one finished job, one of them removed and added again under the same name, both records with a shift on it. Export that week. Look under the button for "Check the shares before you pay".
 

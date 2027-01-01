@@ -488,6 +488,20 @@ export async function settleAfterPayment(admin: any, companyId: string, jobSyncI
 }
 
 /**
+ * A job has room for one dispute, and a customer can dispute the deposit and
+ * the balance. True when writing this one would take another that is still open
+ * off the job, and with it the office's warning that it needs an answer: this
+ * one is decided, or is the older of the two. Two are told apart by the moment
+ * they were opened; without it (0 or NaN) they count as the same one.
+ */
+export function coversAnOpenDispute(known: { dispute_opened_at?: string | null; dispute_closed_at?: string | null } | null,
+  openedAt: number, closed: boolean): boolean {
+  if (!known?.dispute_opened_at || known.dispute_closed_at || !(openedAt > 0)) return false;
+  const shown = Date.parse(known.dispute_opened_at);
+  return shown !== openedAt && (closed || openedAt < shown);
+}
+
+/**
  * A chargeback the company won: the money is back in the ledger, and the status
  * the chargeback lowered goes back up with it. Without this a settled job stayed
  * on the unpaid lists until somebody opened it on a phone.
