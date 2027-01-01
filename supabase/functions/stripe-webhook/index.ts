@@ -1378,7 +1378,7 @@ Deno.serve(async (req) => {
       case "charge.dispute.closed":
       case "charge.dispute.funds_withdrawn":
       case "charge.dispute.funds_reinstated": {
-        const dispute = event.data.object;
+        let dispute = event.data.object;
         const intent = String(dispute?.payment_intent ?? "");
         if (!intent) break;
         const rows = await mustRead("look for the payment being disputed", admin.from("job_payments")
@@ -1415,8 +1415,24 @@ Deno.serve(async (req) => {
         const amount = minorToMajor(jobShare(Number(dispute.amount ?? 0), request), String(dispute.currency ?? "usd"));
         // By the status too: Stripe promises no order, and "funds reinstated"
         // arriving after "closed" opened a won dispute again for good.
-        const closed = event.type === "charge.dispute.closed" ||
+        const isClosed = () => event.type === "charge.dispute.closed" ||
           ["won", "lost", "warning_closed"].includes(String(dispute.status ?? ""));
+        let closed = isClosed();
+
+        // An open one, on a job whose dispute is closed: a new dispute, or an
+        // old telling that came late and would open a decided one for good.
+        // Only Stripe knows which, so it is asked; not knowing throws.
+        if (!closed && dispute.id) {
+          const known = await mustRead("read the dispute on the job", admin.from("jobs")
+            .select("dispute_closed_at")
+            .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
+          if (known?.dispute_closed_at) {
+            dispute = { ...dispute, status: (await stripeGet("/disputes/" + dispute.id, {}))?.status };
+            closed = isClosed();
+            // Nothing new, and no money in it: the job already says how it ended.
+            if (closed && !event.type.startsWith("charge.dispute.funds_")) break;
+          }
+        }
 
         await mustWrite("record the dispute on the job",
           admin.from("jobs").update({

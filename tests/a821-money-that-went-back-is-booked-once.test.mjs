@@ -19,7 +19,7 @@ import * as recordPayment from "../supabase/functions/_shared/record-payment.ts"
 
 const CO = "c0000000-0000-4000-8000-000000000821", JOB = "JOB-821";
 const KEY = "key_821", SQUARE_URL = "https://fn.test/square-webhook";
-const ENV = { STRIPE_WEBHOOK_SECRET: KEY, SUPABASE_URL: "https://project.test", SUPABASE_SERVICE_ROLE_KEY: "service",
+const ENV = { STRIPE_WEBHOOK_SECRET: KEY, STRIPE_SECRET_KEY: "TESTONLY", SUPABASE_URL: "https://project.test", SUPABASE_SERVICE_ROLE_KEY: "service",
   SQUARE_WEBHOOK_SIGNATURE_KEY: KEY, SQUARE_WEBHOOK_URL: SQUARE_URL, SQUARE_ENVIRONMENT: "production" };
 
 function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
@@ -63,7 +63,12 @@ function fakeDb({ ledger = [], payments = [], job = {} } = {}) {
 
 // What Square answers about a payment: ours, one taken at the counter, or none.
 const PAYMENTS = { pay_1: "ord_1", pay_counter: "ord_counter" };
+// What Stripe says a dispute is now, when it is asked.
+let disputeNow = null;
 async function squareApi(u, init) {
+  if (u.startsWith("https://api.stripe.com/v1/disputes/")) {
+    return disputeNow ? Response.json({ id: "dp_1", status: disputeNow }) : Response.json({}, { status: 503 });
+  }
   if (/DEAD/.test(init?.headers?.Authorization ?? "")) return Response.json({}, { status: 401 });
   const id = /\/v2\/payments\/([^/]+)$/.exec(u)?.[1];
   if (!id) throw new Error("unexpected fetch: " + u);
@@ -333,6 +338,48 @@ for (const order of [["closed", "funds_reinstated"], ["funds_reinstated", "close
     assert.deepEqual([job.payment_status, net(db)], ["PAID_IN_FULL", 3000]);
   });
 }
+
+test("a dispute already decided is not opened again by an old telling; a new one is", async () => {
+  const db = fakeDb({ payments: [request("stripe", "pi_1")], ledger: [row("stripe-pi_1", 3000)], job: { contract_total: 3000 } });
+  const job = db.tables.jobs[0];
+  await send("stripe-webhook", db, dispute("closed", "lost"));
+  const closedAt = job.dispute_closed_at;
+  assert.ok(closedAt);
+  disputeNow = "lost";
+  for (const type of ["created", "updated"]) await send("stripe-webhook", db, dispute(type, "needs_response"));
+  assert.deepEqual([job.dispute_closed_at, job.dispute_status], [closedAt, "lost"]);
+  // The money of an old telling is still booked, and still does not open it.
+  await send("stripe-webhook", db, dispute("funds_withdrawn", "needs_response"));
+  assert.ok(job.dispute_closed_at);
+  assert.equal(net(db), 0);
+  // Stripe cannot say: asked again later, nothing changed.
+  disputeNow = null;
+  await send("stripe-webhook", db, dispute("created", "needs_response"), 500);
+  assert.equal(job.dispute_status, "lost");
+  // Another dispute on the same job really is open.
+  disputeNow = "needs_response";
+  await send("stripe-webhook", db, dispute("created", "needs_response"));
+  assert.deepEqual([job.dispute_closed_at, job.dispute_status], [null, "needs_response"]);
+});
+
+test("the same on Square, where a closed inquiry can still become a dispute", async () => {
+  const db = squareDb();
+  const job = db.tables.jobs[0];
+  // evidence.created is Square's newer name for evidence.added.
+  const say = (state, created_at = "2026-12-01T10:00:00.000Z") => send("square-webhook", db, { merchant_id: "M1", type: "dispute.evidence.created", data: { object: { dispute: {
+    id: "dp_1", state, created_at, reason: "FRAUD", amount_money: { amount: 300000, currency: "USD" }, disputed_payment: { payment_id: "pay_1" } } } } });
+  await say("WON");
+  // As Postgres writes the same moment.
+  job.dispute_opened_at = "2026-12-01T10:00:00+00:00";
+  await say("EVIDENCE_REQUIRED");
+  assert.equal(job.dispute_status, "WON");
+  assert.ok(job.dispute_closed_at);
+  await say("EVIDENCE_REQUIRED", "2026-12-20T10:00:00.000Z");
+  assert.deepEqual([job.dispute_status, job.dispute_closed_at], ["EVIDENCE_REQUIRED", null], "another dispute");
+  await say("INQUIRY_CLOSED");
+  await say("EVIDENCE_REQUIRED");
+  assert.equal(job.dispute_closed_at, null);
+});
 
 test("the same on Square", async () => {
   const db = fakeDb({ payments: [request("square", "ord_1")], ledger: [row("square-pay_1", 3000)], job: { contract_total: 3000, payment_status: "PAID_IN_FULL" } });

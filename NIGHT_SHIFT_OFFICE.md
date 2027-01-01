@@ -20,9 +20,13 @@
 - [x] Morning email: money a bank has taken back is marked "card payment in dispute" until it is decided (a802).
 - [x] **Second fresh reader, on the commit above (a8856e10):** six findings, all in the fixes of tonight. Fixed (a821, a825): a refund he recorded on the phone that was refused while still pending now comes back too, Stripe and Square; a payment or refund that lands while another payment is being booked is no longer written over, in the total and in the status (r148 alone did not cover that); with two companies on one Square account the second one's token is tried; "Replace code" no longer says the old code works when a page refresh overtakes it. Written in r148's header: a possible deadlock with "Recalculate totals", and run it again if r19 is ever run after it.
 - [ ] Left: a refund recorded on the phone AFTER the processor said it failed stays on the job.
-- [ ] Left, by the first reader: a late "dispute opened" message can reopen a dispute that is already closed. Not fixed: the same dispute may really be reopened, and hiding that is worse. A Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
+- [x] **A late "dispute opened" message reopened a dispute already decided** (LIVE; a821). Stripe is asked what the dispute is now, so a real new one still opens. Square: won, lost and accepted are final there; the same dispute (same opening moment) stays closed, and a closed inquiry may still become a dispute.
+- [x] **Square chargebacks probably never reached us** (LIVE; a526). Square's [reference](https://developer.squareup.com/reference/square/disputes-api/webhooks/dispute.created) asks DISPUTES_READ for these events, its [troubleshooting page](https://developer.squareup.com/docs/webhooks/troubleshooting) says an event without its permission is not delivered, and we never asked for it. (An older Square table says PAYMENTS_READ, which we have; not tried against Square.) Connecting asks for it now, read only. Square's newer event name `dispute.evidence.created` is taken too.
+- [ ] Left: a Stripe "succeeded" that arrives after "failed" for a refund never booked before is booked.
 
-**To deploy, added to the list below:** stripe-webhook and square-webhook (as listed), create-payment-link (it also carries the Square renewal), morning-email. invite-crew changed in a comment only. Then the website.
+**OWNER, after the deploy:** every company on Square has to press "Connect Square again" once (Settings, Billing), or its chargebacks stay unseen. In the Square developer console the webhook must also be subscribed to the dispute events (not checked).
+
+**To deploy, added to the list below:** square-oauth (the new permission), stripe-webhook and square-webhook (as listed), create-payment-link (it also carries the Square renewal), morning-email. invite-crew changed in a comment only. Then the website.
 
 **OWNER:** yes or no to the three post counts, and which post comes off the bill (the README's "What the owner has to say").
 

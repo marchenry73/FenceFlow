@@ -114,6 +114,10 @@ Deno.serve(async (req) => {
       "PAYMENTS_WRITE",
       "ORDERS_READ",
       "ORDERS_WRITE",
+      // Read only. By Square's documentation its chargeback events go only to an
+      // app the account granted this to. An account connected before this was
+      // asked for has to be connected again for square-webhook to hear of one.
+      "DISPUTES_READ",
     ].join("+");
 
     const authorize = `${squareHost()}/oauth2/authorize` +

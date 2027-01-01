@@ -394,7 +394,8 @@ Deno.serve(async (req) => {
     // the seller loses (LOST) or accepts (ACCEPTED) the dispute, and returns
     // it if the seller wins (WON). Booked through the same recordRefund path
     // a refund uses, so money leaves a job one way, not two.
-    if (type === "dispute.created" || type === "dispute.state.updated" || type === "dispute.evidence.added") {
+    if (type === "dispute.created" || type === "dispute.state.updated" || type === "dispute.evidence.added" ||
+      type === "dispute.evidence.created") { // "added" under its newer name
       const dispute = event?.data?.object?.dispute;
       if (!dispute) return new Response("no dispute on the event");
 
@@ -431,6 +432,20 @@ Deno.serve(async (req) => {
       const closed = ["WON", "LOST", "ACCEPTED", "INQUIRY_CLOSED"].includes(state);
       const liveMode = String(Deno.env.get("SQUARE_ENVIRONMENT") ?? "sandbox") === "production";
       const disputeId = String(dispute?.dispute_id ?? dispute?.id ?? paymentId);
+
+      // An old telling that came late: it would open a decided dispute again for
+      // good. Won, lost and accepted are final at Square, so nothing is hidden;
+      // a closed inquiry is not, because the bank can still make it a dispute.
+      // The same dispute is the one opened at the same moment.
+      if (!closed && dispute.created_at) {
+        const known = await mustRead("read the dispute on the job", admin.from("jobs")
+          .select("dispute_opened_at, dispute_status")
+          .eq("sync_id", request.job_sync_id).eq("company_id", request.company_id).maybeSingle());
+        if (["WON", "LOST", "ACCEPTED"].includes(String(known?.dispute_status ?? "")) &&
+            Date.parse(String(known.dispute_opened_at)) === Date.parse(dispute.created_at)) {
+          return new Response("this dispute is already decided");
+        }
+      }
 
       await mustWrite("record the dispute on the job",
         admin.from("jobs").update({

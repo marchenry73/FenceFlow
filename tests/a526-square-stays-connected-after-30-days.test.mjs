@@ -123,6 +123,13 @@ test("pressing Connect again and closing the tab keeps the present connection re
   assert.equal(await renewing(row, square(), adminFor()), "new");
 });
 
+test("connecting asks for everything the webhook needs, chargebacks included, and nothing that writes one", async () => {
+  const w = world("square-oauth", { conn: connection(), env: ENV });
+  const { url } = await (await w.call({ headers: { Authorization: "Bearer t" } }, "action=start")).json();
+  assert.deepEqual(new URL(url).searchParams.get("scope").split(" ").sort(),
+    ["DISPUTES_READ", "MERCHANT_PROFILE_READ", "ORDERS_READ", "ORDERS_WRITE", "PAYMENTS_READ", "PAYMENTS_WRITE"]);
+});
+
 test("finishing it replaces the tokens, and a made-up state matches nobody", async () => {
   const fetchImpl = async (u) => Response.json(String(u).endsWith("/oauth2/token")
     ? { access_token: "a2", refresh_token: "r2", merchant_id: "M1", expires_at: inDays(30) } : { merchant: { business_name: "Acme" } });
