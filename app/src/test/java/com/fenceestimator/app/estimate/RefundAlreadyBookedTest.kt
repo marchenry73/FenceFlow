@@ -17,7 +17,7 @@ class RefundAlreadyBookedTest {
         PaymentRecord(syncId = syncId, jobId = 1, amount = amount, reference = reference, receivedAt = at)
 
     private fun warns(typed: Double, vararg rows: PaymentRecord) =
-        JobMoney.refundAlreadyBooked(rows.toList(), typed, now)
+        refundAlreadyBooked(rows.toList(), typed, now)
 
     @Test fun `a refund Stripe or Square booked is said before it is typed again`() {
         assertTrue(warns(500.0, row(-500.0, "stripe-refund-re_1")))

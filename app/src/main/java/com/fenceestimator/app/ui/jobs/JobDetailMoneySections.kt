@@ -1458,7 +1458,7 @@ internal fun RefundControl(job: Job, contractTotal: Double, viewModel: JobDetail
         // customer is asked for the money a second time. Only a warning, a
         // second refund of the same amount is possible.
         val ledger by viewModel.payments.collectAsState()
-        val alreadyBooked = JobMoney.refundAlreadyBooked(ledger, amount)
+        val alreadyBooked = com.fenceestimator.app.estimate.refundAlreadyBooked(ledger, amount)
 
         AlertDialog(
             onDismissRequest = { showDialog = false },
