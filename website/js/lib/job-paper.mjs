@@ -179,7 +179,7 @@ ${sidesTable(m.sides, fx)}
 <tr class="total"><td>${esc(t('paperTotal'))}</td><td class="num">${esc(money(f.total))}</td></tr>
 <tr><td>${esc(t('paperPaid'))}</td><td class="num">${esc(money(f.paid))}</td></tr>
 ${owed}</tbody></table>
-${f.balance > 0.005 ? `<p class="note">${esc(t('paperPayNote', m.company && m.company.name ? m.company.name : ''))}</p>` : ''}
+${f.balance > 0.005 && m.company && m.company.name ? `<p class="note">${esc(t('paperPayNote', m.company.name.replace(/\.$/, '')))}</p>` : ''}
 <footer>${esc(t('paperThanks'))}</footer>`;
   return page(m.lang, esc(`${t('paperInvoice')} ${m.ref}${cu.name ? ' - ' + cu.name : ''}`), body);
 }

@@ -73,6 +73,7 @@ test("a company name that could not be read leaves no 'pay the balance due to .'
   const st = statementOf([job(1)], [], ask);
   const m = { lang: "en", printedOn: "d", customer: {}, st };
   assert.ok(customerStatementHtml({ ...m, company: { name: "Acme" } }, fx).includes("balance due to Acme."));
+  assert.ok(customerStatementHtml({ ...m, company: { name: "Acme Co." } }, fx).includes("balance due to Acme Co. Q"), "one full stop");
   for (const company of [{ name: "" }, {}, null]) {
     const html = customerStatementHtml({ ...m, company }, fx);
     assert.ok(!html.includes("balance due to"), JSON.stringify(company));
